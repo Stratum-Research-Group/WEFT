@@ -1,6 +1,6 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2544,
+  "total_theorems": 2547,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
@@ -21605,6 +21605,45 @@
       },
       "module": "ServerBufferInvariants",
       "file": "ServerBufferInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "shannon_perfect_secrecy_advantage_zero",
+        "line": 23,
+        "signature": "theorem shannon_perfect_secrecy_advantage_zero"
+      },
+      "module": "ShannonEntropyInvariants",
+      "file": "ShannonEntropyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "probability_term_nonneg",
+        "line": 29,
+        "signature": "theorem probability_term_nonneg"
+      },
+      "module": "ShannonEntropyInvariants",
+      "file": "ShannonEntropyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "vernam_injectivity_under_fixed_key",
+        "line": 37,
+        "signature": "theorem vernam_injectivity_under_fixed_key"
+      },
+      "module": "ShannonEntropyInvariants",
+      "file": "ShannonEntropyInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"

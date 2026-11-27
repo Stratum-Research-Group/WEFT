@@ -1,6 +1,6 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2540,
+  "total_theorems": 2544,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
@@ -519,6 +519,58 @@
       },
       "module": "AdicHuberInvariants",
       "file": "AdicHuberInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "otp_exact_reversibility",
+        "line": 24,
+        "signature": "theorem otp_exact_reversibility (m k : Bool) :"
+      },
+      "module": "Aeterna10KCryptographicInvariants",
+      "file": "Aeterna10KCryptographicInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "shannon_zero_mutual_information",
+        "line": 30,
+        "signature": "theorem shannon_zero_mutual_information (H_M H_MC : \u211d) (h_shannon : H_MC = H_M) :"
+      },
+      "module": "Aeterna10KCryptographicInvariants",
+      "file": "Aeterna10KCryptographicInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "threshold_sub_k_strictly_less",
+        "line": 37,
+        "signature": "theorem threshold_sub_k_strictly_less (k : \u2115) (h_k : 1 \u2264 k) :"
+      },
+      "module": "Aeterna10KCryptographicInvariants",
+      "file": "Aeterna10KCryptographicInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "grover_quantum_security_bound",
+        "line": 44,
+        "signature": "theorem grover_quantum_security_bound (d : \u2115) (h_d : 512 \u2264 d) :"
+      },
+      "module": "Aeterna10KCryptographicInvariants",
+      "file": "Aeterna10KCryptographicInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"

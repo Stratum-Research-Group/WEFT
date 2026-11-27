@@ -136,3 +136,13 @@ profile-tma:
 generate-energy-bom:
 	@echo "[ENERGY-BOM] Generating Stratum Volume V Hardware Manufacturing Specifications..."
 	python3 scripts/generate_energy_hardware_bom.py
+
+
+verify-all-tomes:
+	@echo "=== Comprehensive Multi-Tome Hardware, Proof & Kernel Verification ==="
+	python3 scripts/audit_lean_axioms.py
+	python3 scripts/verify_hardware_boms.py
+	.venv/bin/pytest tests/test_triton_biophysical_kernels.py -k "not cuda" -q
+	cargo check --manifest-path tools/weft_studio/Cargo.toml
+	.venv/bin/python benchmarks/benchmark_weft_gemm_throughput.py
+	@echo "✅ All Tomes, Kernels, BOMs, and Lean Invariants Verified Cleanly."

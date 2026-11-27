@@ -1,8 +1,0 @@
-[package]
-name = "aeterna_10k"
-version = "0.1.0"
-edition = "2021"
-authors = ["Nicholas Charles Mynhardt <stratum@local>"]
-description = "Aeterna-10K Information-Theoretic Defensive Cryptographic Reference Library"
-
-[dependencies]

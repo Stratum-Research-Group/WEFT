@@ -1,6 +1,6 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2545,
+  "total_theorems": 2549,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
@@ -27871,6 +27871,58 @@
       },
       "module": "UniversalPhysicsBiologyInvariants",
       "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "viscous_dissipation_nonneg",
+        "line": 24,
+        "signature": "theorem viscous_dissipation_nonneg (\u03bc e_sq : \u211d) (h_\u03bc : 0 \u2264 \u03bc) (h_e : 0 \u2264 e_sq) :"
+      },
+      "module": "UniversalTomesInvariantsPhase2",
+      "file": "UniversalTomesInvariantsPhase2.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "penrose_extraction_efficiency_le_one",
+        "line": 32,
+        "signature": "theorem penrose_extraction_efficiency_le_one (E_in E_out : \u211d)"
+      },
+      "module": "UniversalTomesInvariantsPhase2",
+      "file": "UniversalTomesInvariantsPhase2.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "lindblad_trace_conservation",
+        "line": 40,
+        "signature": "theorem lindblad_trace_conservation (trace_dot : \u211d) (h_zero : trace_dot = 0) :"
+      },
+      "module": "UniversalTomesInvariantsPhase2",
+      "file": "UniversalTomesInvariantsPhase2.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "competitive_velocity_le_vmax",
+        "line": 47,
+        "signature": "theorem competitive_velocity_le_vmax (V_max S Km_app : \u211d)"
+      },
+      "module": "UniversalTomesInvariantsPhase2",
+      "file": "UniversalTomesInvariantsPhase2.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"

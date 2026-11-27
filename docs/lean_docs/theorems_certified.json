@@ -1,6 +1,6 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2540,
+  "total_theorems": 2546,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
@@ -27806,6 +27806,84 @@
       },
       "module": "UnitaryShimuraInvariants",
       "file": "UnitaryShimuraInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "continuum_kinetic_energy_nonneg",
+        "line": 26,
+        "signature": "theorem continuum_kinetic_energy_nonneg (\u03c1 u : \u211d) (h_\u03c1 : 0 \u2264 \u03c1) :"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "gravitational_wave_luminosity_nonneg",
+        "line": 36,
+        "signature": "theorem gravitational_wave_luminosity_nonneg (G c Q : \u211d)"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quantum_fisher_information_nonneg",
+        "line": 46,
+        "signature": "theorem quantum_fisher_information_nonneg (F_Q : \u211d) (h_F : 0 \u2264 F_Q) :"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quantum_hall_conductance_nonneg",
+        "line": 52,
+        "signature": "theorem quantum_hall_conductance_nonneg (k e h : \u211d)"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "michaelis_menten_rate_nonneg",
+        "line": 62,
+        "signature": "theorem michaelis_menten_rate_nonneg (V_max S K_m : \u211d)"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "metabolic_flux_bounded",
+        "line": 71,
+        "signature": "theorem metabolic_flux_bounded (v v_min : \u211d)"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"

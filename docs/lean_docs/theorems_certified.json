@@ -1,8 +1,47 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2553,
+  "total_theorems": 2556,
   "zero_axioms_guaranteed": true,
   "theorems": [
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "acoustic_energy_density_nonneg",
+        "line": 24,
+        "signature": "theorem acoustic_energy_density_nonneg (p u \u03c10 c0 : \u211d)"
+      },
+      "module": "AcousticRFInvariants",
+      "file": "AcousticRFInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "rf_skin_depth_nonneg",
+        "line": 36,
+        "signature": "theorem rf_skin_depth_nonneg (\u03c9 \u03bc \u03c3 : \u211d)"
+      },
+      "module": "AcousticRFInvariants",
+      "file": "AcousticRFInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "acoustic_power_reflection_le_one",
+        "line": 44,
+        "signature": "theorem acoustic_power_reflection_le_one (Z1 Z2 : \u211d)"
+      },
+      "module": "AcousticRFInvariants",
+      "file": "AcousticRFInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
     {
       "theorem": {
         "kind": "def",

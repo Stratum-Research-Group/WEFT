@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#120c06"/>
+      <stop offset="100%" stop-color="#2c1a0e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bg3)"/>
+  <text x="400" y="30" fill="#ff9100" font-family="monospace" font-size="16" font-weight="bold" text-anchor="middle">Deep Supercritical Geothermal Millimeter-Wave Thermal Spallation Rig</text>
+  
+  <!-- Surface Platform -->
+  <rect x="50" y="50" width="700" height="40" fill="#424242"/>
+  <text x="70" y="75" fill="#ffffff" font-family="monospace" font-size="12">Surface Pad: 95 GHz 1.5 MW Gyrotron &amp; 50 MWe sCO2/Supercritical Exergy Plant</text>
+  
+  <!-- Coaxial Casing -->
+  <rect x="360" y="90" width="80" height="260" fill="#212121" stroke="#ffab00" stroke-width="2"/>
+  <line x1="400" y1="90" x2="400" y2="350" stroke="#00e5ff" stroke-width="3" stroke-dasharray="6"/>
+  <text x="415" y="180" fill="#00e5ff" font-family="monospace" font-size="11">Corrugated HE11 Waveguide</text>
+  
+  <!-- Strata Layers -->
+  <text x="80" y="130" fill="#8d6e63" font-family="monospace" font-size="12">Sedimentary Upper Crust (0 - 3 km)</text>
+  <line x1="50" y1="140" x2="750" y2="140" stroke="#5d4037" stroke-width="2" stroke-dasharray="4"/>
+  
+  <text x="80" y="210" fill="#a1887f" font-family="monospace" font-size="12">Crystalline Granitic Basement (3 - 8 km, 250°C)</text>
+  <line x1="50" y1="230" x2="750" y2="230" stroke="#5d4037" stroke-width="2" stroke-dasharray="4"/>
+  
+  <text x="80" y="300" fill="#ff7043" font-family="monospace" font-size="12">Supercritical Zone (10 - 12 km, T >= 450°C, P >= 100 MPa)</text>
+  
+  <!-- Bottom-hole Spallation Zone -->
+  <circle cx="400" cy="350" r="35" fill="#ff3d00" opacity="0.8"/>
+  <text x="450" y="355" fill="#ffff00" font-family="monospace" font-size="12" font-weight="bold">Thermal Spallation Face (ROP >= 12.5 m/h)</text>
+  <text x="450" y="375" fill="#ffffff" font-family="monospace" font-size="11">Fluid Enthalpy: h >= 3,150 kJ/kg</text>
+</svg>

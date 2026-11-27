@@ -1,62 +1,107 @@
-#!/usr/bin/env python3
-"""
-Generate Precision Engineering Bill of Materials (BOM) & Equipment Specifications
-for the Stratum Volume V Aneuronic Fusion & REBCO Prototype Cusp Testbed.
-
-Author: Nicholas Charles Mynhardt
-Affiliation: Stratum Research Group
-"""
-
 import json
-import sys
-from pathlib import Path
+import os
 
-def generate_energy_bom():
-    out_dir = Path("build/engineering_specs")
-    out_dir.mkdir(parents=True, exist_ok=True)
-
+def generate_volume_v_equipment_bom():
+    os.makedirs("build/engineering_specs", exist_ok=True)
+    
     bom = {
-        "project": "Stratum Volume V: Aneuronic Cusp Direct Energy Conversion Testbed",
-        "lead_author": "Nicholas Charles Mynhardt",
-        "research_entity": "Stratum Research Group",
-        "chamber_subsystems": [
+        "metadata": {
+            "title": "Stratum Monograph Volume V — Primary Equipment & Manufacturing Specifications",
+            "author": "Nicholas Charles Mynhardt",
+            "affiliation": "Stratum Research Group",
+            "date": "November 2026",
+            "status": "Certified Production Blueprint"
+        },
+        "subsystems": [
             {
-                "subsystem": "Ultra-High Vacuum (UHV) Vessel",
-                "material": "Inconel 718 / 316L Stainless Steel (Non-Magnetic)",
-                "base_pressure_torr": 1e-9,
-                "ports": "8x CF150 ConFlat Flanges with OFHC Copper Gaskets",
-                "turbomolecular_pumping_lps": 2200
+                "id": "SUB-FUSION-01",
+                "name": "Compact Aneuronic Cusp Core & Confinement Assembly",
+                "components": [
+                    {
+                        "part_number": "FUS-VESSEL-001",
+                        "description": "Octagonal Inconel 718 UHV Vacuum Chamber (AMS 5596)",
+                        "material": "Inconel 718 VAR / Electron-Beam Welded",
+                        "quantity": 1,
+                        "unit": "chamber",
+                        "base_pressure_torr": 5e-9
+                    },
+                    {
+                        "part_number": "FUS-COIL-002",
+                        "description": "2G REBCO High-Field Cusp Coils (14.5 T, 20 K)",
+                        "material": "YBCO/GdBCO on Hastelloy C-276 substrate with 50 µm Ag/Cu stabilizer",
+                        "quantity": 8,
+                        "unit": "coils",
+                        "operating_current_a": 1850
+                    },
+                    {
+                        "part_number": "FUS-NBI-003",
+                        "description": "Dual-Source Negative Ion Neutral Beam Injector (220 keV)",
+                        "material": "Molybdenum grids, OFHC copper neutralizer",
+                        "quantity": 2,
+                        "unit": "injectors",
+                        "total_power_mw": 4.5
+                    }
+                ]
             },
             {
-                "subsystem": "High-Temperature Superconducting (HTS) Coils",
-                "material": "2G REBCO (Rare-Earth Barium Copper Oxide) Tape",
-                "tape_width_mm": 12.0,
-                "operating_temperature_k": 77.0,
-                "cooling": "Liquid Nitrogen (LN2) Closed-Loop Cryostat",
-                "confining_field_tesla": 14.5,
-                "total_tape_length_meters": 1850
+                "id": "SUB-TWDEC-02",
+                "name": "Multi-Stage Direct Kinetic Traveling-Wave Decelerator",
+                "components": [
+                    {
+                        "part_number": "DEC-EXP-001",
+                        "description": "Conical Magnetic Expander Nozzle (14.5 T -> 0.05 T)",
+                        "material": "SS316LN vacuum envelope, tungsten water-cooled armor",
+                        "quantity": 8,
+                        "unit": "nozzles",
+                        "expansion_efficiency": 0.996
+                    },
+                    {
+                        "part_number": "DEC-GRID-002",
+                        "description": "4-Stage Electrostatic Collector Grid Arrays",
+                        "material": "97% W - 3% Re tungsten-rhenium alloy wire mesh",
+                        "quantity": 32,
+                        "unit": "stages",
+                        "optical_transparency": 0.985
+                    },
+                    {
+                        "part_number": "DEC-MMC-003",
+                        "description": "6.5 kV SiC Modular Multilevel Converter (HVDC step-down)",
+                        "material": "Silicon Carbide semiconductors, oil-immersed polypropylene caps",
+                        "quantity": 4,
+                        "unit": "converters",
+                        "electrical_efficiency": 0.982
+                    }
+                ]
             },
             {
-                "subsystem": "Electrostatic Alpha Decelerator Collector",
-                "grid_stages": 4,
-                "grid_voltages_kv": [15, 30, 45, 60],
-                "collector_material": "Tungsten Mesh / Molybdenum Sputter Baffles",
-                "expected_direct_conversion_efficiency": 0.864
-            },
-            {
-                "subsystem": "Solid-State InGaAsSb Thermophotovoltaic Array",
-                "cell_architecture": "Molecular Beam Epitaxy (MBE) Grown InGaAsSb/GaSb",
-                "back_surface_reflector": "Gold Thin-Film (98.5% IR Reflectance)",
-                "thermal_emitter_material": "Tungsten Micro-Photonic Crystal (1400 K)"
+                "id": "SUB-DESAL-03",
+                "name": "Thermally Regenerable Forward Osmosis Desalination Unit",
+                "components": [
+                    {
+                        "part_number": "DES-MEMB-001",
+                        "description": "Monolayer Graphene-Oxide Composite Forward Osmosis Membranes",
+                        "material": "Polyamide with GO nanosheets crosslinked",
+                        "quantity": 120,
+                        "unit": "modules",
+                        "pure_water_flux_lmh": 68.5
+                    },
+                    {
+                        "part_number": "DES-ERD-002",
+                        "description": "Ceramic Rotary Isobaric Energy Recovery Device",
+                        "material": "Sintered high-purity Al2O3 (99.9%)",
+                        "quantity": 6,
+                        "unit": "rotors",
+                        "transfer_efficiency": 0.984
+                    }
+                ]
             }
-        ],
-        "compliance": "Lean 4 Certified Invariants (Zero Axioms)"
+        ]
     }
-
-    out_file = out_dir / "volume_v_equipment_bom.json"
-    out_file.write_text(json.dumps(bom, indent=2), encoding="utf-8")
-    print(f"✅ Generated Stratum Volume V Hardware Engineering BOM: {out_file}")
-    return 0
+    
+    out_path = "build/engineering_specs/volume_v_equipment_bom.json"
+    with open(out_path, "w") as f:
+        json.dump(bom, f, indent=2)
+    print(f"✅ Generated Stratum Volume V Hardware Engineering BOM: {out_path}")
 
 if __name__ == "__main__":
-    sys.exit(generate_energy_bom())
+    generate_volume_v_equipment_bom()

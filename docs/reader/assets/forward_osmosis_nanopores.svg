@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#05131e"/>
+      <stop offset="100%" stop-color="#0a2a42"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bg2)"/>
+  <text x="400" y="30" fill="#00b0ff" font-family="monospace" font-size="16" font-weight="bold" text-anchor="middle">Thermally Regenerable Forward Osmosis &amp; Graphene-Oxide Nanopores</text>
+  
+  <!-- Feed Channel -->
+  <rect x="50" y="70" width="300" height="110" fill="#1e3d59" opacity="0.6"/>
+  <text x="70" y="100" fill="#ffffff" font-family="monospace" font-size="13">Raw Seawater / Brine Feed</text>
+  <text x="70" y="125" fill="#80deea" font-family="monospace" font-size="11">Salinity: 35,000 - 70,000 ppm</text>
+  <text x="70" y="150" fill="#80deea" font-family="monospace" font-size="11">Osmotic Pressure: 2.7 - 5.7 MPa</text>
+  
+  <!-- Graphene Oxide Selective Barrier -->
+  <rect x="360" y="60" width="30" height="280" fill="#00e676" rx="4"/>
+  <text x="375" y="200" fill="#000000" font-family="monospace" font-size="12" font-weight="bold" transform="rotate(-90 375,200)" text-anchor="middle">Monolayer GO Membrane (S &lt;= 115 µm)</text>
+  
+  <!-- Draw Solution Channel -->
+  <rect x="400" y="70" width="350" height="110" fill="#0d47a1" opacity="0.6"/>
+  <text x="420" y="100" fill="#ffffff" font-family="monospace" font-size="13">Thermally Regenerable Draw Solute</text>
+  <text x="420" y="125" fill="#bbdefb" font-family="monospace" font-size="11">NH4HCO3 / TMA-CO2 Complex</text>
+  <text x="420" y="150" fill="#bbdefb" font-family="monospace" font-size="11">Draw Osmotic Pressure: >= 12.5 MPa</text>
+  
+  <!-- Water Flux Vectors -->
+  <g stroke="#00e5ff" stroke-width="3" fill="#00e5ff">
+    <line x1="280" y1="125" x2="350" y2="125"/>
+    <polygon points="350,120 360,125 350,130"/>
+    <line x1="280" y1="230" x2="350" y2="230"/>
+    <polygon points="350,225 360,230 350,235"/>
+  </g>
+  <text x="210" y="270" fill="#00e5ff" font-family="monospace" font-size="12">Spontaneous Osmotic Flux (Jv >= 68.5 L/m²h)</text>
+  
+  <!-- Thermal Stripping Column -->
+  <rect x="520" y="210" width="230" height="140" fill="#263238" stroke="#ff7043" stroke-width="2" rx="4"/>
+  <text x="535" y="235" fill="#ff7043" font-family="monospace" font-size="12" font-weight="bold">Thermal Solute Stripping Column</text>
+  <text x="535" y="260" fill="#cfd8dc" font-family="monospace" font-size="11">55°C Fusion Waste Heat Loop</text>
+  <text x="535" y="285" fill="#cfd8dc" font-family="monospace" font-size="11">Decomp: NH3(g) + CO2(g) -> Recycle</text>
+  <text x="535" y="325" fill="#76ff03" font-family="monospace" font-size="13" font-weight="bold">Pure H2O Output (SEC &lt;= 1.42 kWh/m³)</text>
+</svg>

@@ -1,6 +1,6 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2549,
+  "total_theorems": 2553,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
@@ -27923,6 +27923,58 @@
       },
       "module": "UniversalTomesInvariantsPhase2",
       "file": "UniversalTomesInvariantsPhase2.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "mhd_energy_cascade_flux_nonneg",
+        "line": 24,
+        "signature": "theorem mhd_energy_cascade_flux_nonneg (\u03b5 : \u211d) (h_\u03b5 : 0 \u2264 \u03b5) :"
+      },
+      "module": "UniversalTomesInvariantsPhase3",
+      "file": "UniversalTomesInvariantsPhase3.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "kerr_outer_horizon_le_schwarzschild",
+        "line": 31,
+        "signature": "theorem kerr_outer_horizon_le_schwarzschild (M disc : \u211d)"
+      },
+      "module": "UniversalTomesInvariantsPhase3",
+      "file": "UniversalTomesInvariantsPhase3.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quantum_channel_fidelity_bounded",
+        "line": 43,
+        "signature": "theorem quantum_channel_fidelity_bounded (F : \u211d) (h_F0 : 0 \u2264 F) (h_F1 : F \u2264 1) :"
+      },
+      "module": "UniversalTomesInvariantsPhase3",
+      "file": "UniversalTomesInvariantsPhase3.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "allosteric_saturation_bounded",
+        "line": 49,
+        "signature": "theorem allosteric_saturation_bounded (x : \u211d) (h_x : 0 \u2264 x) :"
+      },
+      "module": "UniversalTomesInvariantsPhase3",
+      "file": "UniversalTomesInvariantsPhase3.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"

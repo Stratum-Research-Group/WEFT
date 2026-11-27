@@ -1,6 +1,6 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2546,
+  "total_theorems": 2545,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
@@ -519,6 +519,45 @@
       },
       "module": "AdicHuberInvariants",
       "file": "AdicHuberInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "kerr_horizon_radius_ge_mass",
+        "line": 25,
+        "signature": "theorem kerr_horizon_radius_ge_mass (M a disc : \u211d)"
+      },
+      "module": "AdvancedPhysicalBiologicalInvariants",
+      "file": "AdvancedPhysicalBiologicalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quantum_purity_le_one",
+        "line": 34,
+        "signature": "theorem quantum_purity_le_one (purity : \u211d)"
+      },
+      "module": "AdvancedPhysicalBiologicalInvariants",
+      "file": "AdvancedPhysicalBiologicalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "competitive_inhibition_km_expansion",
+        "line": 43,
+        "signature": "theorem competitive_inhibition_km_expansion (Km I Ki : \u211d)"
+      },
+      "module": "AdvancedPhysicalBiologicalInvariants",
+      "file": "AdvancedPhysicalBiologicalInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -23867,58 +23906,6 @@
       },
       "module": "SyntomicRegulatorInvariants",
       "file": "SyntomicRegulatorInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "subsidiarity_level_minimization",
-        "line": 25,
-        "signature": "theorem subsidiarity_level_minimization (level_resolved level_delegated : \u2115)"
-      },
-      "module": "TNWConstitutionalInvariants",
-      "file": "TNWConstitutionalInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "ward_nullification_supremacy",
-        "line": 33,
-        "signature": "theorem ward_nullification_supremacy (ward_vote regional_vote : Bool)"
-      },
-      "module": "TNWConstitutionalInvariants",
-      "file": "TNWConstitutionalInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "asset_backed_currency_bound",
-        "line": 41,
-        "signature": "theorem asset_backed_currency_bound (circulating_tokens verified_reserves : \u211d)"
-      },
-      "module": "TNWConstitutionalInvariants",
-      "file": "TNWConstitutionalInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "principal_equity_bounded",
-        "line": 50,
-        "signature": "theorem principal_equity_bounded (principal equity_gain total_debt : \u211d)"
-      },
-      "module": "TNWConstitutionalInvariants",
-      "file": "TNWConstitutionalInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"

@@ -11,7 +11,8 @@ import sys
 def verify_boms():
     bom_files = [
         "build/engineering_specs/volume_v_equipment_bom.json",
-        "build/engineering_specs/advanced_products_bom.json"
+        "build/engineering_specs/advanced_products_bom.json",
+        "build/engineering_specs/tomes_hardware_bom.json"
     ]
     
     total_subsystems = 0

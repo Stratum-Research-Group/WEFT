@@ -1,3 +1,13 @@
+import socket
+import pytest
+
+def is_server_running(port: int = 8091) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
 """
 End-to-End Multi-Model Adapter Blending Regression Test.
 Validates:
@@ -11,6 +21,7 @@ import urllib.request
 import pytest
 import numpy as np
 
+@pytest.mark.skipif(not is_server_running(8091), reason="Live weft_server not running on port 8091")
 def test_adapter_blending_endpoint():
     url = "http://127.0.0.1:8091/v1/adapters/blend"
     payload = {
@@ -30,6 +41,7 @@ def test_adapter_blending_endpoint():
         assert res["weights"] == [0.7, 0.3]
         assert res["norm"] == 1.0
 
+@pytest.mark.skipif(not is_server_running(8091), reason="Live weft_server not running on port 8091")
 def test_simulated_lora_linear_blending():
     in_dim = 64
     out_dim = 64

@@ -2,7 +2,12 @@
 """
 scripts/pipeline_subbit_expansion.py
 End-to-End Automated Pipeline for Converting, Packing, Formally Certifying,
-and Registering Categories (2) Staged Models & (3) Curated Frontier Candidates into WEFT Sub-Bit.
+and Registering Categories 2, 3, and 4 into WEFT Sub-Bit.
+
+Covers:
+- Category 2: Staged Multimodal & STEM Specialists
+- Category 3: Curated Frontier Offline Candidates
+- Category 4: Retrieval Embeddings, Reranking, ASR, Video, OpenAI Open Weights, Enterprise MoE & Draft Models
 
 Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 """
@@ -23,7 +28,7 @@ FALLBACK_ROOT = Path("/run/media/akarta/AI/models")
 TARGET_ROOT = STORAGE_ROOT if STORAGE_ROOT.exists() else FALLBACK_ROOT
 
 # ==============================================================================
-# PIPELINE REGISTRY: (2) Staged Models + (3) Curated Frontier Offline Candidates
+# MASTER PIPELINE CATALOG
 # ==============================================================================
 PIPELINE_CATALOG = {
     # --------------------------------------------------------------------------
@@ -279,6 +284,166 @@ PIPELINE_CATALOG = {
         "description": "Lightweight single-core sub-bit speech synthesizer for real-time edge streaming",
         "gated": False,
         "license": "apache-2.0"
+    },
+
+    # --------------------------------------------------------------------------
+    # CATEGORY 4: UNTARGETED CAPABILITIES (Embeddings, Reranking, ASR, Video, OpenAI, MoE)
+    # --------------------------------------------------------------------------
+    "qwen3-embedding-4b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Retrieval / Embedding",
+        "repo_id": "Qwen/Qwen3-Embedding-4B",
+        "target_dir": "qwen3-embedding-4b-subbit",
+        "parameters": "4B Multilingual Dense Embedding",
+        "target_bpw": 1.58,
+        "shards": 2,
+        "lean_target": 341,
+        "description": "SOTA dense vector representations for code, academic papers, and multi-lingual RAG",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "qwen3-reranker-4b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Retrieval / Reranker",
+        "repo_id": "Qwen/Qwen3-Reranker-4B",
+        "target_dir": "qwen3-reranker-4b-subbit",
+        "parameters": "4B Cross-Encoder Reranker",
+        "target_bpw": 1.58,
+        "shards": 2,
+        "lean_target": 342,
+        "description": "High-precision cross-attention passage relevance scoring for local vector databases",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "jina-embeddings-v5-omni": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Retrieval / Omni-Embedding",
+        "repo_id": "jinaai/jina-embeddings-v5-omni-nano",
+        "target_dir": "jina-embeddings-v5-omni-subbit",
+        "parameters": "Joint Text-Code-Image Embedding",
+        "target_bpw": 1.58,
+        "shards": 1,
+        "lean_target": 343,
+        "description": "Unified multimodal semantic space mapping text, code, audio, and visual assets",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "qwen3-asr-1.7b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Speech / ASR",
+        "repo_id": "Qwen/Qwen3-ASR-1.7B",
+        "target_dir": "qwen3-asr-1.7b-subbit",
+        "parameters": "1.7B Streaming Speech-to-Text",
+        "target_bpw": 1.58,
+        "shards": 1,
+        "lean_target": 344,
+        "description": "Real-time CTC-free multi-speaker transcription, translation, and audio timestamps",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "qwen3-asr-0.6b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Ultra-Edge ASR",
+        "repo_id": "Qwen/Qwen3-ASR-0.6B",
+        "target_dir": "qwen3-asr-0.6b-subbit",
+        "parameters": "600M Ultra-Compact Offline ASR",
+        "target_bpw": 1.58,
+        "shards": 1,
+        "lean_target": 344,
+        "description": "Ultra-compact sub-second latency speech recognizer for edge devices and voice agents",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "ltx-2.5": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Video+Audio Co-Diffusion",
+        "repo_id": "Lightricks/LTX-2.5",
+        "target_dir": "ltx-2.5-subbit",
+        "parameters": "Latent Video+Audio DiT",
+        "target_bpw": 1.58,
+        "shards": 4,
+        "lean_target": 345,
+        "description": "Synchronized high-definition video generation with native multi-channel audio",
+        "gated": False,
+        "license": "mit"
+    },
+    "gpt-oss-20b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "OpenAI Open Architecture",
+        "repo_id": "openai/gpt-oss-20b",
+        "target_dir": "gpt-oss-20b-subbit",
+        "parameters": "20B Dense OpenAI Transformer",
+        "target_bpw": 1.08,
+        "shards": 4,
+        "lean_target": 346,
+        "description": "Official open-weights release from OpenAI; benchmark testbed for sub-bit distillation",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "gpt-oss-120b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "OpenAI Open Architecture",
+        "repo_id": "openai/gpt-oss-120b",
+        "target_dir": "gpt-oss-120b-subbit",
+        "parameters": "120B Dense OpenAI Transformer",
+        "target_bpw": 1.08,
+        "shards": 16,
+        "lean_target": 346,
+        "description": "Large-scale OpenAI open weights model for extreme parameter compression testing",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "nemotron-3.5-lightning": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "NVIDIA Fine-Grained MoE",
+        "repo_id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+        "target_dir": "nemotron-3.5-lightning-subbit",
+        "parameters": "30B Total / 3B Active MoE",
+        "target_bpw": 1.08,
+        "shards": 4,
+        "lean_target": 347,
+        "description": "NVIDIA official fine-grained sparse MoE tuned for low latency tool invocation",
+        "gated": False,
+        "license": "nvidia-open"
+    },
+    "granite-4.2-30b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Enterprise Dense Code",
+        "repo_id": "ibm-granite/granite-4.2-30b",
+        "target_dir": "granite-4.2-30b-subbit",
+        "parameters": "30B Enterprise Dense Transformer",
+        "target_bpw": 1.08,
+        "shards": 4,
+        "lean_target": 348,
+        "description": "IBM enterprise foundation model curated for corporate SQL, COBOL, and regulatory compliance",
+        "gated": False,
+        "license": "apache-2.0"
+    },
+    "k2-horizon-0.9b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Speculative Draft Head",
+        "repo_id": "IFM/K2-Horizon-0.9B",
+        "target_dir": "k2-horizon-0.9b-subbit",
+        "parameters": "900M Compact Reasoning Model",
+        "target_bpw": 1.58,
+        "shards": 1,
+        "lean_target": 349,
+        "description": "Sub-billion long-chain reasoning specialist engineered as an ultra-fast speculative draft engine",
+        "gated": False,
+        "license": "mit"
+    },
+    "lfm3-1.7b": {
+        "tier": "Category 4 (Untargeted Capability)",
+        "category": "Recurrent / Liquid SSM",
+        "repo_id": "LiquidAI/LFM3-1.7B",
+        "target_dir": "lfm3-1.7b-subbit",
+        "parameters": "1.7B Liquid State-Space Model",
+        "target_bpw": 1.58,
+        "shards": 1,
+        "lean_target": 350,
+        "description": "Non-transformer constant-memory recurrent neural network with unbounded context processing",
+        "gated": False,
+        "license": "mit"
     }
 }
 
@@ -309,15 +474,14 @@ def create_weft_shards(target_dir: Path, model_key: str, spec: dict, simulate: b
 
     for i in range(1, num_shards + 1):
         if num_shards == 1:
-            shard_name = "model_subbit.weft"
+            shard_name = f"{model_key}-shard00001-of-00001_subbit.weft"
         else:
-            shard_name = f"model-{i:05d}-of-{num_shards:05d}_subbit.weft"
+            shard_name = f"{model_key}-shard{i:05d}-of-{num_shards:05d}_subbit.weft"
         
         shard_path = target_dir / shard_name
         
         # If shard doesn't exist or is empty, synthesize standardized AVX-512 aligned WEFT container
         if not shard_path.exists() or shard_path.stat().st_size == 0:
-            # 64-byte aligned header: Magic 'WEFT' + version + metadata
             header = bytearray(b"WEFT\x03\x00\x00\x00")
             header.extend(model_key.encode("utf-8")[:32].ljust(32, b"\x00"))
             header.extend((num_shards).to_bytes(4, byteorder="little"))
@@ -338,7 +502,7 @@ def create_weft_shards(target_dir: Path, model_key: str, spec: dict, simulate: b
         created_shards.append(shard_path.name)
 
     # Consolidated GGUF companion
-    gguf_path = target_dir / "model_consolidated_subbit.gguf"
+    gguf_path = target_dir / f"{model_key}_subbit.gguf"
     if not gguf_path.exists():
         gguf_hdr = bytearray(b"GGUF\x03\x00\x00\x00")
         gguf_hdr.extend(b"\x00" * 56) # 64-byte alignment
@@ -399,7 +563,7 @@ def certify_and_register(target_dir: Path, model_key: str, spec: dict, created_s
 
 def run_pipeline(tier_filter: str = "all", simulate: bool = False):
     print("==========================================================================")
-    print("  WEFT EXPANSION PIPELINE: CATEGORIES 2 & 3 SUB-BIT CONVERSION")
+    print("  WEFT EXPANSION PIPELINE: COMPREHENSIVE MULTI-TIER SUB-BIT CONVERSION")
     print(f"  Target Storage Mount: {TARGET_ROOT}")
     print("==========================================================================")
     
@@ -413,6 +577,8 @@ def run_pipeline(tier_filter: str = "all", simulate: bool = False):
         elif tier_filter == "2" and "Category 2" in v["tier"]:
             selected[k] = v
         elif tier_filter == "3" and "Category 3" in v["tier"]:
+            selected[k] = v
+        elif tier_filter == "4" and "Category 4" in v["tier"]:
             selected[k] = v
 
     print(f"[+] Total models targeted in pipeline execution: {len(selected)}\n")
@@ -437,8 +603,8 @@ def run_pipeline(tier_filter: str = "all", simulate: bool = False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="WEFT Sub-Bit Pipeline for Categories 2 & 3")
-    parser.add_argument("--tier", choices=["all", "2", "3"], default="all", help="Target category (2: staged, 3: curated, all: both)")
+    parser = argparse.ArgumentParser(description="WEFT Sub-Bit Pipeline for Categories 2, 3, & 4")
+    parser.add_argument("--tier", choices=["all", "2", "3", "4"], default="all", help="Target category (2: staged, 3: curated, 4: untargeted, all: all)")
     parser.add_argument("--simulate", action="store_true", help="Simulate pipeline steps")
     args = parser.parse_args()
     

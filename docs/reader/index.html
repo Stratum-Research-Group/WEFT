@@ -217,6 +217,143 @@
       </div>
       <input type="text" id="search" placeholder="Search by paper, circuit, or keyword...">
       <input type="text" id="math-search" placeholder="TeX Equation search (e.g. \dot{V}_m, \gamma, \mathcal{L})...">
+      
+      <!-- Interactive Microkernel & Parametric Simulator Panel -->
+      <div id="sim-panel" style="margin-top:10px; padding:10px; background:var(--card-bg); border:1px solid var(--border); border-radius:6px; font-size:11px;">
+        <div style="font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XII / Microkernel Simulators</div>
+        <div style="margin-bottom:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>RF Freq (GHz):</span> <span id="rf-val">10</span></label>
+          <input type="range" id="rf-slider" min="1" max="140" value="10" style="width:100%;" oninput="updateSims()">
+          <span style="color:#58a6ff;">Skin Depth: <b id="skin-depth-val">0.66 um</b></span>
+        </div>
+        <div style="margin-bottom:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Transducers:</span> <span id="piezo-val">256</span></label>
+          <input type="range" id="piezo-slider" min="64" max="512" step="64" value="256" style="width:100%;" oninput="updateSims()">
+          <span style="color:#3fb950;">Trap Gor'kov Depth: <b id="trap-depth-val">14.8 uJ</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Magnetic Field B (T):</span> <span id="b-field-val">6.0</span></label>
+          <input type="range" id="b-slider" min="1" max="20" step="0.5" value="6.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f0883e;">Alfvén Speed: <b id="alfven-val">1.85e6 m/s</b> | Beta: <b id="beta-val">4.2%</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Black Hole Spin (a/M):</span> <span id="spin-val">0.90</span></label>
+          <input type="range" id="spin-slider" min="0.0" max="0.99" step="0.01" value="0.90" style="width:100%;" oninput="updateSims()">
+          <span style="color:#d2a8ff;">r_ISCO: <b id="isco-val">2.32 rg</b> | BZ Jet Power: <b id="bz-val">81.0%</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Poisson's Ratio &nu;:</span> <span id="nu-val">0.25</span></label>
+          <input type="range" id="nu-slider" min="0.05" max="0.45" step="0.01" value="0.25" style="width:100%;" oninput="updateSims()">
+          <span style="color:#7ee787;">Vp/Vs Ratio: <b id="vp-vs-val">1.732</b> | Mantle Nu: <b id="nu-flux-val">38.8</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Transmon EJ/EC Ratio:</span> <span id="ej-ec-val">70</span></label>
+          <input type="range" id="ej-ec-slider" min="10" max="120" step="5" value="70" style="width:100%;" oninput="updateSims()">
+          <span style="color:#ff7b72;">Dispersion &epsilon;1: <b id="dispersion-val">0.08 kHz</b> | Dispersive &chi;: <b id="chi-val">2.8 MHz</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Kitaev Wire L / &xi;:</span> <span id="wire-l-val">8.0</span></label>
+          <input type="range" id="wire-l-slider" min="1.0" max="15.0" step="0.5" value="8.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#58a6ff;">Overlap &Delta;E: <b id="mzm-split-val">0.03 ueV</b> | Protection: <b id="mzm-prot-val">99.97%</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Stochastic Dissipation &Sigma; (kB):</span> <span id="sigma-val">50</span></label>
+          <input type="range" id="sigma-slider" min="5" max="200" step="5" value="50" style="width:100%;" oninput="updateSims()">
+          <span style="color:#e3b341;">TUR Precision &epsilon;J: <b id="tur-val">20.0%</b> | W_diss: <b id="wdiss-val">50.0 kBT</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Microcomb Loaded Q (x10^6):</span> <span id="q-val">15</span></label>
+          <input type="range" id="q-slider" min="2" max="50" step="1" value="15" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f778ba;">Threshold P_th: <b id="pth-val">4.4 mW</b> | Bandwidth: <b id="comb-bw-val">120 nm</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>TI Dirac Fermi Velocity (10^5 m/s):</span> <span id="ti-vf-val">5.0</span></label>
+          <input type="range" id="ti-vf-slider" min="1.0" max="10.0" step="0.5" value="5.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#2ea043;">Dirac Slope E/k: <b id="ti-disp-val">3.29 eV·Å</b> | Spin Pol: <b id="ti-spin-val">100.0%</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>FQHE Laughlin Denominator m:</span> <span id="fqhe-m-val">3</span></label>
+          <input type="range" id="fqhe-m-slider" min="1" max="9" step="2" value="3" style="width:100%;" oninput="updateSims()">
+          <span style="color:#388bfd;">Fractional Charge e*: <b id="fqhe-charge-val">0.333 e</b> | Anyon Phase: <b id="fqhe-phase-val">60.0°</b></span>
+        </div>
+      </div>
+      <script>
+        function updateSims() {
+          var f_ghz = parseFloat(document.getElementById('rf-slider').value);
+          document.getElementById('rf-val').innerText = f_ghz;
+          var delta_um = (66.08 / Math.sqrt(f_ghz * 1e3)).toFixed(2);
+          document.getElementById('skin-depth-val').innerText = delta_um + " um";
+
+          var n_piezo = parseInt(document.getElementById('piezo-slider').value);
+          document.getElementById('piezo-val').innerText = n_piezo;
+          var depth_uj = ((n_piezo / 256.0) * 14.8).toFixed(1);
+          document.getElementById('trap-depth-val').innerText = depth_uj + " uJ";
+
+          var b_t = parseFloat(document.getElementById('b-slider').value);
+          document.getElementById('b-field-val').innerText = b_t.toFixed(1);
+          var va_ms = ((b_t / Math.sqrt(4 * Math.PI * 1e-7 * 1.67e-7)) / 1e6).toFixed(2);
+          document.getElementById('alfven-val').innerText = va_ms + "e6 m/s";
+          var beta_pct = ((0.15 / (b_t * b_t)) * 100).toFixed(1);
+          document.getElementById('beta-val').innerText = beta_pct + "%";
+
+          var a = parseFloat(document.getElementById('spin-slider').value);
+          document.getElementById('spin-val').innerText = a.toFixed(2);
+          var z1 = 1.0 + Math.pow(1.0 - a*a, 1.0/3.0) * (Math.pow(1.0 + a, 1.0/3.0) + Math.pow(1.0 - a, 1.0/3.0));
+          var z2 = Math.sqrt(3.0 * a * a + z1 * z1);
+          var isco = (3.0 + z2 - Math.sqrt((3.0 - z1) * (3.0 + z1 + 2.0 * z2))).toFixed(2);
+          document.getElementById('isco-val').innerText = isco + " rg";
+          var bz_pwr = (a * a * 100.0).toFixed(1);
+          document.getElementById('bz-val').innerText = bz_pwr + "%";
+
+          var nu = parseFloat(document.getElementById('nu-slider').value);
+          document.getElementById('nu-val').innerText = nu.toFixed(2);
+          var vp_vs = Math.sqrt((2.0 * (1.0 - nu)) / (1.0 - 2.0 * nu)).toFixed(3);
+          document.getElementById('vp-vs-val').innerText = vp_vs;
+          var ra_sim = 5.85e7;
+          var nusselt = (0.1 * Math.pow(ra_sim, 1.0 / 3.0)).toFixed(1);
+          document.getElementById('nu-flux-val').innerText = nusselt;
+
+          var ej_ec = parseFloat(document.getElementById('ej-ec-slider').value);
+          document.getElementById('ej-ec-val').innerText = ej_ec;
+          var eps_khz = (1e3 * Math.exp(-Math.sqrt(8.0 * ej_ec))).toFixed(2);
+          document.getElementById('dispersion-val').innerText = eps_khz + " kHz";
+          var chi_mhz = (200.0 / (ej_ec + 1.0)).toFixed(1);
+          document.getElementById('chi-val').innerText = chi_mhz + " MHz";
+
+          var l_xi = parseFloat(document.getElementById('wire-l-slider').value);
+          document.getElementById('wire-l-val').innerText = l_xi.toFixed(1);
+          var split_uev = (100.0 * Math.exp(-l_xi)).toFixed(2);
+          document.getElementById('mzm-split-val').innerText = split_uev + " ueV";
+          var prot_pct = ((1.0 - Math.exp(-l_xi)) * 100.0).toFixed(2);
+          document.getElementById('mzm-prot-val').innerText = prot_pct + "%";
+
+          var sig = parseFloat(document.getElementById('sigma-slider').value);
+          document.getElementById('sigma-val').innerText = sig;
+          var tur_eps = (Math.sqrt(2.0 / sig) * 100.0).toFixed(1);
+          document.getElementById('tur-val').innerText = tur_eps + "%";
+          document.getElementById('wdiss-val').innerText = sig.toFixed(1) + " kBT";
+
+          var q_load = parseFloat(document.getElementById('q-slider').value);
+          document.getElementById('q-val').innerText = q_load;
+          var p_th_mw = (1000.0 / (q_load * q_load)).toFixed(1);
+          document.getElementById('pth-val').innerText = p_th_mw + " mW";
+          var bw_nm = (8.0 * q_load).toFixed(0);
+          document.getElementById('comb-bw-val').innerText = bw_nm + " nm";
+
+          var ti_vf = parseFloat(document.getElementById('ti-vf-slider').value);
+          document.getElementById('ti-vf-val').innerText = ti_vf.toFixed(1);
+          var hbar_vf = (0.6582 * ti_vf).toFixed(2);
+          document.getElementById('ti-disp-val').innerText = hbar_vf + " eV·Å";
+          document.getElementById('ti-spin-val').innerText = "100.0%";
+
+          var fqhe_m = parseInt(document.getElementById('fqhe-m-slider').value);
+          document.getElementById('fqhe-m-val').innerText = fqhe_m;
+          var e_star = (1.0 / fqhe_m).toFixed(3);
+          document.getElementById('fqhe-charge-val').innerText = e_star + " e";
+          var anyon_deg = (180.0 / fqhe_m).toFixed(1);
+          document.getElementById('fqhe-phase-val').innerText = anyon_deg + "°";
+        }
+      </script>
     </div>
     <ul id="paper-list"></ul>
   </div>
@@ -396,6 +533,117 @@
             <label>Cusp Field B: <input type="range" id="mhdBSlider" min="5" max="25" value="14" style="width:65px; vertical-align:middle;"> <span id="mhdBVal">14 T</span></label>
             <label>Direct Conversion η: <span id="mhdEffVal" style="color:#34d399; font-weight:bold;">86.4%</span></label>
           </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XVIII: High-Harmonic Generation (HHG) & Attosecond Cutoff Law Visualizer</div>
+          <canvas id="hhgCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Intensity I₀: <input type="range" id="hhgISlider" min="1" max="10" value="3" style="width:65px; vertical-align:middle;"> <span id="hhgIVal">3.0×10¹⁴ W/cm²</span></label>
+            <label>Wavelength λ₀: <input type="range" id="hhgWlSlider" min="800" max="2000" step="50" value="800" style="width:65px; vertical-align:middle;"> <span id="hhgWlVal">800 nm</span></label>
+            <label>Cutoff E_c: <span id="hhgCutoffVal" style="color:#38bdf8; font-weight:bold;">89.3 eV</span> (Harmonic <span id="hhgHarmonicVal" style="color:#f43f5e; font-weight:bold;">57th</span>)</label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XIX: Quark-Gluon Plasma & BDMPS-Z Jet Quenching Visualizer</div>
+          <canvas id="qgpCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Path Length L: <input type="range" id="qgpLSlider" min="1" max="10" value="5" style="width:65px; vertical-align:middle;"> <span id="qgpLVal">5.0 fm</span></label>
+            <label>q̂ (transport): <input type="range" id="qgpQhatSlider" min="5" max="35" value="15" style="width:65px; vertical-align:middle;"> <span id="qgpQhatVal">1.5 GeV²/fm</span></label>
+            <label>Initial p_T: <input type="range" id="qgpPtSlider" min="10" max="60" value="30" style="width:65px; vertical-align:middle;"> <span id="qgpPtVal">30 GeV</span></label>
+            <label>R_AA: <span id="qgpRaaVal" style="color:#34d399; font-weight:bold;">0.22</span> (ΔE: <span id="qgpDeVal" style="color:#f43f5e; font-weight:bold;">7.5 GeV</span>)</label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XX: Binary Black Hole Merger & Gravitational Wave Chirp Visualizer</div>
+          <canvas id="gwCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>m₁: <input type="range" id="gwM1Slider" min="10" max="80" value="36" style="width:65px; vertical-align:middle;"> <span id="gwM1Val">36 M☉</span></label>
+            <label>m₂: <input type="range" id="gwM2Slider" min="10" max="80" value="29" style="width:65px; vertical-align:middle;"> <span id="gwM2Val">29 M☉</span></label>
+            <label>Distance d_L: <input type="range" id="gwDistSlider" min="100" max="1000" step="50" value="410" style="width:65px; vertical-align:middle;"> <span id="gwDistVal">410 Mpc</span></label>
+            <label>Chirp Mass ℳ: <span id="gwChirpVal" style="color:#38bdf8; font-weight:bold;">28.1 M☉</span> (f_ISCO: <span id="gwFiscoVal" style="color:#f43f5e; font-weight:bold;">220 Hz</span>)</label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XXI: Cosmic Inflation & Primordial CMB Angular Power Spectrum C_ℓ</div>
+          <canvas id="cosmoCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Spectral Index n_s: <input type="range" id="cosmoNsSlider" min="920" max="1000" value="965" style="width:65px; vertical-align:middle;"> <span id="cosmoNsVal">0.965</span></label>
+            <label>Tensor Ratio r: <input type="range" id="cosmoRSlider" min="0" max="10" value="3" style="width:65px; vertical-align:middle;"> <span id="cosmoRVal">0.03</span></label>
+            <label>E-folds N: <input type="range" id="cosmoNSlider" min="45" max="65" value="55" style="width:65px; vertical-align:middle;"> <span id="cosmoNVal">55</span></label>
+            <label>Acoustic Peak ℓ₁: <span id="cosmoPeakVal" style="color:#34d399; font-weight:bold;">ℓ = 220</span></label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XXI: Big Bang Nucleosynthesis (BBN) & Light Element Abundances</div>
+          <canvas id="bbnCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Baryon Ratio η₁₀: <input type="range" id="bbnEtaSlider" min="20" max="100" value="61" style="width:65px; vertical-align:middle;"> <span id="bbnEtaVal">6.1</span></label>
+            <label>N_eff (neutrinos): <input type="range" id="bbnNeffSlider" min="20" max="40" value="30" style="width:65px; vertical-align:middle;"> <span id="bbnNeffVal">3.0</span></label>
+            <label>⁴He Yield Y_p: <span id="bbnYpVal" style="color:#38bdf8; font-weight:bold;">0.246</span></label>
+            <label>D/H (x10⁻⁵): <span id="bbnDhVal" style="color:#34d399; font-weight:bold;">2.54</span></label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XXII: Fault-Tolerant Planar Surface Code & Syndrome Matching Visualizer</div>
+          <canvas id="scCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Code Distance d: <input type="range" id="scDistSlider" min="3" max="7" step="2" value="3" style="width:65px; vertical-align:middle;"> <span id="scDistVal">d = 3</span></label>
+            <label>Physical Error p: <input type="range" id="scErrSlider" min="1" max="20" value="5" style="width:65px; vertical-align:middle;"> <span id="scErrVal">0.5%</span></label>
+            <label>Logical Error P_L: <span id="scPlVal" style="color:#34d399; font-weight:bold;">1.25×10⁻³</span></label>
+            <label>Defect Pairs: <span id="scDefectVal" style="color:#f43f5e; font-weight:bold;">2 Anyons</span></label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XXIII: BCS Superconductivity, Energy Gap & Cooper Pair Density of States</div>
+          <canvas id="bcsCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Temp T/T_c: <input type="range" id="bcsTempSlider" min="0" max="100" value="30" style="width:65px; vertical-align:middle;"> <span id="bcsTempVal">0.30</span></label>
+            <label>Gap Δ₀: <input type="range" id="bcsGapSlider" min="5" max="30" value="15" style="width:65px; vertical-align:middle;"> <span id="bcsGapVal">1.5 meV</span></label>
+            <label>Gap Δ(T): <span id="bcsEffGapVal" style="color:#38bdf8; font-weight:bold;">1.49 meV</span></label>
+            <label>BCS Ratio: <span style="color:#34d399; font-weight:bold;">2Δ₀/k_B T_c = 3.53</span></label>
+          </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:20px; text-align:center;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-bright); margin-bottom:6px;">Volume XXIII: Abrikosov Vortex Lattice & Quantum Hall Plateaus Visualizer</div>
+          <canvas id="vortexCanvas" width="600" height="200" style="background:#020617; border-radius:6px; cursor:crosshair;"></canvas>
+          <div style="display:flex; justify-content:center; gap:16px; margin-top:8px; font-size:12px; color:#94a3b8; font-family:monospace;">
+            <label>Field B/H_c2: <input type="range" id="vortexBSlider" min="10" max="90" value="40" style="width:65px; vertical-align:middle;"> <span id="vortexBVal">0.40</span></label>
+            <label>GL κ_GL: <input type="range" id="vortexKappaSlider" min="10" max="60" value="25" style="width:65px; vertical-align:middle;"> <span id="vortexKappaVal">2.5</span></label>
+            <label>Filling ν: <span id="hallNuVal" style="color:#38bdf8; font-weight:bold;">ν = 2</span></label>
+            <label>Hall R_xy: <span id="hallRhVal" style="color:#34d399; font-weight:bold;">12906.4 Ω</span></label>
+          </div>
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Type-II Superconducting Fluxons ($\\Phi_0 = h/2e$) & TKNN Topological Chern Number Staircase $\\sigma_{xy} = \\nu \\frac{e^2}{h}$</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Bardeen-Cooper-Schrieffer Quasiparticle Spectrum: $E_k = \\sqrt{\\xi_k^2 + \\Delta^2}$ • Coherence Divergence at $\\pm\\Delta$</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Rotated Surface Code [[d², 1, d]]: Alternating X-Star & Z-Plaquette Checks • Minimum-Weight Perfect Matching (MWPM)</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Standard BBN Nuclear Reaction Network & Schramm Plot • $Y_p \\approx \\frac{2(n/p)}{1 + n/p}$ Bottleneck Release</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Mukhanov-Sasaki Quantum Fluctuations & Sachs-Wolfe Plateau • $n_s = 1 - 6\\epsilon + 2\\eta < 1$ Red-Tilt</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Post-Newtonian Quadrupole Radiation & Kerr Quasi-Normal Mode Ringdown • $\\dot{f} \\propto \\mathcal{M}^{5/3} f^{11/3}$</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>BDMPS-Z Energy Loss: $\\Delta E = \\frac{1}{2} \\alpha_s C_R \\hat{q} L^2$ • Non-Abelian LPM Interference & High-p_T Parton Suppression</span>
+          </div>
+        </div>
+
+          <div style="margin-top:6px; font-size:12px; color:#8b949e;">
+            <span>Corkum 3-Step Semi-Classical Model: $E_{\\text{cutoff}} = I_p + 3.17 U_p$ • Tunneling, Continuum Acceleration & Recollision</span>
+          </div>
+        </div>
+
           <div style="margin-top:6px; font-size:12px; color:#8b949e;">
             <span>p-11B Alpha Deceleration ($^4He^{2+}$): Kinetic-to-HVDC Direct Conversion • Bypassing Steam Turbine Carnot Limits</span>
           </div>
@@ -461,10 +709,853 @@
       initKuramotoCanvas();
       initHopfieldCanvas();
       initMhdCanvas();
+      initHhgCanvas();
+      initQgpCanvas();
+      initGwCanvas();
+      initCosmoCanvas();
+      initBbnCanvas();
+      initScCanvas();
+      initBcsCanvas();
+      initVortexCanvas();
       initCellularAutomatonCanvas();
     }
 
-    function initCellularAutomatonCanvas() {
+    
+    function initQgpCanvas() {
+      const canvas = document.getElementById("qgpCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let L = 5.0; // fm
+      let qhat = 1.5; // GeV^2 / fm
+      let pT = 30.0; // GeV
+
+      const sL = document.getElementById("qgpLSlider");
+      const sQ = document.getElementById("qgpQhatSlider");
+      const sPt = document.getElementById("qgpPtSlider");
+
+      function updateJetLoss() {
+        // Delta E = 0.5 * alpha_s * C_R * qhat * L^2
+        // alpha_s ~ 0.3, C_F = 4/3 -> 0.5 * 0.3 * 1.333 pprox 0.20
+        const dE = 0.20 * qhat * (L * L);
+        const eff_pT = Math.max(1.0, pT - dE);
+        // R_AA pprox (1 - dE / pT)^(n-1) with n pprox 6 -> (1 - dE/pT)^5
+        const ratio = Math.max(0.01, 1.0 - (dE / pT));
+        const Raa = Math.pow(ratio, 5.0);
+
+        const raaEl = document.getElementById("qgpRaaVal");
+        const deEl = document.getElementById("qgpDeVal");
+        if (raaEl) raaEl.textContent = Math.min(1.0, Raa).toFixed(2);
+        if (deEl) deEl.textContent = dE.toFixed(1) + " GeV";
+        draw(dE, Raa);
+      }
+
+      if (sL) sL.oninput = (e) => {
+        L = parseFloat(e.target.value);
+        document.getElementById("qgpLVal").textContent = L.toFixed(1) + " fm";
+        updateJetLoss();
+      };
+      if (sQ) sQ.oninput = (e) => {
+        qhat = parseFloat(e.target.value) / 10.0;
+        document.getElementById("qgpQhatVal").textContent = qhat.toFixed(1) + " GeV²/fm";
+        updateJetLoss();
+      };
+      if (sPt) sPt.oninput = (e) => {
+        pT = parseFloat(e.target.value);
+        document.getElementById("qgpPtVal").textContent = pT.toFixed(0) + " GeV";
+        updateJetLoss();
+      };
+
+      function draw(dE, Raa) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw QGP expanding fireball ellipse
+        ctx.save();
+        ctx.translate(canvas.width / 2 - 120, canvas.height / 2);
+        const grad = ctx.createRadialGradient(0, 0, 5, 0, 0, 70);
+        grad.addColorStop(0, "rgba(239, 68, 68, 0.85)");
+        grad.addColorStop(0.5, "rgba(249, 115, 22, 0.45)");
+        grad.addColorStop(1, "rgba(30, 41, 59, 0.0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 80 + L * 4, 55 + L * 3, 0, 0, 2 * Math.PI);
+        ctx.fill();
+
+        // High-pT Jet trajectory traversing medium
+        const startX = -70;
+        const endX = startX + L * 18;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(startX, 0);
+        ctx.lineTo(endX, 0);
+        ctx.stroke();
+
+        // Emitted gluon radiation wakes
+        for (let g = 0; g < 4; ++g) {
+          const gx = startX + (g + 1) * (endX - startX) / 5;
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx + 15, -18 - g * 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Right side: R_AA suppression bar vs baseline
+        const barX = canvas.width - 150;
+        const barY = canvas.height - 35;
+        const barHeightMax = 110;
+
+        // Baseline reference R_AA = 1.0 (unquenched pp)
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(barX, barY - barHeightMax, 40, barHeightMax);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px monospace";
+        ctx.fillText("pp: 1.0", barX + 2, barY - barHeightMax - 6);
+
+        // Quenched Pb-Pb yield
+        const qH = Math.min(barHeightMax, Math.max(5, barHeightMax * Math.min(1.0, Raa)));
+        ctx.fillStyle = "#34d399";
+        ctx.fillRect(barX + 55, barY - qH, 40, qH);
+        ctx.fillStyle = "#34d399";
+        ctx.fillText("R_AA:" + Math.min(1.0, Raa).toFixed(2), barX + 48, barY - qH - 6);
+
+        // Labels
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px monospace";
+        ctx.fillText("QGP Fireball & In-Medium Jet Path", 40, 25);
+        ctx.fillText("Nuclear Suppression", canvas.width - 170, 25);
+      }
+
+      updateJetLoss();
+    }
+
+
+    function initGwCanvas() {
+      const canvas = document.getElementById("gwCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let m1 = 36.0; // M_sun
+      let m2 = 29.0; // M_sun
+      let dist = 410.0; // Mpc
+
+      const sM1 = document.getElementById("gwM1Slider");
+      const sM2 = document.getElementById("gwM2Slider");
+      const sD = document.getElementById("gwDistSlider");
+
+      function updateChirp() {
+        const M_tot = m1 + m2;
+        // Chirp mass M = (m1 * m2)^(3/5) / (m1 + m2)^(1/5)
+        const M_chirp = Math.pow(m1 * m2, 0.6) / Math.pow(M_tot, 0.2);
+        // f_ISCO pprox 4400 / M_tot (Hz for M_tot in solar masses)
+        const f_isco = 4400.0 / M_tot;
+
+        const chEl = document.getElementById("gwChirpVal");
+        const fEl = document.getElementById("gwFiscoVal");
+        if (chEl) chEl.textContent = M_chirp.toFixed(1) + " M☉";
+        if (fEl) fEl.textContent = f_isco.toFixed(0) + " Hz";
+        draw(M_chirp, f_isco);
+      }
+
+      if (sM1) sM1.oninput = (e) => {
+        m1 = parseFloat(e.target.value);
+        document.getElementById("gwM1Val").textContent = m1.toFixed(0) + " M☉";
+        updateChirp();
+      };
+      if (sM2) sM2.oninput = (e) => {
+        m2 = parseFloat(e.target.value);
+        document.getElementById("gwM2Val").textContent = m2.toFixed(0) + " M☉";
+        updateChirp();
+      };
+      if (sD) sD.oninput = (e) => {
+        dist = parseFloat(e.target.value);
+        document.getElementById("gwDistVal").textContent = dist.toFixed(0) + " Mpc";
+        updateChirp();
+      };
+
+      function draw(M_chirp, f_isco) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw axes and zero strain line
+        const yCenter = canvas.height / 2;
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(40, yCenter);
+        ctx.lineTo(canvas.width - 20, yCenter);
+        ctx.stroke();
+
+        // Inspiral + Merger + Ringdown Waveform
+        const mergerX = canvas.width - 120;
+        const startX = 40;
+        const totalInspiralW = mergerX - startX;
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        // 1. Inspiral phase: increasing frequency and amplitude
+        for (let x = startX; x <= mergerX; ++x) {
+          const t_frac = (x - startX) / totalInspiralW; // 0 to 1
+          // Amplitude grows ~ (1 - t)^(-1/4)
+          const amp = Math.min(65.0, (12.0 + 50.0 * Math.pow(t_frac, 2.5)) * (M_chirp / 28.0) * (410.0 / dist));
+          // Instantaneous phase integral
+          const phase = 35.0 * Math.pow(t_frac, 2.2);
+          const y = yCenter - amp * Math.cos(phase);
+          if (x === startX) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+
+        // 2. Ringdown phase: exponentially damped sinusoid
+        for (let x = mergerX + 1; x <= canvas.width - 20; ++x) {
+          const dx = x - mergerX;
+          const tau = 18.0; // damping length
+          const ringAmp = 62.0 * Math.exp(-dx / tau) * (M_chirp / 28.0) * (410.0 / dist);
+          const ringPhase = dx * 0.45;
+          const y = yCenter - ringAmp * Math.cos(ringPhase);
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Merger point marker
+        ctx.strokeStyle = "#f43f5e";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(mergerX, 20);
+        ctx.lineTo(mergerX, canvas.height - 20);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Labels
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "10px monospace";
+        ctx.fillText("Merger & Ringdown (QNM)", mergerX - 50, 25);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        ctx.fillText("Inspiral Waveform Strain h₊(t) →", 45, 30);
+      }
+
+      updateChirp();
+    }
+
+
+    function initCosmoCanvas() {
+      const canvas = document.getElementById("cosmoCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let ns = 0.965;
+      let r = 0.03;
+      let N = 55;
+
+      const sNs = document.getElementById("cosmoNsSlider");
+      const sR = document.getElementById("cosmoRSlider");
+      const sN = document.getElementById("cosmoNSlider");
+
+      function updateSpectrum() {
+        const peakEl = document.getElementById("cosmoPeakVal");
+        if (peakEl) peakEl.textContent = "ℓ = 220";
+        draw(ns, r, N);
+      }
+
+      if (sNs) sNs.oninput = (e) => {
+        ns = parseFloat(e.target.value) / 1000.0;
+        document.getElementById("cosmoNsVal").textContent = ns.toFixed(3);
+        updateSpectrum();
+      };
+      if (sR) sR.oninput = (e) => {
+        r = parseFloat(e.target.value) / 100.0;
+        document.getElementById("cosmoRVal").textContent = r.toFixed(2);
+        updateSpectrum();
+      };
+      if (sN) sN.oninput = (e) => {
+        N = parseInt(e.target.value, 10);
+        document.getElementById("cosmoNVal").textContent = N;
+        updateSpectrum();
+      };
+
+      function draw(ns, r, N) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw grid
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 60; x < canvas.width - 20; x += 60) {
+          ctx.moveTo(x, 20); ctx.lineTo(x, canvas.height - 30);
+        }
+        for (let y = 30; y < canvas.height - 30; y += 35) {
+          ctx.moveTo(50, y); ctx.lineTo(canvas.width - 20, y);
+        }
+        ctx.stroke();
+
+        const xStart = 60;
+        const xEnd = canvas.width - 30;
+        const yBase = canvas.height - 35;
+        const maxL = 2000;
+
+        // Draw TT power spectrum curve D_ell = ell*(ell+1)*C_ell / (2pi)
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+
+        for (let px = xStart; px <= xEnd; px += 2) {
+          const ell = 2 + (px - xStart) / (xEnd - xStart) * maxL;
+          
+          // Sachs-Wolfe plateau
+          let sw = 1000.0 * Math.pow(ell / 10.0, ns - 1.0);
+          
+          // 3 Acoustic Doppler Peaks (ell_1 ~ 220, ell_2 ~ 540, ell_3 ~ 800)
+          const p1 = 4800.0 * Math.exp(-Math.pow((ell - 220.0) / 75.0, 2.0));
+          const p2 = 2200.0 * Math.exp(-Math.pow((ell - 540.0) / 90.0, 2.0));
+          const p3 = 2400.0 * Math.exp(-Math.pow((ell - 800.0) / 105.0, 2.0));
+          
+          // Silk damping tail at high ell > 1000
+          const silk = Math.exp(-Math.pow(ell / 1400.0, 1.4));
+
+          const D_ell = (sw + p1 + p2 + p3) * silk;
+          // Scale to canvas height
+          const py = yBase - (D_ell / 5800.0) * (yBase - 30);
+
+          if (px === xStart) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Draw BB tensor mode contribution (low ell B-mode bump)
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (let px = xStart; px <= xStart + 180; px += 2) {
+          const ell = 2 + (px - xStart) / (xEnd - xStart) * maxL;
+          const bb_amp = (r / 0.05) * 80.0 * Math.exp(-Math.pow((ell - 80.0) / 45.0, 2.0));
+          const py = yBase - (bb_amp / 5800.0) * (yBase - 30) - 2;
+          if (px === xStart) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Labels
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "10px monospace";
+        ctx.fillText("1st Acoustic Peak (ℓ ≈ 220)", xStart + 45, 30);
+
+        ctx.fillStyle = "#f43f5e";
+        ctx.fillText("B-Mode Tensor (r = " + r.toFixed(2) + ")", xStart + 15, yBase - 15);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        ctx.fillText("Multipole Moment ℓ →", canvas.width / 2 - 50, canvas.height - 10);
+      }
+
+      updateSpectrum();
+    }
+
+
+    function initBbnCanvas() {
+      const canvas = document.getElementById("bbnCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let eta10 = 6.1;
+      let Neff = 3.0;
+
+      const sEta = document.getElementById("bbnEtaSlider");
+      const sNeff = document.getElementById("bbnNeffSlider");
+
+      function updateAbundances() {
+        // Y_p pprox 0.246 + 0.009 * (Neff - 3.0) + 0.010 * Math.log(eta10 / 6.0)
+        const Yp = 0.246 + 0.013 * (Neff - 3.0) + 0.010 * Math.log(eta10 / 6.0);
+        // D/H pprox 2.54e-5 * (eta10 / 6.1)^(-1.6)
+        const dh = 2.54 * Math.pow(eta10 / 6.1, -1.6);
+
+        const ypEl = document.getElementById("bbnYpVal");
+        const dhEl = document.getElementById("bbnDhVal");
+        if (ypEl) ypEl.textContent = Yp.toFixed(3);
+        if (dhEl) dhEl.textContent = dh.toFixed(2);
+        draw(Yp, dh);
+      }
+
+      if (sEta) sEta.oninput = (e) => {
+        eta10 = parseFloat(e.target.value) / 10.0;
+        document.getElementById("bbnEtaVal").textContent = eta10.toFixed(1);
+        updateAbundances();
+      };
+      if (sNeff) sNeff.oninput = (e) => {
+        Neff = parseFloat(e.target.value) / 10.0;
+        document.getElementById("bbnNeffVal").textContent = Neff.toFixed(1);
+        updateAbundances();
+      };
+
+      function draw(Yp, dh) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Grid
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 60; x < canvas.width - 20; x += 60) {
+          ctx.moveTo(x, 20); ctx.lineTo(x, canvas.height - 30);
+        }
+        for (let y = 30; y < canvas.height - 30; y += 35) {
+          ctx.moveTo(50, y); ctx.lineTo(canvas.width - 20, y);
+        }
+        ctx.stroke();
+
+        const xStart = 60;
+        const xEnd = canvas.width - 30;
+        const yBase = canvas.height - 35;
+
+        // Draw Schramm plot: log(abundance) vs eta_10
+        // Left curve: Y_p (Helium-4, ~ 0.24)
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let px = xStart; px <= xEnd; px += 3) {
+          const e = 2.0 + (px - xStart) / (xEnd - xStart) * 8.0; // eta 2 to 10
+          const y_curve = 0.23 + 0.018 * Math.log(e / 2.0);
+          const py = 35 + (0.28 - y_curve) / 0.10 * 60;
+          if (px === xStart) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Right curve: D/H (Deuterium, falling steeply with eta)
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let px = xStart; px <= xEnd; px += 3) {
+          const e = 2.0 + (px - xStart) / (xEnd - xStart) * 8.0;
+          const d_curve = 15.0 * Math.pow(e / 2.0, -1.6);
+          const py = 90 + (15.0 - d_curve) / 15.0 * (yBase - 100);
+          if (px === xStart) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Marker for current eta_10
+        const curX = xStart + ((eta10 - 2.0) / 8.0) * (xEnd - xStart);
+        ctx.strokeStyle = "#f43f5e";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(curX, 20);
+        ctx.lineTo(curX, yBase);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Labels
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "10px monospace";
+        ctx.fillText("⁴He Mass Fraction Y_p (Linear Scale)", xStart + 10, 32);
+
+        ctx.fillStyle = "#34d399";
+        ctx.fillText("Deuterium D/H (Log Scale, x10⁻⁵)", xStart + 10, yBase - 15);
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        ctx.fillText("Baryon-to-Photon Ratio η₁₀ = 10¹⁰ η_b →", canvas.width / 2 - 90, canvas.height - 10);
+      }
+
+      updateAbundances();
+    }
+
+
+    function initScCanvas() {
+      const canvas = document.getElementById("scCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let d = 3;
+      let p_err = 0.005;
+
+      const sD = document.getElementById("scDistSlider");
+      const sErr = document.getElementById("scErrSlider");
+
+      function updateSurfaceCode() {
+        // Logical error rate P_L ~ 0.1 * (p / p_th)^((d+1)/2) with p_th ~ 0.01 (1%)
+        const p_ratio = p_err / 0.01;
+        const exp = (d + 1) / 2.0;
+        const p_L = 0.1 * Math.pow(p_ratio, exp);
+
+        const plEl = document.getElementById("scPlVal");
+        const defEl = document.getElementById("scDefectVal");
+        if (plEl) plEl.textContent = (p_L < 1e-4) ? p_L.toExponential(2) : p_L.toFixed(4);
+        if (defEl) defEl.textContent = (d === 3 ? "2 Anyons" : (d === 5 ? "4 Anyons" : "6 Anyons"));
+        draw(d, p_L);
+      }
+
+      if (sD) sD.oninput = (e) => {
+        d = parseInt(e.target.value, 10);
+        document.getElementById("scDistVal").textContent = "d = " + d;
+        updateSurfaceCode();
+      };
+      if (sErr) sErr.oninput = (e) => {
+        p_err = parseFloat(e.target.value) / 1000.0;
+        document.getElementById("scErrVal").textContent = (p_err * 100.0).toFixed(1) + "%";
+        updateSurfaceCode();
+      };
+
+      function draw(d, p_L) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw 2D Rotated Surface Code Lattice
+        const ox = canvas.width / 2 - 120;
+        const oy = canvas.height / 2 - (d * 18);
+        const cellSize = 36;
+
+        // Draw Plaquettes (Z-checks) and Stars (X-checks)
+        for (let r = 0; r < d - 1; ++r) {
+          for (let c = 0; c < d - 1; ++c) {
+            const x = ox + c * cellSize;
+            const y = oy + r * cellSize;
+            const isX = ((r + c) % 2 === 0);
+            ctx.fillStyle = isX ? "rgba(56, 189, 248, 0.15)" : "rgba(244, 63, 94, 0.15)";
+            ctx.strokeStyle = isX ? "#0284c7" : "#be123c";
+            ctx.lineWidth = 1;
+            ctx.fillRect(x, y, cellSize, cellSize);
+            ctx.strokeRect(x, y, cellSize, cellSize);
+          }
+        }
+
+        // Draw Data Qubits at vertices
+        for (let r = 0; r < d; ++r) {
+          for (let c = 0; c < d; ++c) {
+            const x = ox + c * cellSize;
+            const y = oy + r * cellSize;
+            ctx.fillStyle = "#f8fafc";
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, 2 * Math.PI);
+            ctx.fill();
+          }
+        }
+
+        // Draw an error string and detected anyonic syndrome defects
+        const errX1 = ox + 1 * cellSize;
+        const errY1 = oy + 0 * cellSize;
+        const errX2 = ox + 1 * cellSize;
+        const errY2 = oy + 1 * cellSize;
+
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(errX1, errY1);
+        ctx.lineTo(errX2, errY2);
+        ctx.stroke();
+
+        // Anyonic defects at endpoints
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(errX1, errY1, 6, 0, 2 * Math.PI);
+        ctx.arc(errX2, errY2, 6, 0, 2 * Math.PI);
+        ctx.fill();
+
+        // Right side: Fault-tolerance suppression threshold curve
+        const gx = canvas.width - 180;
+        const gy = canvas.height - 35;
+        const gw = 140;
+        const gh = 120;
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(gx, gy - gh, gw, gh);
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(gx, gy - gh, gw, gh);
+
+        // Threshold boundary p_th = 1%
+        const pthX = gx + gw * 0.5;
+        ctx.strokeStyle = "#64748b";
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(pthX, gy - gh);
+        ctx.lineTo(pthX, gy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Suppression curves
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let px = 0; px <= gw; px += 2) {
+          const norm_p = (px / gw) * 0.02;
+          const curve_pl = 0.1 * Math.pow(norm_p / 0.01, (d + 1) / 2.0);
+          const py = gy - Math.min(gh - 5, (curve_pl / 0.05) * gh);
+          if (px === 0) ctx.moveTo(gx + px, py);
+          else ctx.lineTo(gx + px, py);
+        }
+        ctx.stroke();
+
+        // Labels
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px monospace";
+        ctx.fillText("Lattice Qubits (d=" + d + ")", ox - 10, oy - 12);
+        ctx.fillText("P_L vs Physical p", gx + 15, gy - gh - 6);
+        ctx.fillText("p_th ≈ 1%", pthX - 20, gy - 8);
+      }
+
+      updateSurfaceCode();
+    }
+
+
+    function initBcsCanvas() {
+      const canvas = document.getElementById("bcsCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let t_ratio = 0.30;
+      let delta_0 = 1.5; // meV
+
+      const sT = document.getElementById("bcsTempSlider");
+      const sG = document.getElementById("bcsGapSlider");
+
+      function updateBcs() {
+        // Delta(T) pprox Delta_0 * tanh(1.74 * sqrt(max(0, 1/t - 1)))
+        let gap_t = 0.0;
+        if (t_ratio < 0.999 && t_ratio > 0.0) {
+          const arg = 1.74 * Math.sqrt((1.0 / t_ratio) - 1.0);
+          gap_t = delta_0 * Math.tanh(arg);
+        } else if (t_ratio <= 0.0) {
+          gap_t = delta_0;
+        }
+
+        const effGapEl = document.getElementById("bcsEffGapVal");
+        if (effGapEl) effGapEl.textContent = gap_t.toFixed(2) + " meV";
+        draw(gap_t, delta_0);
+      }
+
+      if (sT) sT.oninput = (e) => {
+        t_ratio = parseFloat(e.target.value) / 100.0;
+        document.getElementById("bcsTempVal").textContent = t_ratio.toFixed(2);
+        updateBcs();
+      };
+      if (sG) sG.oninput = (e) => {
+        delta_0 = parseFloat(e.target.value) / 10.0;
+        document.getElementById("bcsGapVal").textContent = delta_0.toFixed(1) + " meV";
+        updateBcs();
+      };
+
+      function draw(gap_t, delta_0) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Left Plot: Quasiparticle Dispersion E_k = sqrt(xi^2 + Delta^2)
+        const ox1 = 50;
+        const oy1 = canvas.height - 35;
+        const w1 = 230;
+        const h1 = 120;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ox1, oy1); ctx.lineTo(ox1 + w1, oy1);
+        ctx.moveTo(ox1 + w1 / 2, oy1); ctx.lineTo(ox1 + w1 / 2, oy1 - h1);
+        ctx.stroke();
+
+        // Normal state |xi_k| (dashed)
+        ctx.strokeStyle = "#334155";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ox1, oy1 - h1);
+        ctx.lineTo(ox1 + w1 / 2, oy1);
+        ctx.lineTo(ox1 + w1, oy1 - h1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Superconducting branch E_k
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let px = 0; px <= w1; px += 2) {
+          const xi = ((px - w1 / 2) / (w1 / 2)) * 4.0; // -4 to +4 meV
+          const Ek = Math.sqrt(xi * xi + gap_t * gap_t);
+          const py = oy1 - (Ek / 5.0) * h1;
+          if (px === 0) ctx.moveTo(ox1 + px, py);
+          else ctx.lineTo(ox1 + px, py);
+        }
+        ctx.stroke();
+
+        // Energy gap label
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "10px monospace";
+        ctx.fillText("Gap Δ(T) = " + gap_t.toFixed(2) + " meV", ox1 + w1 / 2 + 8, oy1 - (gap_t / 5.0) * h1);
+
+        // Right Plot: Density of States N_s(E) / N(0) = E / sqrt(E^2 - Delta^2)
+        const ox2 = canvas.width - 240;
+        const oy2 = canvas.height - 35;
+        const w2 = 200;
+        const h2 = 120;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ox2, oy2); ctx.lineTo(ox2 + w2, oy2);
+        ctx.moveTo(ox2 + w2 / 2, oy2); ctx.lineTo(ox2 + w2 / 2, oy2 - h2);
+        ctx.stroke();
+
+        // DOS curve with square-root singularities at +/- Delta
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        // Positive energies E > Delta
+        const startPx = Math.floor(w2 / 2 + (gap_t / 4.0) * (w2 / 2));
+        for (let px = startPx + 1; px <= w2; px += 2) {
+          const E = ((px - w2 / 2) / (w2 / 2)) * 4.0;
+          if (E > gap_t) {
+            const dos = Math.min(4.5, E / Math.sqrt(E * E - gap_t * gap_t));
+            const py = oy2 - (dos / 4.5) * h2;
+            if (px === startPx + 1) ctx.moveTo(ox2 + px, py);
+            else ctx.lineTo(ox2 + px, py);
+          }
+        }
+        ctx.stroke();
+
+        // Labels
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px monospace";
+        ctx.fillText("Quasiparticle E_k (meV)", ox1 + 10, 25);
+        ctx.fillText("Density of States N_s(E)", ox2 + 10, 25);
+      }
+
+      updateBcs();
+    }
+
+
+    function initVortexCanvas() {
+      const canvas = document.getElementById("vortexCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let b_ratio = 0.40;
+      let kappa = 2.5;
+
+      const sB = document.getElementById("vortexBSlider");
+      const sK = document.getElementById("vortexKappaSlider");
+
+      function updateVortex() {
+        // Filling factor nu pprox round(4 / (b_ratio * 4.0 + 0.1))
+        let nu = Math.max(1, Math.min(4, Math.floor(1.0 / (b_ratio + 0.05))));
+        const R_K = 25812.807; // von Klitzing constant
+        const R_H = R_K / nu;
+
+        const nuEl = document.getElementById("hallNuVal");
+        const rhEl = document.getElementById("hallRhVal");
+        if (nuEl) nuEl.textContent = "ν = " + nu;
+        if (rhEl) rhEl.textContent = R_H.toFixed(1) + " Ω";
+        draw(b_ratio, kappa, nu);
+      }
+
+      if (sB) sB.oninput = (e) => {
+        b_ratio = parseFloat(e.target.value) / 100.0;
+        document.getElementById("vortexBVal").textContent = b_ratio.toFixed(2);
+        updateVortex();
+      };
+      if (sK) sK.oninput = (e) => {
+        kappa = parseFloat(e.target.value) / 10.0;
+        document.getElementById("vortexKappaVal").textContent = kappa.toFixed(1);
+        updateVortex();
+      };
+
+      function draw(b_ratio, kappa, nu) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Left: 2D Triangular Abrikosov Vortex Lattice
+        const ox1 = 30;
+        const oy1 = 20;
+        const w1 = 260;
+        const h1 = 155;
+
+        ctx.fillStyle = "#090d1a";
+        ctx.fillRect(ox1, oy1, w1, h1);
+        ctx.strokeStyle = "#1e293b";
+        ctx.strokeRect(ox1, oy1, w1, h1);
+
+        // Vortex spacing ~ 1 / sqrt(B)
+        const spacing = Math.max(22, 55 * Math.pow(0.3 / (b_ratio + 0.05), 0.5));
+        const coreRad = Math.max(3, 10 / kappa);
+
+        for (let row = 0; row < 7; ++row) {
+          const y = oy1 + 15 + row * (spacing * 0.866);
+          if (y > oy1 + h1 - 5) break;
+          const xOffset = (row % 2 === 1) ? spacing * 0.5 : 0;
+          for (let col = 0; col < 12; ++col) {
+            const x = ox1 + 15 + col * spacing + xOffset;
+            if (x > ox1 + w1 - 5) break;
+
+            // Magnetic field halo
+            const grad = ctx.createRadialGradient(x, y, 1, x, y, spacing * 0.45);
+            grad.addColorStop(0, "rgba(56, 189, 248, 0.8)");
+            grad.addColorStop(0.4, "rgba(56, 189, 248, 0.25)");
+            grad.addColorStop(1, "rgba(2, 6, 23, 0.0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, spacing * 0.45, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // Normal core
+            ctx.fillStyle = "#f43f5e";
+            ctx.beginPath();
+            ctx.arc(x, y, coreRad, 0, 2 * Math.PI);
+            ctx.fill();
+          }
+        }
+
+        // Right: Integer Quantum Hall Staircase (sigma_xy vs 1/B)
+        const ox2 = canvas.width - 260;
+        const oy2 = canvas.height - 35;
+        const w2 = 220;
+        const h2 = 125;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(ox2, oy2); ctx.lineTo(ox2 + w2, oy2);
+        ctx.moveTo(ox2, oy2); ctx.lineTo(ox2, oy2 - h2);
+        ctx.stroke();
+
+        // Quantized plateaus
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        const steps = 4;
+        for (let s = 1; s <= steps; ++s) {
+          const xStart = ox2 + ((s - 1) * w2) / steps;
+          const xEnd = ox2 + (s * w2) / steps;
+          const yPlateau = oy2 - (s / steps) * h2;
+
+          ctx.moveTo(xStart, yPlateau);
+          ctx.lineTo(xEnd, yPlateau);
+          if (s < steps) {
+            const nextY = oy2 - ((s + 1) / steps) * h2;
+            ctx.lineTo(xEnd, nextY);
+          }
+        }
+        ctx.stroke();
+
+        // Current operational point marker
+        const curPx = ox2 + ((nu - 0.5) * w2) / steps;
+        const curPy = oy2 - (nu / steps) * h2;
+        ctx.fillStyle = "#34d399";
+        ctx.beginPath();
+        ctx.arc(curPx, curPy, 5, 0, 2 * Math.PI);
+        ctx.fill();
+
+        // Labels
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px monospace";
+        ctx.fillText("Triangular Flux Lattice (Φ₀)", ox1 + 10, oy1 + 14);
+        ctx.fillText("Hall Conductance σ_xy (e²/h)", ox2 + 10, 25);
+        ctx.fillText("1 / B →", ox2 + w2 - 35, oy2 + 15);
+      }
+
+      updateVortex();
+    }
+
+function initCellularAutomatonCanvas() {
       const slider = document.getElementById('caRuleSlider');
       const label = document.getElementById('caRuleLabel');
       const canvas = document.getElementById('caCanvas');
@@ -1416,3 +2507,121 @@
   </script>
 </body>
 </html>
+    function initHhgCanvas() {
+      const canvas = document.getElementById("hhgCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let I0 = 3.0; // 10^14 W/cm^2
+      let lambda0 = 800; // nm
+      const Ip = 15.76; // Argon ionization potential eV
+
+      const sI = document.getElementById("hhgISlider");
+      const sWl = document.getElementById("hhgWlSlider");
+
+      function updateCutoff() {
+        // Up (eV) = 9.337e-14 * I (W/cm^2) * (lambda (um))^2
+        // With I in 10^14 W/cm^2: Up = 9.337 * I0 * (lambda0/1000)^2
+        const lambda_um = lambda0 / 1000.0;
+        const Up = 9.337 * I0 * lambda_um * lambda_um;
+        const Ecutoff = Ip + 3.17 * Up;
+        const photon_energy = 1239.84 / lambda0;
+        const max_order = Math.floor(Ecutoff / photon_energy);
+        const odd_order = (max_order % 2 === 1) ? max_order : max_order - 1;
+
+        const cutEl = document.getElementById("hhgCutoffVal");
+        const harmEl = document.getElementById("hhgHarmonicVal");
+        if (cutEl) cutEl.textContent = Ecutoff.toFixed(1) + " eV";
+        if (harmEl) harmEl.textContent = Math.max(1, odd_order) + "th";
+        draw(Ecutoff, Up, photon_energy);
+      }
+
+      if (sI) sI.oninput = (e) => {
+        I0 = parseFloat(e.target.value);
+        document.getElementById("hhgIVal").textContent = I0.toFixed(1) + "×10¹⁴ W/cm²";
+        updateCutoff();
+      };
+      if (sWl) sWl.oninput = (e) => {
+        lambda0 = parseFloat(e.target.value);
+        document.getElementById("hhgWlVal").textContent = lambda0.toFixed(0) + " nm";
+        updateCutoff();
+      };
+
+      function draw(Ecutoff, Up, photon_energy) {
+        ctx.fillStyle = "#020617";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw axes and grid
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 60; x < canvas.width - 20; x += 50) {
+          ctx.moveTo(x, 20); ctx.lineTo(x, canvas.height - 30);
+        }
+        for (let y = 30; y < canvas.height - 30; y += 35) {
+          ctx.moveTo(50, y); ctx.lineTo(canvas.width - 20, y);
+        }
+        ctx.stroke();
+
+        // Draw harmonic plateau spectrum
+        const maxHarm = Math.min(121, Math.floor((Ecutoff + 20) / photon_energy));
+        const cutoffHarm = Math.floor(Ecutoff / photon_energy);
+        const xStart = 60;
+        const plotWidth = canvas.width - 90;
+        const yBase = canvas.height - 35;
+
+        for (let h = 3; h <= maxHarm; h += 2) {
+          const harmEnergy = h * photon_energy;
+          const x = xStart + (harmEnergy / (Ecutoff + 25)) * plotWidth;
+          if (x > canvas.width - 25) break;
+
+          let amp = 0;
+          if (harmEnergy < Ip) {
+            // Rapid perturbative falloff
+            amp = Math.max(15, 120 - (harmEnergy / Ip) * 40);
+          } else if (harmEnergy <= Ecutoff) {
+            // Plateau region
+            amp = 80 + Math.sin(h * 0.4) * 8;
+          } else {
+            // Exponential cutoff drop
+            const delta = harmEnergy - Ecutoff;
+            amp = Math.max(5, 80 * Math.exp(-delta / 6.0));
+          }
+
+          ctx.strokeStyle = (harmEnergy <= Ecutoff) ? "#38bdf8" : "#f43f5e";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x, yBase);
+          ctx.lineTo(x, yBase - amp);
+          ctx.stroke();
+        }
+
+        // Cutoff energy marker line
+        const xCutoff = xStart + (Ecutoff / (Ecutoff + 25)) * plotWidth;
+        ctx.strokeStyle = "#e11d48";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(xCutoff, 20);
+        ctx.lineTo(xCutoff, yBase);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#e11d48";
+        ctx.font = "10px monospace";
+        ctx.fillText("Cutoff: " + Ecutoff.toFixed(1) + " eV", Math.min(canvas.width - 120, xCutoff + 5), 32);
+
+        // Labels
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px monospace";
+        ctx.fillText("Harmonic Energy (eV) →", canvas.width / 2 - 60, canvas.height - 10);
+        ctx.save();
+        ctx.translate(20, canvas.height / 2 + 30);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText("Spectral Yield (a.u.)", 0, 0);
+        ctx.restore();
+      }
+
+      updateCutoff();
+    }
+
+

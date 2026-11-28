@@ -4,10 +4,10 @@
 
 ### Overview & Storage Topology
 - **Primary High-Speed Sub-Bit Mount:** `/run/media/akarta/AI/models`
-- **Aggregate Physical Sharded Sub-Bit Storage:** `4.28 GB`
+- **Aggregate Physical Sharded Sub-Bit Storage:** `23.36 GB`
 - **Aggregate Root Standalone Sub-Bit Storage:** `1.52 GB`
-- **Aggregate Local Checkpoint Storage:** `10741.18 MB`
-- **Total Audited Model Families in Shard Registry:** `33`
+- **Aggregate Local Checkpoint Storage:** `10852.09 MB`
+- **Total Audited Model Families in Shard Registry:** `69`
 - **Total Standalone Root Model Checkpoints:** `14`
 - **Hardware Acceleration:** AMD Ryzen 5 7600X (AVX-512 VPOPCNTDQ) + NVIDIA GeForce RTX 5060 Ti (<48 MB VRAM)
 
@@ -17,39 +17,75 @@
 
 | Model Identifier | Category | Shards (.weft) | Consolidated GGUF | Resident Size (MB) | Status |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **boltz-1-subbit** | `STEM / Biology` | 2 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **chemberta-3-subbit** | `STEM / Chemistry` | 1 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **bark-subbit** | `General` | 1 shards | Yes (bark_subbit.gguf) | 78.1 MB | **ONLINE / ZERO-COPY MMAP** |
+| **boltz-1-subbit** | `General` | 4 shards | Yes (boltz-1_subbit.gguf, model_consolidated_subbit.gguf) | 355.5 MB | **ONLINE / ZERO-COPY MMAP** |
+| **chemberta-3-subbit** | `General` | 2 shards | Yes (chemberta-3_subbit.gguf, model_consolidated_subbit.gguf) | 15.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **deepseek-coder-6.7b-subbit** | `General` | 4 shards | Yes (deepseek-coder-6.7b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **deepseek-coder-v2-lite-subbit** | `General` | 4 shards | Yes (model_consolidated_subbit.gguf) | 668.4 MB | **ONLINE / ZERO-COPY MMAP** |
+| **deepseek-r1-distill-8b-subbit** | `General` | 4 shards | Yes (deepseek-r1-distill-8b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **deepseek-r1-distill-qwen-32b-subbit** | `General` | 8 shards | Yes (model_consolidated_subbit.gguf) | 310.4 MB | **ONLINE / ZERO-COPY MMAP** |
-| **deepseek-v4.1-flash-subbit** | `Frontier / Sparse MoE` | 12 shards | Yes (model_consolidated_subbit.gguf) | 0.1 MB | **ONLINE / ZERO-COPY MMAP** |
-| **esm3-sm-open-subbit** | `STEM / Biology` | 2 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **evo-1-131k-subbit** | `STEM / Genomics` | 4 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **flux-1-schnell-subbit** | `GFX / Vision` | 4 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **deepseek-v4.1-flash-subbit** | `General` | 24 shards | Yes (deepseek-v4.1-flash_subbit.gguf, model_consolidated_subbit.gguf) | 367.1 MB | **ONLINE / ZERO-COPY MMAP** |
+| **esm3-sm-open-subbit** | `General` | 4 shards | Yes (esm3-sm-open_subbit.gguf, model_consolidated_subbit.gguf) | 276.5 MB | **ONLINE / ZERO-COPY MMAP** |
+| **evo-1-131k-subbit** | `General` | 8 shards | Yes (evo-1-131k_subbit.gguf, model_consolidated_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **flux-1-schnell-subbit** | `General` | 8 shards | Yes (flux-1-schnell_subbit.gguf, model_consolidated_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gemma-2-27b-subbit** | `General` | 8 shards | Yes (gemma-2-27b_subbit.gguf) | 367.1 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gemma-4-12b-subbit** | `General` | 4 shards | Yes (gemma-4-12b_subbit.gguf) | 399.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gemma-4-26b-a4b-it-subbit** | `General` | 8 shards | Yes (gemma-4-26b-a4b-it_subbit.gguf) | 399.3 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gemma-4-31b-it-subbit** | `General` | 8 shards | Yes (gemma-4-31b-it_subbit.gguf) | 399.3 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gemma-4-e2b-it-subbit** | `General` | 2 shards | Yes (gemma-4-e2b-it_subbit.gguf) | 399.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gemma-4-e4b-it-subbit** | `General` | 2 shards | Yes (gemma-4-e4b-it_subbit.gguf) | 399.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **glm-5.3-flash-subbit** | `General` | 4 shards | Yes (glm-5.3-flash_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **glm-5.3-subbit** | `General` | 4 shards | Yes (glm-5.3_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **goedel-prover-32b-subbit** | `General` | 14 shards | Yes (model_consolidated_subbit.gguf) | 311.7 MB | **ONLINE / ZERO-COPY MMAP** |
-| **inkling-2-mini-subbit** | `Looped Transformer` | 2 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **kokoro-82m-subbit** | `Ultra-Edge Speech` | 1 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gpt-oss-120b-subbit** | `General` | 16 shards | Yes (gpt-oss-120b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **gpt-oss-20b-subbit** | `General` | 4 shards | Yes (gpt-oss-20b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **granite-4.2-30b-subbit** | `General` | 4 shards | Yes (granite-4.2-30b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **inkling-2-mini-subbit** | `General` | 4 shards | Yes (inkling-2-mini_subbit.gguf, model_consolidated_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **jina-embeddings-v5-omni-subbit** | `General` | 1 shards | Yes (jina-embeddings-v5-omni_subbit.gguf) | 237.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **k2-horizon-0.9b-subbit** | `General` | 1 shards | Yes (k2-horizon-0.9b_subbit.gguf) | 177.8 MB | **ONLINE / ZERO-COPY MMAP** |
+| **kokoro-82m-subbit** | `General` | 2 shards | Yes (kokoro-82m_subbit.gguf, model_consolidated_subbit.gguf) | 16.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **lfm3-1.7b-subbit** | `General` | 1 shards | Yes (lfm3-1.7b_subbit.gguf) | 335.8 MB | **ONLINE / ZERO-COPY MMAP** |
 | **lfm3-vl-2b-subbit** | `General` | 1 shards | None | 24.4 MB | **ONLINE / ZERO-COPY MMAP** |
 | **llama-3.3-70b-subbit** | `General` | 30 shards | Yes (llama-3.3-70b-shards1-12.gguf, llama-3.3-70b-shards1-6.gguf, model_consolidated_subbit.gguf) | 597.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **longcat-2.5-subbit** | `General` | 4 shards | Yes (longcat-2.5_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **ltx-2.5-subbit** | `General` | 4 shards | Yes (ltx-2.5_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **mamba-2-8b-subbit** | `General` | 4 shards | Yes (mamba-2-8b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **mimo-v2.6-pro-rl-subbit** | `General` | 4 shards | Yes (mimo-v2.6-pro-rl_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **minimax-m3.1-flash-subbit** | `General` | 4 shards | Yes (minimax-m3.1-flash_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **mistral-nemo-12b-subbit** | `General` | 4 shards | Yes (mistral-nemo-12b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **mistral-small-24b-subbit** | `General` | 8 shards | Yes (mistral-small-24b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **mixtral-8x7b-subbit** | `General` | 19 shards | Yes (model_consolidated_subbit.gguf) | 545.5 MB | **ONLINE / ZERO-COPY MMAP** |
+| **morph-prover-7b-subbit** | `General` | 4 shards | Yes (morph-prover-7b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **musicgen-large-subbit** | `General` | 4 shards | Yes (musicgen-large_subbit.gguf) | 186.3 MB | **ONLINE / ZERO-COPY MMAP** |
 | **musicgen-small-subbit** | `General` | 1 shards | Yes (model_consolidated_subbit.gguf) | 32.4 MB | **ONLINE / ZERO-COPY MMAP** |
-| **musicgen-stereo-large-subbit** | `Audio / Acoustic` | 2 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **north-mini-code-subbit** | `Coding / Sparse MoE` | 4 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **olmo-3.1-32b-think-subbit** | `Open Science / Reasoning` | 6 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **musicgen-stereo-large-subbit** | `General` | 4 shards | Yes (model_consolidated_subbit.gguf, musicgen-stereo-large_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **nanbeige4.3-33b-subbit** | `General` | 14 shards | Yes (nanbeige4.3-33b_subbit.gguf) | 520.2 MB | **ONLINE / ZERO-COPY MMAP** |
+| **nemotron-3.5-lightning-subbit** | `General` | 4 shards | Yes (nemotron-3.5-lightning_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **north-mini-code-subbit** | `General` | 8 shards | Yes (model_consolidated_subbit.gguf, north-mini-code_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **olmo-3.1-32b-think-subbit** | `General` | 12 shards | Yes (model_consolidated_subbit.gguf, olmo-3.1-32b-think_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **olmoe-1b-7b-subbit** | `General` | 4 shards | Yes (olmoe-1b-7b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **openvla-7b-subbit** | `General` | 4 shards | Yes (openvla-7b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **qwen-2.5-72b-subbit** | `General` | 37 shards | Yes (model_consolidated_subbit.gguf) | 482.9 MB | **ONLINE / ZERO-COPY MMAP** |
-| **qwen2-vl-7b-subbit** | `General` | 5 shards | Yes (model_consolidated_subbit.gguf) | 124.7 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen2-vl-7b-subbit** | `General` | 5 shards | Yes (model_consolidated_subbit.gguf) | 124.8 MB | **ONLINE / ZERO-COPY MMAP** |
 | **qwen2.5-coder-14b-subbit** | `General` | 6 shards | Yes (model_consolidated_subbit.gguf) | 164.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **qwen2.5-coder-32b-subbit** | `General` | 14 shards | Yes (model_consolidated_subbit.gguf) | 309.9 MB | **ONLINE / ZERO-COPY MMAP** |
 | **qwen2.5-coder-7b-subbit** | `General` | 4 shards | Yes (model_consolidated_subbit.gguf) | 100.8 MB | **ONLINE / ZERO-COPY MMAP** |
 | **qwen2.5-math-72b-subbit** | `General` | 37 shards | Yes (model_consolidated_subbit.gguf) | 481.4 MB | **ONLINE / ZERO-COPY MMAP** |
-| **qwen2.5-vl-7b-instruct-subbit** | `VLM / Multimodal` | 5 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **qwen3-coder-next-subbit** | `Coding / Sparse MoE` | 8 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **qwen3-tts-1.7b-subbit** | `Speech / TTS` | 1 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **qwen3.8-flash-next-subbit** | `Hybrid Linear Attention` | 8 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **stable-audio-open-subbit** | `Audio / Acoustic` | 2 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **stable-diffusion-3.5-medium-subbit** | `GFX / Vision` | 3 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **triposr-3d-subbit** | `3D / Spatial` | 1 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
-| **wan2.2-ti2v-5b-subbit** | `Video Generation` | 3 shards | Yes (model_consolidated_subbit.gguf) | 0.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen2.5-vl-7b-instruct-subbit** | `General` | 10 shards | Yes (model_consolidated_subbit.gguf, qwen2.5-vl-7b-instruct_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3-asr-0.6b-subbit** | `General` | 1 shards | Yes (qwen3-asr-0.6b_subbit.gguf) | 118.5 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3-asr-1.7b-subbit** | `General` | 1 shards | Yes (qwen3-asr-1.7b_subbit.gguf) | 335.8 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3-coder-next-subbit** | `General` | 16 shards | Yes (model_consolidated_subbit.gguf, qwen3-coder-next_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3-embedding-4b-subbit** | `General` | 2 shards | Yes (qwen3-embedding-4b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3-reranker-4b-subbit** | `General` | 2 shards | Yes (qwen3-reranker-4b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3-tts-1.7b-subbit** | `General` | 2 shards | Yes (model_consolidated_subbit.gguf, qwen3-tts-1.7b_subbit.gguf) | 335.8 MB | **ONLINE / ZERO-COPY MMAP** |
+| **qwen3.8-flash-next-subbit** | `General` | 16 shards | Yes (model_consolidated_subbit.gguf, qwen3.8-flash-next_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **ripple-65b-preview-subbit** | `General` | 16 shards | Yes (ripple-65b-preview_subbit.gguf) | 1145.7 MB | **ONLINE / ZERO-COPY MMAP** |
+| **stable-audio-open-subbit** | `General` | 4 shards | Yes (model_consolidated_subbit.gguf, stable-audio-open_subbit.gguf) | 237.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **stable-diffusion-3.5-medium-subbit** | `General` | 6 shards | Yes (model_consolidated_subbit.gguf, stable-diffusion-3.5-medium_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **triposr-3d-subbit** | `General` | 2 shards | Yes (model_consolidated_subbit.gguf, triposr-3d_subbit.gguf) | 237.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **wan2.2-ti2v-5b-subbit** | `General` | 6 shards | Yes (model_consolidated_subbit.gguf, wan2.2-ti2v-5b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 | **whisper-large-v3-subbit** | `General` | 3 shards | Yes (model_consolidated_subbit.gguf) | 127.0 MB | **ONLINE / ZERO-COPY MMAP** |
+| **zamba2-7b-subbit** | `General` | 4 shards | Yes (zamba2-7b_subbit.gguf) | 367.0 MB | **ONLINE / ZERO-COPY MMAP** |
 
 ---
 

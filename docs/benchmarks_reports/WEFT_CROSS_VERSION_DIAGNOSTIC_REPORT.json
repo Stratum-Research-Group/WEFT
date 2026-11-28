@@ -1,0 +1,602 @@
+{
+  "weft2_foundation_5k": {
+    "model_name": "weft2_foundation_5k",
+    "versions_tested": [
+      "v2_base",
+      "v3_vnni",
+      "v4_bf16",
+      "v5_bitalg"
+    ],
+    "payload_weights_identical": true,
+    "parameter_count_parity": true,
+    "layer_count_parity": true,
+    "all_64_byte_aligned": true,
+    "overall_status": "IDENTICAL_AND_VERIFIED",
+    "details": {
+      "v2_base": {
+        "file": "weft2_foundation_5k.weft",
+        "path": "checkpoints/weft2_foundation_5k.weft",
+        "file_size": 6618491,
+        "magic": "WEFTMOD\u0001",
+        "version_major": 1,
+        "version_minor": 0,
+        "payload_offset": 410407,
+        "is_64_byte_aligned": false,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6208084,
+        "payload_sha256": "3eb0f448e301c2ca60b4c83733788a6596cb809e6dbcdf97a51d4b7bad9cc5da",
+        "payload_crc32": "0xc32869d4",
+        "metadata_summary": {
+          "format": null,
+          "target_isa": null
+        }
+      },
+      "v3_vnni": {
+        "file": "weft2_foundation_5k.weft3",
+        "path": "checkpoints/weft3_vnni/weft2_foundation_5k.weft3",
+        "file_size": 6208320,
+        "magic": "WEFTMOD\u0003",
+        "version_major": 3,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6208128,
+        "payload_sha256": "10d57ede7181f8cb6068c80d0fa3c60794c299f09f15231bf38aa1a091d72577",
+        "payload_crc32": "0x3ebe6a19",
+        "metadata_summary": {
+          "format": "weft3",
+          "target_isa": "AVX-512_VNNI"
+        }
+      },
+      "v4_bf16": {
+        "file": "weft2_foundation_5k.weft4",
+        "path": "checkpoints/weft4_bf16/weft2_foundation_5k.weft4",
+        "file_size": 6208320,
+        "magic": "WEFTMOD\u0004",
+        "version_major": 4,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6208128,
+        "payload_sha256": "10d57ede7181f8cb6068c80d0fa3c60794c299f09f15231bf38aa1a091d72577",
+        "payload_crc32": "0x3ebe6a19",
+        "metadata_summary": {
+          "format": "weft4",
+          "target_isa": "AVX-512_BF16"
+        }
+      },
+      "v5_bitalg": {
+        "file": "weft2_foundation_5k.weft5",
+        "path": "checkpoints/weft5_bitalg/weft2_foundation_5k.weft5",
+        "file_size": 6208320,
+        "magic": "WEFTMOD\u0005",
+        "version_major": 5,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6208128,
+        "payload_sha256": "10d57ede7181f8cb6068c80d0fa3c60794c299f09f15231bf38aa1a091d72577",
+        "payload_crc32": "0x3ebe6a19",
+        "metadata_summary": {
+          "format": "weft5",
+          "target_isa": "AVX-512_BITALG"
+        }
+      }
+    }
+  },
+  "weft2_sft_15k": {
+    "model_name": "weft2_sft_15k",
+    "versions_tested": [
+      "v2_base",
+      "v3_vnni",
+      "v4_bf16",
+      "v5_bitalg"
+    ],
+    "payload_weights_identical": true,
+    "parameter_count_parity": true,
+    "layer_count_parity": true,
+    "all_64_byte_aligned": true,
+    "overall_status": "IDENTICAL_AND_VERIFIED",
+    "details": {
+      "v2_base": {
+        "file": "weft2_sft_15k.weft",
+        "path": "checkpoints/weft2_sft_15k.weft",
+        "file_size": 6568547,
+        "magic": "WEFTMOD\u0001",
+        "version_major": 1,
+        "version_minor": 0,
+        "payload_offset": 410383,
+        "is_64_byte_aligned": false,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158164,
+        "payload_sha256": "aca60189b0c95b14264e649bb40ea9c03fb59cc25c9d2ef17eeeb03cf4cd128d",
+        "payload_crc32": "0x8258bc7c",
+        "metadata_summary": {
+          "format": null,
+          "target_isa": null
+        }
+      },
+      "v3_vnni": {
+        "file": "weft2_sft_15k.weft3",
+        "path": "checkpoints/weft3_vnni/weft2_sft_15k.weft3",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0003",
+        "version_major": 3,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "01504613c6dc5e14deae06eb2c6056000d5119aab593c0cce452de2509657b04",
+        "payload_crc32": "0xa190d114",
+        "metadata_summary": {
+          "format": "weft3",
+          "target_isa": "AVX-512_VNNI"
+        }
+      },
+      "v4_bf16": {
+        "file": "weft2_sft_15k.weft4",
+        "path": "checkpoints/weft4_bf16/weft2_sft_15k.weft4",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0004",
+        "version_major": 4,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "01504613c6dc5e14deae06eb2c6056000d5119aab593c0cce452de2509657b04",
+        "payload_crc32": "0xa190d114",
+        "metadata_summary": {
+          "format": "weft4",
+          "target_isa": "AVX-512_BF16"
+        }
+      },
+      "v5_bitalg": {
+        "file": "weft2_sft_15k.weft5",
+        "path": "checkpoints/weft5_bitalg/weft2_sft_15k.weft5",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0005",
+        "version_major": 5,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "01504613c6dc5e14deae06eb2c6056000d5119aab593c0cce452de2509657b04",
+        "payload_crc32": "0xa190d114",
+        "metadata_summary": {
+          "format": "weft5",
+          "target_isa": "AVX-512_BITALG"
+        }
+      }
+    }
+  },
+  "weft2_grpo_15k": {
+    "model_name": "weft2_grpo_15k",
+    "versions_tested": [
+      "v2_base",
+      "v3_vnni",
+      "v4_bf16",
+      "v5_bitalg"
+    ],
+    "payload_weights_identical": true,
+    "parameter_count_parity": true,
+    "layer_count_parity": true,
+    "all_64_byte_aligned": true,
+    "overall_status": "IDENTICAL_AND_VERIFIED",
+    "details": {
+      "v2_base": {
+        "file": "weft2_grpo_15k.weft",
+        "path": "checkpoints/weft2_grpo_15k.weft",
+        "file_size": 6568547,
+        "magic": "WEFTMOD\u0001",
+        "version_major": 1,
+        "version_minor": 0,
+        "payload_offset": 410383,
+        "is_64_byte_aligned": false,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158164,
+        "payload_sha256": "aca60189b0c95b14264e649bb40ea9c03fb59cc25c9d2ef17eeeb03cf4cd128d",
+        "payload_crc32": "0x8258bc7c",
+        "metadata_summary": {
+          "format": null,
+          "target_isa": null
+        }
+      },
+      "v3_vnni": {
+        "file": "weft2_grpo_15k.weft3",
+        "path": "checkpoints/weft3_vnni/weft2_grpo_15k.weft3",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0003",
+        "version_major": 3,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "01504613c6dc5e14deae06eb2c6056000d5119aab593c0cce452de2509657b04",
+        "payload_crc32": "0xa190d114",
+        "metadata_summary": {
+          "format": "weft3",
+          "target_isa": "AVX-512_VNNI"
+        }
+      },
+      "v4_bf16": {
+        "file": "weft2_grpo_15k.weft4",
+        "path": "checkpoints/weft4_bf16/weft2_grpo_15k.weft4",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0004",
+        "version_major": 4,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "01504613c6dc5e14deae06eb2c6056000d5119aab593c0cce452de2509657b04",
+        "payload_crc32": "0xa190d114",
+        "metadata_summary": {
+          "format": "weft4",
+          "target_isa": "AVX-512_BF16"
+        }
+      },
+      "v5_bitalg": {
+        "file": "weft2_grpo_15k.weft5",
+        "path": "checkpoints/weft5_bitalg/weft2_grpo_15k.weft5",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0005",
+        "version_major": 5,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "01504613c6dc5e14deae06eb2c6056000d5119aab593c0cce452de2509657b04",
+        "payload_crc32": "0xa190d114",
+        "metadata_summary": {
+          "format": "weft5",
+          "target_isa": "AVX-512_BITALG"
+        }
+      }
+    }
+  },
+  "weft2_tool_grpo": {
+    "model_name": "weft2_tool_grpo",
+    "versions_tested": [
+      "v2_base",
+      "v3_vnni",
+      "v4_bf16",
+      "v5_bitalg"
+    ],
+    "payload_weights_identical": true,
+    "parameter_count_parity": true,
+    "layer_count_parity": true,
+    "all_64_byte_aligned": true,
+    "overall_status": "IDENTICAL_AND_VERIFIED",
+    "details": {
+      "v2_base": {
+        "file": "weft2_tool_grpo.weft",
+        "path": "checkpoints/weft2_tool_grpo.weft",
+        "file_size": 6568547,
+        "magic": "WEFTMOD\u0001",
+        "version_major": 1,
+        "version_minor": 0,
+        "payload_offset": 410383,
+        "is_64_byte_aligned": false,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158164,
+        "payload_sha256": "5bcbf9ee9fa4912458ed295d64e4e0a6ec1a125d0c64a94c1b710648de7411e5",
+        "payload_crc32": "0x9e0fc649",
+        "metadata_summary": {
+          "format": null,
+          "target_isa": null
+        }
+      },
+      "v3_vnni": {
+        "file": "weft2_tool_grpo.weft3",
+        "path": "checkpoints/weft3_vnni/weft2_tool_grpo.weft3",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0003",
+        "version_major": 3,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "334091ca515475a156afccfd9aae76af00807f65685554aa2e438216d2baf2a3",
+        "payload_crc32": "0x7d4b15bb",
+        "metadata_summary": {
+          "format": "weft3",
+          "target_isa": "AVX-512_VNNI"
+        }
+      },
+      "v4_bf16": {
+        "file": "weft2_tool_grpo.weft4",
+        "path": "checkpoints/weft4_bf16/weft2_tool_grpo.weft4",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0004",
+        "version_major": 4,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "334091ca515475a156afccfd9aae76af00807f65685554aa2e438216d2baf2a3",
+        "payload_crc32": "0x7d4b15bb",
+        "metadata_summary": {
+          "format": "weft4",
+          "target_isa": "AVX-512_BF16"
+        }
+      },
+      "v5_bitalg": {
+        "file": "weft2_tool_grpo.weft5",
+        "path": "checkpoints/weft5_bitalg/weft2_tool_grpo.weft5",
+        "file_size": 6158400,
+        "magic": "WEFTMOD\u0005",
+        "version_major": 5,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6158208,
+        "payload_sha256": "334091ca515475a156afccfd9aae76af00807f65685554aa2e438216d2baf2a3",
+        "payload_crc32": "0x7d4b15bb",
+        "metadata_summary": {
+          "format": "weft5",
+          "target_isa": "AVX-512_BITALG"
+        }
+      }
+    }
+  },
+  "weft2_extended_50k": {
+    "model_name": "weft2_extended_50k",
+    "versions_tested": [
+      "v2_base",
+      "v3_vnni",
+      "v4_bf16",
+      "v5_bitalg"
+    ],
+    "payload_weights_identical": true,
+    "parameter_count_parity": true,
+    "layer_count_parity": true,
+    "all_64_byte_aligned": true,
+    "overall_status": "IDENTICAL_AND_VERIFIED",
+    "details": {
+      "v2_base": {
+        "file": "weft2_extended_50k.weft",
+        "path": "checkpoints/weft2_extended_50k.weft",
+        "file_size": 6551771,
+        "magic": "WEFTMOD\u0001",
+        "version_major": 1,
+        "version_minor": 0,
+        "payload_offset": 410375,
+        "is_64_byte_aligned": false,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141396,
+        "payload_sha256": "e19cecdf3ad66253ee9062d3b7f506691c99d8d96ded01abd591183d844f81d4",
+        "payload_crc32": "0xbbf90d90",
+        "metadata_summary": {
+          "format": null,
+          "target_isa": null
+        }
+      },
+      "v3_vnni": {
+        "file": "weft2_extended_50k.weft3",
+        "path": "checkpoints/weft3_vnni/weft2_extended_50k.weft3",
+        "file_size": 6141632,
+        "magic": "WEFTMOD\u0003",
+        "version_major": 3,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141440,
+        "payload_sha256": "319f0bf607876bd2afc6d75c0cf96ebbcb84869574d9a03a307794f5a3847283",
+        "payload_crc32": "0x848e4849",
+        "metadata_summary": {
+          "format": "weft3",
+          "target_isa": "AVX-512_VNNI"
+        }
+      },
+      "v4_bf16": {
+        "file": "weft2_extended_50k.weft4",
+        "path": "checkpoints/weft4_bf16/weft2_extended_50k.weft4",
+        "file_size": 6141632,
+        "magic": "WEFTMOD\u0004",
+        "version_major": 4,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141440,
+        "payload_sha256": "319f0bf607876bd2afc6d75c0cf96ebbcb84869574d9a03a307794f5a3847283",
+        "payload_crc32": "0x848e4849",
+        "metadata_summary": {
+          "format": "weft4",
+          "target_isa": "AVX-512_BF16"
+        }
+      },
+      "v5_bitalg": {
+        "file": "weft2_extended_50k.weft5",
+        "path": "checkpoints/weft5_bitalg/weft2_extended_50k.weft5",
+        "file_size": 6141632,
+        "magic": "WEFTMOD\u0005",
+        "version_major": 5,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141440,
+        "payload_sha256": "319f0bf607876bd2afc6d75c0cf96ebbcb84869574d9a03a307794f5a3847283",
+        "payload_crc32": "0x848e4849",
+        "metadata_summary": {
+          "format": "weft5",
+          "target_isa": "AVX-512_BITALG"
+        }
+      }
+    }
+  },
+  "weft2_extended_50k_rlvr": {
+    "model_name": "weft2_extended_50k_rlvr",
+    "versions_tested": [
+      "v2_base",
+      "v3_vnni",
+      "v4_bf16",
+      "v5_bitalg"
+    ],
+    "payload_weights_identical": true,
+    "parameter_count_parity": true,
+    "layer_count_parity": true,
+    "all_64_byte_aligned": true,
+    "overall_status": "IDENTICAL_AND_VERIFIED",
+    "details": {
+      "v2_base": {
+        "file": "weft2_extended_50k_rlvr.weft",
+        "path": "checkpoints/weft2_extended_50k_rlvr.weft",
+        "file_size": 6551771,
+        "magic": "WEFTMOD\u0001",
+        "version_major": 1,
+        "version_minor": 0,
+        "payload_offset": 410375,
+        "is_64_byte_aligned": false,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141396,
+        "payload_sha256": "fb2201636539a5b243321180de5f9971e131c88e8c69a01a43be779ed648b2f5",
+        "payload_crc32": "0xa4741839",
+        "metadata_summary": {
+          "format": null,
+          "target_isa": null
+        }
+      },
+      "v3_vnni": {
+        "file": "weft2_extended_50k_rlvr.weft3",
+        "path": "checkpoints/weft3_vnni/weft2_extended_50k_rlvr.weft3",
+        "file_size": 6141632,
+        "magic": "WEFTMOD\u0003",
+        "version_major": 3,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141440,
+        "payload_sha256": "cf8f613a07bedd0ac70d0317d86c755e7df01456a465f46dbabe470af9782505",
+        "payload_crc32": "0xdfdb3c22",
+        "metadata_summary": {
+          "format": "weft3",
+          "target_isa": "AVX-512_VNNI"
+        }
+      },
+      "v4_bf16": {
+        "file": "weft2_extended_50k_rlvr.weft4",
+        "path": "checkpoints/weft4_bf16/weft2_extended_50k_rlvr.weft4",
+        "file_size": 6141632,
+        "magic": "WEFTMOD\u0004",
+        "version_major": 4,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141440,
+        "payload_sha256": "cf8f613a07bedd0ac70d0317d86c755e7df01456a465f46dbabe470af9782505",
+        "payload_crc32": "0xdfdb3c22",
+        "metadata_summary": {
+          "format": "weft4",
+          "target_isa": "AVX-512_BF16"
+        }
+      },
+      "v5_bitalg": {
+        "file": "weft2_extended_50k_rlvr.weft5",
+        "path": "checkpoints/weft5_bitalg/weft2_extended_50k_rlvr.weft5",
+        "file_size": 6141632,
+        "magic": "WEFTMOD\u0005",
+        "version_major": 5,
+        "version_minor": 0,
+        "payload_offset": 192,
+        "is_64_byte_aligned": true,
+        "num_layers": 297,
+        "hidden_size": 512,
+        "vocab_size": 50257,
+        "total_params": 80290304,
+        "payload_bytes": 6141440,
+        "payload_sha256": "cf8f613a07bedd0ac70d0317d86c755e7df01456a465f46dbabe470af9782505",
+        "payload_crc32": "0xdfdb3c22",
+        "metadata_summary": {
+          "format": "weft5",
+          "target_isa": "AVX-512_BITALG"
+        }
+      }
+    }
+  }
+}

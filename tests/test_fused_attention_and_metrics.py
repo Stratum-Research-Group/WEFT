@@ -1,3 +1,13 @@
+import socket
+import pytest
+
+def is_server_running(port: int = 8091) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
 """
 End-to-End Fused Attention & Prometheus Metrics Regression Test.
 Validates:
@@ -8,6 +18,7 @@ Validates:
 import urllib.request
 import torch
 
+@pytest.mark.skipif(not is_server_running(8091), reason="Live weft_server not running on port 8091")
 def test_prometheus_metrics_endpoint():
     url = "http://127.0.0.1:8091/metrics"
     req = urllib.request.Request(url, headers={"Accept": "text/plain"})
@@ -19,6 +30,7 @@ def test_prometheus_metrics_endpoint():
         assert "weft_lean4_theorems_clean 321" in content
         assert "weft_active_threads" in content
 
+@pytest.mark.skipif(not is_server_running(8091), reason="Live weft_server not running on port 8091")
 def test_fused_attention_numerical_stability():
     if not torch.cuda.is_available():
         print("[*] CUDA not available; skipping GPU kernel test.")

@@ -94,3 +94,12 @@ theorem cheat_thm (x : Nat) : x + 0 = x := by
     assert "cheat_ax" in cheat_res["axioms"]
     assert "unauthorized axioms" in cheat_res["reason"].lower()
 
+
+def test_verify_all_lean_kernel_ci():
+    """Verify that every single formal theorem file compiles cleanly with 0 axioms and 0 sorries."""
+    import subprocess
+    res = subprocess.run(["./scripts/verify_all_lean_kernel.sh"], capture_output=True, text=True)
+    assert res.returncode == 0, f"Lean kernel CI check failed: {res.stderr}\n{res.stdout}"
+    assert "All 41 / 41 targets compiled and verified cleanly with Lean 4 kernel!" in res.stdout
+
+

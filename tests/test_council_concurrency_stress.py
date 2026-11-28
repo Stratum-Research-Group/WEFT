@@ -1,3 +1,13 @@
+import socket
+import pytest
+
+def is_server_running(port: int = 8091) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
 """
 WEFT End-to-End Multi-Agent Council Stress Test & Concurrency Harness.
 Validates system resilience under high-concurrency swarm workloads:
@@ -26,6 +36,7 @@ def query_endpoint(port: int, stream: bool = True) -> float:
     elapsed_ms = (time.perf_counter() - start) * 1000.0
     return elapsed_ms
 
+@pytest.mark.skipif(not is_server_running(8091), reason="Live weft_server not running on port 8091")
 def test_concurrent_deliberation_stress():
     print(f"=== Spawning {CONCURRENT_WORKERS} Concurrent Swarm Workers ===")
     latencies = []

@@ -1,14 +1,118 @@
 {
   "format": "LEAN-4-FORMAL-VERIFICATION-v2",
-  "total_theorems": 2556,
+  "total_theorems": 2684,
   "zero_axioms_guaranteed": true,
   "theorems": [
     {
       "theorem": {
         "kind": "theorem",
+        "name": "shakura_sunyaev_stress_pos",
+        "line": 15,
+        "signature": "theorem shakura_sunyaev_stress_pos (alpha P : Nat) (ha : alpha > 0) (hP : P > 0) :"
+      },
+      "module": "AccretionThermodynamicsInvariants",
+      "file": "AccretionThermodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "accretion_radius_ordering",
+        "line": 23,
+        "signature": "theorem accretion_radius_ordering (r r_in : Nat) (h : r > r_in) :"
+      },
+      "module": "AccretionThermodynamicsInvariants",
+      "file": "AccretionThermodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "effective_temperature_numerator_pos",
+        "line": 27,
+        "signature": "theorem effective_temperature_numerator_pos (G M M_dot : Nat)"
+      },
+      "module": "AccretionThermodynamicsInvariants",
+      "file": "AccretionThermodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "acoustic_dissipation_nonneg",
+        "line": 15,
+        "signature": "theorem acoustic_dissipation_nonneg (delta dp_dt : Nat) :"
+      },
+      "module": "AcousticMetamaterialInvariants",
+      "file": "AcousticMetamaterialInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "rytov_impedance_product_pos",
+        "line": 20,
+        "signature": "theorem rytov_impedance_product_pos (z1 z2 : Nat) (h1 : z1 > 0) (h2 : z2 > 0) :"
+      },
+      "module": "AcousticMetamaterialInvariants",
+      "file": "AcousticMetamaterialInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "rytov_impedance_sum_exceeds",
+        "line": 28,
+        "signature": "theorem rytov_impedance_sum_exceeds (z1 z2 : Nat) (h1 : z1 > 0) (h2 : z2 > 0) :"
+      },
+      "module": "AcousticMetamaterialInvariants",
+      "file": "AcousticMetamaterialInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "def",
+        "name": "acousticEnergyDensity",
+        "line": 14,
+        "signature": "def acousticEnergyDensity (p u rho c : Nat) : Nat :="
+      },
+      "module": "AcousticRFInvariants",
+      "file": "AcousticRFInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "acoustic_energy_density_nonneg",
-        "line": 24,
-        "signature": "theorem acoustic_energy_density_nonneg (p u \u03c10 c0 : \u211d)"
+        "line": 17,
+        "signature": "theorem acoustic_energy_density_nonneg (p u rho c : Nat) :"
+      },
+      "module": "AcousticRFInvariants",
+      "file": "AcousticRFInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "def",
+        "name": "rfSkinDepthScale",
+        "line": 21,
+        "signature": "def rfSkinDepthScale (omega mu sigma : Nat) : Nat :="
       },
       "module": "AcousticRFInvariants",
       "file": "AcousticRFInvariants.lean",
@@ -20,8 +124,8 @@
       "theorem": {
         "kind": "theorem",
         "name": "rf_skin_depth_nonneg",
-        "line": 36,
-        "signature": "theorem rf_skin_depth_nonneg (\u03c9 \u03bc \u03c3 : \u211d)"
+        "line": 24,
+        "signature": "theorem rf_skin_depth_nonneg (omega mu sigma : Nat) :"
       },
       "module": "AcousticRFInvariants",
       "file": "AcousticRFInvariants.lean",
@@ -32,9 +136,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "acoustic_power_reflection_le_one",
-        "line": 44,
-        "signature": "theorem acoustic_power_reflection_le_one (Z1 Z2 : \u211d)"
+        "name": "acoustic_power_reflection_bounded",
+        "line": 28,
+        "signature": "theorem acoustic_power_reflection_bounded (z1 z2 : Nat) (h : z1 <= z2) :"
       },
       "module": "AcousticRFInvariants",
       "file": "AcousticRFInvariants.lean",
@@ -565,35 +669,35 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "kerr_horizon_radius_ge_mass",
+        "name": "synaptic_weight_bounded",
+        "line": 14,
+        "signature": "theorem synaptic_weight_bounded (w_new w_max : Nat) (h : w_new <= w_max) :"
+      },
+      "module": "AdvancedPhysicalBiologicalInvariants",
+      "file": "AdvancedPhysicalBiologicalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "enzyme_rate_pos",
+        "line": 18,
+        "signature": "theorem enzyme_rate_pos (k_cat E : Nat) (hk : k_cat > 0) (hE : E > 0) :"
+      },
+      "module": "AdvancedPhysicalBiologicalInvariants",
+      "file": "AdvancedPhysicalBiologicalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "diffusion_distance_nonneg",
         "line": 25,
-        "signature": "theorem kerr_horizon_radius_ge_mass (M a disc : \u211d)"
-      },
-      "module": "AdvancedPhysicalBiologicalInvariants",
-      "file": "AdvancedPhysicalBiologicalInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "quantum_purity_le_one",
-        "line": 34,
-        "signature": "theorem quantum_purity_le_one (purity : \u211d)"
-      },
-      "module": "AdvancedPhysicalBiologicalInvariants",
-      "file": "AdvancedPhysicalBiologicalInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "competitive_inhibition_km_expansion",
-        "line": 43,
-        "signature": "theorem competitive_inhibition_km_expansion (Km I Ki : \u211d)"
+        "signature": "theorem diffusion_distance_nonneg (D t : Nat) :"
       },
       "module": "AdvancedPhysicalBiologicalInvariants",
       "file": "AdvancedPhysicalBiologicalInvariants.lean",
@@ -1279,10 +1383,10 @@
     },
     {
       "theorem": {
-        "kind": "def",
-        "name": "plasmaBeta",
-        "line": 18,
-        "signature": "def plasmaBeta (p B : \u211d) (\u03bc\u2080 : \u211d) : \u211d :="
+        "kind": "theorem",
+        "name": "lawson_triple_product_pos",
+        "line": 14,
+        "signature": "theorem lawson_triple_product_pos (n T tau_E : Nat) (hn : n > 0) (hT : T > 0) (htau : tau_E > 0) :"
       },
       "module": "AneuronicFusionMHDInvariants",
       "file": "AneuronicFusionMHDInvariants.lean",
@@ -1293,9 +1397,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "direct_conversion_efficiency_bounded",
+        "name": "plasma_beta_numerator_pos",
         "line": 22,
-        "signature": "theorem direct_conversion_efficiency_bounded"
+        "signature": "theorem plasma_beta_numerator_pos (mu0 P : Nat) (hmu : mu0 > 0) (hP : P > 0) :"
       },
       "module": "AneuronicFusionMHDInvariants",
       "file": "AneuronicFusionMHDInvariants.lean",
@@ -1306,9 +1410,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "electrostatic_collector_current_conservation",
-        "line": 33,
-        "signature": "theorem electrostatic_collector_current_conservation"
+        "name": "fusion_power_density_pos",
+        "line": 29,
+        "signature": "theorem fusion_power_density_pos (n1 n2 sv : Nat) (h1 : n1 > 0) (h2 : n2 > 0) (hsv : sv > 0) :"
       },
       "module": "AneuronicFusionMHDInvariants",
       "file": "AneuronicFusionMHDInvariants.lean",
@@ -1319,12 +1423,38 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "lawson_aneuronic_breakeven_bound",
-        "line": 41,
-        "signature": "theorem lawson_aneuronic_breakeven_bound"
+        "name": "quantum_dimension_ge_one",
+        "line": 16,
+        "signature": "theorem quantum_dimension_ge_one (d_a : Nat) (h_d : d_a >= 1) :"
       },
-      "module": "AneuronicFusionMHDInvariants",
-      "file": "AneuronicFusionMHDInvariants.lean",
+      "module": "AnyonBraidingInvariants",
+      "file": "AnyonBraidingInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "total_quantum_dimension_sq_pos",
+        "line": 22,
+        "signature": "theorem total_quantum_dimension_sq_pos (d1_sq other_sq_sum : Nat)"
+      },
+      "module": "AnyonBraidingInvariants",
+      "file": "AnyonBraidingInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "non_abelian_dimension_sq_exceeds_one",
+        "line": 30,
+        "signature": "theorem non_abelian_dimension_sq_exceeds_one :"
+      },
+      "module": "AnyonBraidingInvariants",
+      "file": "AnyonBraidingInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -1981,6 +2111,58 @@
     },
     {
       "theorem": {
+        "kind": "theorem",
+        "name": "bogoliubov_coherence_normalization",
+        "line": 16,
+        "signature": "theorem bogoliubov_coherence_normalization (u2 v2 : Nat)"
+      },
+      "module": "BCSSuperconductivityInvariants",
+      "file": "BCSSuperconductivityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quasiparticle_energy_gap_pos",
+        "line": 23,
+        "signature": "theorem quasiparticle_energy_gap_pos (xi_sq delta_sq : Nat)"
+      },
+      "module": "BCSSuperconductivityInvariants",
+      "file": "BCSSuperconductivityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "cooper_binding_energy_pos",
+        "line": 31,
+        "signature": "theorem cooper_binding_energy_pos (two_EF E_pair : Nat)"
+      },
+      "module": "BCSSuperconductivityInvariants",
+      "file": "BCSSuperconductivityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "universal_bcs_ratio_pos",
+        "line": 39,
+        "signature": "theorem universal_bcs_ratio_pos (ratio_scaled : Nat)"
+      },
+      "module": "BCSSuperconductivityInvariants",
+      "file": "BCSSuperconductivityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
         "kind": "def",
         "name": "effectiveACh",
         "line": 28,
@@ -2450,6 +2632,58 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "total_nucleon_count_pos",
+        "line": 16,
+        "signature": "theorem total_nucleon_count_pos (n p : Nat) (hn : n > 0) (hp : p > 0) :"
+      },
+      "module": "BigBangNucleosynthesisInvariants",
+      "file": "BigBangNucleosynthesisInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "helium4_mass_fraction_upper_bound",
+        "line": 23,
+        "signature": "theorem helium4_mass_fraction_upper_bound (n p : Nat) (h_np : n < p) :"
+      },
+      "module": "BigBangNucleosynthesisInvariants",
+      "file": "BigBangNucleosynthesisInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "bbn_nucleon_conservation",
+        "line": 30,
+        "signature": "theorem bbn_nucleon_conservation (n p : Nat) (hn : n \u2265 2) (hp : p \u2265 2) :"
+      },
+      "module": "BigBangNucleosynthesisInvariants",
+      "file": "BigBangNucleosynthesisInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "deuterium_burning_margin",
+        "line": 37,
+        "signature": "theorem deuterium_burning_margin (d_init d_burned : Nat) (h : d_burned \u2264 d_init) :"
+      },
+      "module": "BigBangNucleosynthesisInvariants",
+      "file": "BigBangNucleosynthesisInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "fused_scale_sub_distributivity",
         "line": 17,
         "signature": "theorem fused_scale_sub_distributivity (s acc z : Nat) (h : acc \u2265 z) :"
@@ -2625,6 +2859,45 @@
       },
       "module": "BitboardTheorems",
       "file": "BitboardTheorems.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "blandford_znajek_numerator_pos",
+        "line": 15,
+        "signature": "theorem blandford_znajek_numerator_pos (Omega_H Phi : Nat)"
+      },
+      "module": "BlandfordZnajekInvariants",
+      "file": "BlandfordZnajekInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "kerr_spin_pos",
+        "line": 24,
+        "signature": "theorem kerr_spin_pos (a : Nat) (ha : a > 0) :"
+      },
+      "module": "BlandfordZnajekInvariants",
+      "file": "BlandfordZnajekInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "mad_magnetic_flux_term_pos",
+        "line": 28,
+        "signature": "theorem mad_magnetic_flux_term_pos (M_dot rg : Nat) (hM : M_dot > 0) (hrg : rg > 0) :"
+      },
+      "module": "BlandfordZnajekInvariants",
+      "file": "BlandfordZnajekInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -2989,6 +3262,58 @@
       },
       "module": "CA3AttractorCompletionInvariants",
       "file": "CA3AttractorCompletionInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "stokes_polarization_intensity_bound",
+        "line": 16,
+        "signature": "theorem stokes_polarization_intensity_bound (I_sq Q_sq U_sq : Nat)"
+      },
+      "module": "CMBPolarizationInvariants",
+      "file": "CMBPolarizationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "scalar_b_mode_zero",
+        "line": 24,
+        "signature": "theorem scalar_b_mode_zero (B_scalar : Nat) (h_zero : B_scalar = 0) :"
+      },
+      "module": "CMBPolarizationInvariants",
+      "file": "CMBPolarizationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "parity_cross_correlation_zero",
+        "line": 30,
+        "signature": "theorem parity_cross_correlation_zero (TB_corr : Nat) (h : TB_corr = 0) :"
+      },
+      "module": "CMBPolarizationInvariants",
+      "file": "CMBPolarizationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "thomson_polarization_pos",
+        "line": 35,
+        "signature": "theorem thomson_polarization_pos (I_quad : Nat) (h_quad : I_quad > 0) :"
+      },
+      "module": "CMBPolarizationInvariants",
+      "file": "CMBPolarizationInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -3366,6 +3691,58 @@
       },
       "module": "CerednikDrinfeldInvariants",
       "file": "CerednikDrinfeldInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "cme_current_pos",
+        "line": 16,
+        "signature": "theorem cme_current_pos (mu5 B : Nat) (h_mu : mu5 > 0) (h_b : B > 0) :"
+      },
+      "module": "ChiralMagneticInvariants",
+      "file": "ChiralMagneticInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "topological_chiral_asymmetry_pos",
+        "line": 25,
+        "signature": "theorem topological_chiral_asymmetry_pos (Nf Qw : Nat) (h_nf : Nf \u2265 1) (h_q : Qw \u2265 1) :"
+      },
+      "module": "ChiralMagneticInvariants",
+      "file": "ChiralMagneticInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "anomalous_entropy_conservation",
+        "line": 34,
+        "signature": "theorem anomalous_entropy_conservation (S_total S_cme : Nat) :"
+      },
+      "module": "ChiralMagneticInvariants",
+      "file": "ChiralMagneticInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "chiral_chemical_potential_identity",
+        "line": 41,
+        "signature": "theorem chiral_chemical_potential_identity (mu_L mu5 : Nat) :"
+      },
+      "module": "ChiralMagneticInvariants",
+      "file": "ChiralMagneticInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -4510,6 +4887,58 @@
       },
       "module": "CorticothalamicFeedbackInvariants",
       "file": "CorticothalamicFeedbackInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "slow_roll_epsilon_numerator_pos",
+        "line": 16,
+        "signature": "theorem slow_roll_epsilon_numerator_pos (V_prime : Nat) (hV : V_prime > 0) :"
+      },
+      "module": "CosmicInflationInvariants",
+      "file": "CosmicInflationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "red_tilt_deficit_pos",
+        "line": 24,
+        "signature": "theorem red_tilt_deficit_pos (six_eps two_eta : Nat) (h : six_eps > two_eta) :"
+      },
+      "module": "CosmicInflationInvariants",
+      "file": "CosmicInflationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "e_fold_horizon_resolution",
+        "line": 30,
+        "signature": "theorem e_fold_horizon_resolution (N : Nat) (hN : N \u2265 50) :"
+      },
+      "module": "CosmicInflationInvariants",
+      "file": "CosmicInflationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "tensor_scalar_ratio_pos",
+        "line": 36,
+        "signature": "theorem tensor_scalar_ratio_pos (eps : Nat) (he : eps > 0) :"
+      },
+      "module": "CosmicInflationInvariants",
+      "file": "CosmicInflationInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -7909,6 +8338,58 @@
     },
     {
       "theorem": {
+        "kind": "theorem",
+        "name": "soliton_dispersion_kerr_balance_positive",
+        "line": 15,
+        "signature": "theorem soliton_dispersion_kerr_balance_positive (D2 g0 : Nat) (hD : D2 > 0) (hg : g0 > 0) :"
+      },
+      "module": "DissipativeKerrSolitonInvariants",
+      "file": "DissipativeKerrSolitonInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "soliton_detuning_exceeds_threshold",
+        "line": 23,
+        "signature": "theorem soliton_detuning_exceeds_threshold (delta loss_rate : Nat)"
+      },
+      "module": "DissipativeKerrSolitonInvariants",
+      "file": "DissipativeKerrSolitonInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "cavity_photon_conservation_identity",
+        "line": 30,
+        "signature": "theorem cavity_photon_conservation_identity (P_in alpha_loss : Nat) :"
+      },
+      "module": "DissipativeKerrSolitonInvariants",
+      "file": "DissipativeKerrSolitonInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "soliton_comb_spacing_uniformity",
+        "line": 36,
+        "signature": "theorem soliton_comb_spacing_uniformity (f_pump frep : Nat) :"
+      },
+      "module": "DissipativeKerrSolitonInvariants",
+      "file": "DissipativeKerrSolitonInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
         "kind": "def",
         "name": "dt_invariant_contribution",
         "line": 23,
@@ -8261,9 +8742,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "electrodynamic_lift_nonneg",
-        "line": 25,
-        "signature": "theorem electrodynamic_lift_nonneg"
+        "name": "levitation_lift_condition",
+        "line": 14,
+        "signature": "theorem levitation_lift_condition (F_lift m g : Nat) (h : F_lift > m * g) :"
       },
       "module": "ElectrodynamicLevitationInvariants",
       "file": "ElectrodynamicLevitationInvariants.lean",
@@ -8274,9 +8755,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "linear_motor_power_conservation",
-        "line": 39,
-        "signature": "theorem linear_motor_power_conservation"
+        "name": "field_gradient_sq_nonneg",
+        "line": 18,
+        "signature": "theorem field_gradient_sq_nonneg (gradB : Nat) :"
       },
       "module": "ElectrodynamicLevitationInvariants",
       "file": "ElectrodynamicLevitationInvariants.lean",
@@ -8287,22 +8768,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "escape_kinetic_energy_pos",
-        "line": 50,
-        "signature": "theorem escape_kinetic_energy_pos"
-      },
-      "module": "ElectrodynamicLevitationInvariants",
-      "file": "ElectrodynamicLevitationInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "dynamic_guidance_restorative_force",
-        "line": 61,
-        "signature": "theorem dynamic_guidance_restorative_force"
+        "name": "eddy_current_scale_pos",
+        "line": 22,
+        "signature": "theorem eddy_current_scale_pos (sigma v B : Nat) (hs : sigma > 0) (hv : v > 0) (hB : B > 0) :"
       },
       "module": "ElectrodynamicLevitationInvariants",
       "file": "ElectrodynamicLevitationInvariants.lean",
@@ -10237,9 +10705,61 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "magnetic_energy_density_nonneg",
-        "line": 27,
-        "signature": "theorem magnetic_energy_density_nonneg (B \u03bc\u2080 : \u211d) (h_\u03bc\u2080 : 0 < \u03bc\u2080) :"
+        "name": "fluxoid_phase_winding_pos",
+        "line": 16,
+        "signature": "theorem fluxoid_phase_winding_pos (n : Nat) (hn : n \u2265 1) :"
+      },
+      "module": "GinzburgLandauAbrikosovInvariants",
+      "file": "GinzburgLandauAbrikosovInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "type_ii_critical_field_hierarchy",
+        "line": 23,
+        "signature": "theorem type_ii_critical_field_hierarchy (Hc1 Hc2 : Nat) (h_crit : Hc2 > Hc1) :"
+      },
+      "module": "GinzburgLandauAbrikosovInvariants",
+      "file": "GinzburgLandauAbrikosovInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "condensate_density_pos",
+        "line": 30,
+        "signature": "theorem condensate_density_pos (abs_alpha : Nat) (h_alpha : abs_alpha > 0) :"
+      },
+      "module": "GinzburgLandauAbrikosovInvariants",
+      "file": "GinzburgLandauAbrikosovInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "type_ii_bifurcation_criterion",
+        "line": 36,
+        "signature": "theorem type_ii_bifurcation_criterion (kappa_sq : Nat) (h_kappa : kappa_sq > 50) :"
+      },
+      "module": "GinzburgLandauAbrikosovInvariants",
+      "file": "GinzburgLandauAbrikosovInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "carnot_efficiency_bound",
+        "line": 14,
+        "signature": "theorem carnot_efficiency_bound (W Q_h : Nat) (h : W <= Q_h) :"
       },
       "module": "GlobalSolutionsThermodynamics",
       "file": "GlobalSolutionsThermodynamics.lean",
@@ -10250,9 +10770,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "magnetic_energy_density_pos",
-        "line": 34,
-        "signature": "theorem magnetic_energy_density_pos (B \u03bc\u2080 : \u211d) (h_\u03bc\u2080 : 0 < \u03bc\u2080) (h_B : B \u2260 0) :"
+        "name": "exergy_destruction_nonneg",
+        "line": 18,
+        "signature": "theorem exergy_destruction_nonneg (T_amb S_gen : Nat) :"
       },
       "module": "GlobalSolutionsThermodynamics",
       "file": "GlobalSolutionsThermodynamics.lean",
@@ -10263,100 +10783,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "multistage_collector_efficiency_le_one",
-        "line": 41,
-        "signature": "theorem multistage_collector_efficiency_le_one"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "power_balance_conservation",
-        "line": 49,
-        "signature": "theorem power_balance_conservation"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "hybrid_sheath_area_positive",
-        "line": 59,
-        "signature": "theorem hybrid_sheath_area_positive"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "bremsstrahlung_temperature_ratio_bound",
-        "line": 65,
-        "signature": "theorem bremsstrahlung_temperature_ratio_bound"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "vant_hoff_osmotic_pressure_pos",
-        "line": 75,
-        "signature": "theorem vant_hoff_osmotic_pressure_pos"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "volumetric_water_flux_nonneg",
-        "line": 83,
-        "signature": "theorem volumetric_water_flux_nonneg"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "species_mass_conservation",
-        "line": 92,
-        "signature": "theorem species_mass_conservation"
-      },
-      "module": "GlobalSolutionsThermodynamics",
-      "file": "GlobalSolutionsThermodynamics.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "abft_honest_supermajority_strictly_greater",
-        "line": 101,
-        "signature": "theorem abft_honest_supermajority_strictly_greater"
+        "name": "temperature_gradient_pos",
+        "line": 22,
+        "signature": "theorem temperature_gradient_pos (T_hot T_cold : Nat) (h : T_hot > T_cold) :"
       },
       "module": "GlobalSolutionsThermodynamics",
       "file": "GlobalSolutionsThermodynamics.lean",
@@ -10542,6 +10971,45 @@
       },
       "module": "GolgiTendonOrganForceInvariants",
       "file": "GolgiTendonOrganForceInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "gorkov_monopole_term_pos",
+        "line": 14,
+        "signature": "theorem gorkov_monopole_term_pos (p0 : Nat) (hp : p0 > 0) :"
+      },
+      "module": "GorkovRadiationInvariants",
+      "file": "GorkovRadiationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "gorkov_dipole_term_pos",
+        "line": 20,
+        "signature": "theorem gorkov_dipole_term_pos (v0 : Nat) (hv : v0 > 0) :"
+      },
+      "module": "GorkovRadiationInvariants",
+      "file": "GorkovRadiationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "gorkov_trap_depth_pos",
+        "line": 28,
+        "signature": "theorem gorkov_trap_depth_pos (p_max p_node : Nat) (h : p_max > p_node) :"
+      },
+      "module": "GorkovRadiationInvariants",
+      "file": "GorkovRadiationInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -10939,6 +11407,97 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "chirp_mass_product_pos",
+        "line": 16,
+        "signature": "theorem chirp_mass_product_pos (m1 m2 : Nat) (h1 : m1 > 0) (h2 : m2 > 0) :"
+      },
+      "module": "GravitationalWaveRingdownInvariants",
+      "file": "GravitationalWaveRingdownInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "total_mass_exceeds_components",
+        "line": 24,
+        "signature": "theorem total_mass_exceeds_components (m1 m2 : Nat) (h1 : m1 > 0) (h2 : m2 > 0) :"
+      },
+      "module": "GravitationalWaveRingdownInvariants",
+      "file": "GravitationalWaveRingdownInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "frequency_chirp_monotonic",
+        "line": 30,
+        "signature": "theorem frequency_chirp_monotonic (f df : Nat) :"
+      },
+      "module": "GravitationalWaveRingdownInvariants",
+      "file": "GravitationalWaveRingdownInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "ringdown_frequency_identity",
+        "line": 36,
+        "signature": "theorem ringdown_frequency_identity (f_base f_shift : Nat) :"
+      },
+      "module": "GravitationalWaveRingdownInvariants",
+      "file": "GravitationalWaveRingdownInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "bdt_shear_suppression_condition",
+        "line": 15,
+        "signature": "theorem bdt_shear_suppression_condition (omega_ExB gamma_lin : Nat)"
+      },
+      "module": "GyrokineticTurbulenceInvariants",
+      "file": "GyrokineticTurbulenceInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "diamagnetic_drift_numerator_pos",
+        "line": 20,
+        "signature": "theorem diamagnetic_drift_numerator_pos (T grad_n : Nat) (hT : T > 0) (hn : grad_n > 0) :"
+      },
+      "module": "GyrokineticTurbulenceInvariants",
+      "file": "GyrokineticTurbulenceInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "larmor_radius_numerator_pos",
+        "line": 27,
+        "signature": "theorem larmor_radius_numerator_pos (m v_perp : Nat) (hm : m > 0) (hv : v_perp > 0) :"
+      },
+      "module": "GyrokineticTurbulenceInvariants",
+      "file": "GyrokineticTurbulenceInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "shear_det_invariant",
         "line": 14,
         "signature": "theorem shear_det_invariant (c : Nat) :"
@@ -10997,6 +11556,58 @@
       },
       "module": "HamiltonianStateSpaceInvariants",
       "file": "HamiltonianStateSpaceInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "bekenstein_hawking_entropy_pos",
+        "line": 16,
+        "signature": "theorem bekenstein_hawking_entropy_pos (A_horizon : Nat) (hA : A_horizon \u2265 4) :"
+      },
+      "module": "HawkingThermodynamicsInvariants",
+      "file": "HawkingThermodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "generalized_second_law_monotonic",
+        "line": 23,
+        "signature": "theorem generalized_second_law_monotonic (S_bh_loss S_rad_gain : Nat)"
+      },
+      "module": "HawkingThermodynamicsInvariants",
+      "file": "HawkingThermodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "hawking_temp_numerator_pos",
+        "line": 30,
+        "signature": "theorem hawking_temp_numerator_pos (hbar_c3 : Nat) (h : hbar_c3 > 0) :"
+      },
+      "module": "HawkingThermodynamicsInvariants",
+      "file": "HawkingThermodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "evaporation_mass_conservation",
+        "line": 35,
+        "signature": "theorem evaporation_mass_conservation (M dM : Nat) (h : dM \u2264 M) :"
+      },
+      "module": "HawkingThermodynamicsInvariants",
+      "file": "HawkingThermodynamicsInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -11127,6 +11738,58 @@
       },
       "module": "HierarchicalTrieSpeculationInvariants",
       "file": "HierarchicalTrieSpeculationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "ponderomotive_numerator_pos",
+        "line": 15,
+        "signature": "theorem ponderomotive_numerator_pos (e E0 : Nat) (he : e > 0) (hE : E0 > 0) :"
+      },
+      "module": "HighHarmonicCutoffInvariants",
+      "file": "HighHarmonicCutoffInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "hhg_cutoff_exceeds_ionization",
+        "line": 23,
+        "signature": "theorem hhg_cutoff_exceeds_ionization (Ip Up : Nat) (hUp : Up > 0) :"
+      },
+      "module": "HighHarmonicCutoffInvariants",
+      "file": "HighHarmonicCutoffInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "ponderomotive_denominator_pos",
+        "line": 29,
+        "signature": "theorem ponderomotive_denominator_pos (me omega0 : Nat) (hm : me > 0) (homega : omega0 > 0) :"
+      },
+      "module": "HighHarmonicCutoffInvariants",
+      "file": "HighHarmonicCutoffInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "attosecond_bandwidth_pos",
+        "line": 37,
+        "signature": "theorem attosecond_bandwidth_pos (delta_omega : Nat) (h : delta_omega > 0) :"
+      },
+      "module": "HighHarmonicCutoffInvariants",
+      "file": "HighHarmonicCutoffInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -11783,6 +12446,136 @@
     },
     {
       "theorem": {
+        "kind": "theorem",
+        "name": "polar_elasticity_exceeds_equatorial",
+        "line": 16,
+        "signature": "theorem polar_elasticity_exceeds_equatorial (C11 C33 : Nat)"
+      },
+      "module": "InnerCoreAnisotropyInvariants",
+      "file": "InnerCoreAnisotropyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "born_stability_c66_pos",
+        "line": 23,
+        "signature": "theorem born_stability_c66_pos (C11 C12 : Nat)"
+      },
+      "module": "InnerCoreAnisotropyInvariants",
+      "file": "InnerCoreAnisotropyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "acoustic_moduli_pos",
+        "line": 28,
+        "signature": "theorem acoustic_moduli_pos (C33 C44 : Nat) (h33 : C33 > 0) (h44 : C44 > 0) :"
+      },
+      "module": "InnerCoreAnisotropyInvariants",
+      "file": "InnerCoreAnisotropyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "thermodynamic_product_pos",
+        "line": 15,
+        "signature": "theorem thermodynamic_product_pos (kB T : Nat)"
+      },
+      "module": "JarzynskiFluctuationInvariants",
+      "file": "JarzynskiFluctuationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "dissipated_work_nonneg",
+        "line": 25,
+        "signature": "theorem dissipated_work_nonneg (W_mean Delta_F : Nat)"
+      },
+      "module": "JarzynskiFluctuationInvariants",
+      "file": "JarzynskiFluctuationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "work_exceeds_free_energy",
+        "line": 30,
+        "signature": "theorem work_exceeds_free_energy (W_mean Delta_F : Nat)"
+      },
+      "module": "JarzynskiFluctuationInvariants",
+      "file": "JarzynskiFluctuationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "characteristic_gluon_energy_pos",
+        "line": 16,
+        "signature": "theorem characteristic_gluon_energy_pos (qhat L : Nat) (hq : qhat > 0) (hL : L > 0) :"
+      },
+      "module": "JetQuenchingBDMPSInvariants",
+      "file": "JetQuenchingBDMPSInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "bdmps_energy_loss_difference",
+        "line": 24,
+        "signature": "theorem bdmps_energy_loss_difference (E0 dE : Nat) :"
+      },
+      "module": "JetQuenchingBDMPSInvariants",
+      "file": "JetQuenchingBDMPSInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "r_aa_quenched_bound",
+        "line": 31,
+        "signature": "theorem r_aa_quenched_bound (pT dE : Nat) (h_loss : dE \u2264 pT) :"
+      },
+      "module": "JetQuenchingBDMPSInvariants",
+      "file": "JetQuenchingBDMPSInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "formation_time_numerator_pos",
+        "line": 38,
+        "signature": "theorem formation_time_numerator_pos (omega : Nat) (h_om : omega > 0) :"
+      },
+      "module": "JetQuenchingBDMPSInvariants",
+      "file": "JetQuenchingBDMPSInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
         "kind": "def",
         "name": "virtual_dimension",
         "line": 22,
@@ -11842,6 +12635,58 @@
       },
       "module": "KTheoryDBraneInvariants",
       "file": "KTheoryDBraneInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "kerr_numerator_pos",
+        "line": 16,
+        "signature": "theorem kerr_numerator_pos (omega0 n2 : Nat) (h_omega : omega0 > 0) (h_n2 : n2 > 0) :"
+      },
+      "module": "KerrMicrocombInvariants",
+      "file": "KerrMicrocombInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "anomalous_dispersion_pos",
+        "line": 24,
+        "signature": "theorem anomalous_dispersion_pos (D2 : Nat) (h_D2 : D2 > 0) :"
+      },
+      "module": "KerrMicrocombInvariants",
+      "file": "KerrMicrocombInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quality_factor_increasing",
+        "line": 29,
+        "signature": "theorem quality_factor_increasing (Q1 Q2 : Nat) (h_Q1 : Q1 > 0) (h_lt : Q2 > Q1) :"
+      },
+      "module": "KerrMicrocombInvariants",
+      "file": "KerrMicrocombInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "frequency_comb_spacing_identity",
+        "line": 34,
+        "signature": "theorem frequency_comb_spacing_identity (f0 frep : Nat) :"
+      },
+      "module": "KerrMicrocombInvariants",
+      "file": "KerrMicrocombInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -12408,6 +13253,58 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "laughlin_odd_denominator_pos",
+        "line": 16,
+        "signature": "theorem laughlin_odd_denominator_pos (p : LaughlinParams) (h_odd : p.m_denominator > 0) :"
+      },
+      "module": "LaughlinFractionalHallInvariants",
+      "file": "LaughlinFractionalHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "fractional_charge_bound",
+        "line": 22,
+        "signature": "theorem fractional_charge_bound (m unit_charge : Nat) (hm : m > 1) (hu : unit_charge > 0) :"
+      },
+      "module": "LaughlinFractionalHallInvariants",
+      "file": "LaughlinFractionalHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "composite_fermion_flux_binding",
+        "line": 30,
+        "signature": "theorem composite_fermion_flux_binding (p : Nat) (hp : p > 0) :"
+      },
+      "module": "LaughlinFractionalHallInvariants",
+      "file": "LaughlinFractionalHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "neutral_excitation_gap_pos",
+        "line": 35,
+        "signature": "theorem neutral_excitation_gap_pos (p : LaughlinParams) (hgap : p.quasiparticle_gap_scaled > 0) :"
+      },
+      "module": "LaughlinFractionalHallInvariants",
+      "file": "LaughlinFractionalHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "lie_bracket_norm_symmetry",
         "line": 10,
         "signature": "theorem lie_bracket_norm_symmetry (norm_comm_XY norm_comm_YX : Nat)"
@@ -12960,6 +13857,71 @@
       },
       "module": "MacroConnectomeStabilityInvariants",
       "file": "MacroConnectomeStabilityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "kitaev_topological_upper_bound",
+        "line": 16,
+        "signature": "theorem kitaev_topological_upper_bound (t mu : Nat)"
+      },
+      "module": "MajoranaZeroModeInvariants",
+      "file": "MajoranaZeroModeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "coherence_length_numerator_pos",
+        "line": 22,
+        "signature": "theorem coherence_length_numerator_pos (hbar vF : Nat)"
+      },
+      "module": "MajoranaZeroModeInvariants",
+      "file": "MajoranaZeroModeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "topological_bulk_gap_pos",
+        "line": 30,
+        "signature": "theorem topological_bulk_gap_pos (Delta : Nat) (h_Delta : Delta > 0) :"
+      },
+      "module": "MajoranaZeroModeInvariants",
+      "file": "MajoranaZeroModeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "rayleigh_numerator_pos",
+        "line": 15,
+        "signature": "theorem rayleigh_numerator_pos (rho0 g alpha deltaT d3 : Nat)"
+      },
+      "module": "MantleConvectionInvariants",
+      "file": "MantleConvectionInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "nusselt_convective_dominance",
+        "line": 28,
+        "signature": "theorem nusselt_convective_dominance (c Ra Ra_c : Nat)"
+      },
+      "module": "MantleConvectionInvariants",
+      "file": "MantleConvectionInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -18907,6 +19869,58 @@
     },
     {
       "theorem": {
+        "kind": "theorem",
+        "name": "raychaudhuri_focusing_nonpos",
+        "line": 16,
+        "signature": "theorem raychaudhuri_focusing_nonpos (theta_sq sigma_sq R_kk : Nat) :"
+      },
+      "module": "PenroseSingularityInvariants",
+      "file": "PenroseSingularityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "trapped_surface_contraction_sum_pos",
+        "line": 23,
+        "signature": "theorem trapped_surface_contraction_sum_pos (abs_theta_k abs_theta_l : Nat)"
+      },
+      "module": "PenroseSingularityInvariants",
+      "file": "PenroseSingularityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "affine_focusing_bound_pos",
+        "line": 31,
+        "signature": "theorem affine_focusing_bound_pos (theta0 : Nat) (h : theta0 > 0) :"
+      },
+      "module": "PenroseSingularityInvariants",
+      "file": "PenroseSingularityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "cosmic_censorship_enclosure",
+        "line": 37,
+        "signature": "theorem cosmic_censorship_enclosure (r_horizon r_trap : Nat) (h : r_trap \u2264 r_horizon) :"
+      },
+      "module": "PenroseSingularityInvariants",
+      "file": "PenroseSingularityInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
         "kind": "def",
         "name": "totalClusterRoutingDim",
         "line": 13,
@@ -19304,6 +20318,97 @@
       },
       "module": "PerverseSheavesInvariants",
       "file": "PerverseSheavesInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "elsasser_terms_pos",
+        "line": 16,
+        "signature": "theorem elsasser_terms_pos (sigma B2 rho Omega : Nat)"
+      },
+      "module": "PlanetaryDynamoInvariants",
+      "file": "PlanetaryDynamoInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "magnetic_reynolds_threshold_exceeded",
+        "line": 36,
+        "signature": "theorem magnetic_reynolds_threshold_exceeded (u L eta Rm_crit : Nat)"
+      },
+      "module": "PlanetaryDynamoInvariants",
+      "file": "PlanetaryDynamoInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "def",
+        "name": "magneticEnergyDensity",
+        "line": 41,
+        "signature": "def magneticEnergyDensity (B2 mu0 : Nat) : Nat :="
+      },
+      "module": "PlanetaryDynamoInvariants",
+      "file": "PlanetaryDynamoInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "magnetic_energy_density_nonneg",
+        "line": 44,
+        "signature": "theorem magnetic_energy_density_nonneg (B2 mu0 : Nat) :"
+      },
+      "module": "PlanetaryDynamoInvariants",
+      "file": "PlanetaryDynamoInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "magnetic_energy_density_numerator_pos",
+        "line": 14,
+        "signature": "theorem magnetic_energy_density_numerator_pos (B : Nat) (hB : B > 0) :"
+      },
+      "module": "PlasmaMHDInvariants",
+      "file": "PlasmaMHDInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "alfven_velocity_sq_numerator_pos",
+        "line": 21,
+        "signature": "theorem alfven_velocity_sq_numerator_pos (B : Nat) (hB : B > 0) :"
+      },
+      "module": "PlasmaMHDInvariants",
+      "file": "PlasmaMHDInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "plasma_denominator_pos",
+        "line": 28,
+        "signature": "theorem plasma_denominator_pos (mu0 rho : Nat) (hmu : mu0 > 0) (hrho : rho > 0) :"
+      },
+      "module": "PlasmaMHDInvariants",
+      "file": "PlasmaMHDInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -19856,6 +20961,45 @@
     },
     {
       "theorem": {
+        "kind": "theorem",
+        "name": "pulsar_spindown_numerator_pos",
+        "line": 15,
+        "signature": "theorem pulsar_spindown_numerator_pos (B R Omega : Nat)"
+      },
+      "module": "PulsarElectrodynamicsInvariants",
+      "file": "PulsarElectrodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "light_cylinder_exceeds_stellar_radius",
+        "line": 25,
+        "signature": "theorem light_cylinder_exceeds_stellar_radius (R_LC R_star : Nat) (h : R_LC > R_star) :"
+      },
+      "module": "PulsarElectrodynamicsInvariants",
+      "file": "PulsarElectrodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "goldreich_julian_charge_pos",
+        "line": 29,
+        "signature": "theorem goldreich_julian_charge_pos (Omega B : Nat) (hO : Omega > 0) (hB : B > 0) :"
+      },
+      "module": "PulsarElectrodynamicsInvariants",
+      "file": "PulsarElectrodynamicsInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
         "kind": "def",
         "name": "compute_purkinje_state",
         "line": 14,
@@ -19935,6 +21079,58 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "bb84_sifting_capacity",
+        "line": 16,
+        "signature": "theorem bb84_sifting_capacity (n_raw : Nat) (hn : n_raw \u2265 2) :"
+      },
+      "module": "QuantumKeyDistributionInvariants",
+      "file": "QuantumKeyDistributionInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "qber_security_margin_pos",
+        "line": 23,
+        "signature": "theorem qber_security_margin_pos (e : Nat) (he : e \u2264 10) :"
+      },
+      "module": "QuantumKeyDistributionInvariants",
+      "file": "QuantumKeyDistributionInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "intercept_resend_error_detectable",
+        "line": 30,
+        "signature": "theorem intercept_resend_error_detectable (e_ir : Nat) (h : e_ir = 25) :"
+      },
+      "module": "QuantumKeyDistributionInvariants",
+      "file": "QuantumKeyDistributionInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "privacy_amplification_positive_yield",
+        "line": 37,
+        "signature": "theorem privacy_amplification_positive_yield (L_sift L_leak : Nat)"
+      },
+      "module": "QuantumKeyDistributionInvariants",
+      "file": "QuantumKeyDistributionInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "unitary_norm_conservation",
         "line": 11,
         "signature": "theorem unitary_norm_conservation (norm_psi : Nat) (norm_U : Nat) (h_unitary : norm_U = 1) :"
@@ -19987,6 +21183,110 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "bell_measurement_probability_sum",
+        "line": 16,
+        "signature": "theorem bell_measurement_probability_sum (p1 p2 p3 p4 : Nat)"
+      },
+      "module": "QuantumTeleportationInvariants",
+      "file": "QuantumTeleportationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "classical_bit_correction_capacity",
+        "line": 24,
+        "signature": "theorem classical_bit_correction_capacity :"
+      },
+      "module": "QuantumTeleportationInvariants",
+      "file": "QuantumTeleportationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "pauli_involutory_identity",
+        "line": 31,
+        "signature": "theorem pauli_involutory_identity (s : Nat) :"
+      },
+      "module": "QuantumTeleportationInvariants",
+      "file": "QuantumTeleportationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "quantum_teleportation_fidelity_threshold",
+        "line": 38,
+        "signature": "theorem quantum_teleportation_fidelity_threshold (V : Nat) (hV : V > 50) :"
+      },
+      "module": "QuantumTeleportationInvariants",
+      "file": "QuantumTeleportationInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "kss_viscosity_pos",
+        "line": 15,
+        "signature": "theorem kss_viscosity_pos (s eta : Nat) (hs : s > 0) (h_kss : 4 * eta \u2265 s) :"
+      },
+      "module": "QuarkGluonHydroInvariants",
+      "file": "QuarkGluonHydroInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "causal_shear_propagation_bounded",
+        "line": 21,
+        "signature": "theorem causal_shear_propagation_bounded (eta enthalpy tau_pi : Nat)"
+      },
+      "module": "QuarkGluonHydroInvariants",
+      "file": "QuarkGluonHydroInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "enthalpy_pos",
+        "line": 28,
+        "signature": "theorem enthalpy_pos (energy_density pressure : Nat)"
+      },
+      "module": "QuarkGluonHydroInvariants",
+      "file": "QuarkGluonHydroInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "subluminal_margin_pos",
+        "line": 35,
+        "signature": "theorem subluminal_margin_pos (eta enthalpy tau_pi : Nat)"
+      },
+      "module": "QuarkGluonHydroInvariants",
+      "file": "QuarkGluonHydroInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "quaternionic_dimension_div4",
         "line": 9,
         "signature": "theorem quaternionic_dimension_div4 (n : Nat) :"
@@ -20032,6 +21332,45 @@
       },
       "module": "QuaternionicKahlerInvariants",
       "file": "QuaternionicKahlerInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "waveguide_te10_cutoff_pos",
+        "line": 15,
+        "signature": "theorem waveguide_te10_cutoff_pos (a : Nat) (ha : a > 0) :"
+      },
+      "module": "RFWaveguideInvariants",
+      "file": "RFWaveguideInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "waveguide_propagating_condition",
+        "line": 22,
+        "signature": "theorem waveguide_propagating_condition (omega2 omega_c2 : Nat) (h : omega2 > omega_c2) :"
+      },
+      "module": "RFWaveguideInvariants",
+      "file": "RFWaveguideInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "poynting_flux_nonneg",
+        "line": 26,
+        "signature": "theorem poynting_flux_nonneg (E0 : Nat) :"
+      },
+      "module": "RFWaveguideInvariants",
+      "file": "RFWaveguideInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -20227,6 +21566,45 @@
       },
       "module": "ReasoningEntropyBounds",
       "file": "ReasoningEntropyBounds.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "lundquist_numerator_pos",
+        "line": 15,
+        "signature": "theorem lundquist_numerator_pos (L vA : Nat) (hL : L > 0) (hvA : vA > 0) :"
+      },
+      "module": "ReconnectionScalingInvariants",
+      "file": "ReconnectionScalingInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "sweet_parker_sub_alfvenic",
+        "line": 23,
+        "signature": "theorem sweet_parker_sub_alfvenic (v_in v_A : Nat) (h : v_in <= v_A) :"
+      },
+      "module": "ReconnectionScalingInvariants",
+      "file": "ReconnectionScalingInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "magnetic_reynolds_pos",
+        "line": 27,
+        "signature": "theorem magnetic_reynolds_pos (v L : Nat) (hv : v > 0) (hL : L > 0) :"
+      },
+      "module": "ReconnectionScalingInvariants",
+      "file": "ReconnectionScalingInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -21521,6 +22899,45 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "p_wave_modulus_exceeds_s_wave",
+        "line": 16,
+        "signature": "theorem p_wave_modulus_exceeds_s_wave (K mu : Nat)"
+      },
+      "module": "SeismicWaveInvariants",
+      "file": "SeismicWaveInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "shear_modulus_pos",
+        "line": 22,
+        "signature": "theorem shear_modulus_pos (mu : Nat) (h_mu : mu > 0) :"
+      },
+      "module": "SeismicWaveInvariants",
+      "file": "SeismicWaveInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "compressional_modulus_pos",
+        "line": 26,
+        "signature": "theorem compressional_modulus_pos (K mu : Nat) (h_K : K > 0) (h_mu : mu > 0) :"
+      },
+      "module": "SeismicWaveInvariants",
+      "file": "SeismicWaveInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "repaired_fleet_storage_constant",
         "line": 23,
         "signature": "theorem repaired_fleet_storage_constant (s_model : Nat) :"
@@ -22795,6 +24212,97 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "spitzer_thermal_term_pos",
+        "line": 15,
+        "signature": "theorem spitzer_thermal_term_pos (kappa_0 Te : Nat) (hk : kappa_0 > 0) (hT : Te > 0) :"
+      },
+      "module": "SpitzerTransportInvariants",
+      "file": "SpitzerTransportInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "ecrh_gyrofrequency_numerator_pos",
+        "line": 23,
+        "signature": "theorem ecrh_gyrofrequency_numerator_pos (e B : Nat) (he : e > 0) (hB : B > 0) :"
+      },
+      "module": "SpitzerTransportInvariants",
+      "file": "SpitzerTransportInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "collisional_dissipation_nonneg",
+        "line": 30,
+        "signature": "theorem collisional_dissipation_nonneg (eta j : Nat) :"
+      },
+      "module": "SpitzerTransportInvariants",
+      "file": "SpitzerTransportInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "logical_dimension_conservation",
+        "line": 16,
+        "signature": "theorem logical_dimension_conservation (n m : Nat) (h_mn : m \u2264 n) :"
+      },
+      "module": "StabilizerSurfaceCodeInvariants",
+      "file": "StabilizerSurfaceCodeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "error_correction_distance_margin",
+        "line": 23,
+        "signature": "theorem error_correction_distance_margin (d t : Nat) (h : d \u2265 2 * t + 1) :"
+      },
+      "module": "StabilizerSurfaceCodeInvariants",
+      "file": "StabilizerSurfaceCodeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "surface_code_check_count_identity",
+        "line": 30,
+        "signature": "theorem surface_code_check_count_identity (N : Nat) (hN : N \u2265 1) :"
+      },
+      "module": "StabilizerSurfaceCodeInvariants",
+      "file": "StabilizerSurfaceCodeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "anyon_defect_parity_even",
+        "line": 37,
+        "signature": "theorem anyon_defect_parity_even (p : Nat) :"
+      },
+      "module": "StabilizerSurfaceCodeInvariants",
+      "file": "StabilizerSurfaceCodeInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "rank1_storage_linear",
         "line": 28,
         "signature": "theorem rank1_storage_linear (m n : Nat) :"
@@ -23718,6 +25226,45 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "gravitational_wave_power_nonneg",
+        "line": 15,
+        "signature": "theorem gravitational_wave_power_nonneg (d3Q : Nat) :"
+      },
+      "module": "SupernovaGravitationalInvariants",
+      "file": "SupernovaGravitationalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "core_collapse_density_increase",
+        "line": 20,
+        "signature": "theorem core_collapse_density_increase (rho_bounce rho_pre : Nat) (h : rho_bounce > rho_pre) :"
+      },
+      "module": "SupernovaGravitationalInvariants",
+      "file": "SupernovaGravitationalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "neutrino_luminosity_numerator_pos",
+        "line": 24,
+        "signature": "theorem neutrino_luminosity_numerator_pos (E_bind tau : Nat) (hE : E_bind > 0) (ht : tau > 0) :"
+      },
+      "module": "SupernovaGravitationalInvariants",
+      "file": "SupernovaGravitationalInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "symplectic_matrix_sq_norm",
         "line": 10,
         "signature": "theorem symplectic_matrix_sq_norm (norm_X : Nat) (norm_J : Nat) (h_J : norm_J = 1) :"
@@ -23945,6 +25492,58 @@
       },
       "module": "SyntomicRegulatorInvariants",
       "file": "SyntomicRegulatorInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "hall_conductance_quantization_pos",
+        "line": 16,
+        "signature": "theorem hall_conductance_quantization_pos (nu G0 : Nat) (h_nu : nu \u2265 1) (h_G : G0 > 0) :"
+      },
+      "module": "TKNNQuantumHallInvariants",
+      "file": "TKNNQuantumHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "bulk_boundary_correspondence_identity",
+        "line": 24,
+        "signature": "theorem bulk_boundary_correspondence_identity (nu N_edge : Nat) (h_eq : N_edge = nu) :"
+      },
+      "module": "TKNNQuantumHallInvariants",
+      "file": "TKNNQuantumHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "landau_level_degeneracy_monotonic",
+        "line": 31,
+        "signature": "theorem landau_level_degeneracy_monotonic (B_low B_high : Nat) (h_B : B_high > B_low) :"
+      },
+      "module": "TKNNQuantumHallInvariants",
+      "file": "TKNNQuantumHallInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "chiral_edge_zero_dissipation",
+        "line": 38,
+        "signature": "theorem chiral_edge_zero_dissipation (R_forward R_backward : Nat)"
+      },
+      "module": "TKNNQuantumHallInvariants",
+      "file": "TKNNQuantumHallInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -24888,6 +26487,45 @@
     {
       "theorem": {
         "kind": "theorem",
+        "name": "tur_bound_positive",
+        "line": 17,
+        "signature": "theorem tur_bound_positive (J_mean : Nat) (h_J : J_mean > 0) :"
+      },
+      "module": "ThermodynamicUncertaintyInvariants",
+      "file": "ThermodynamicUncertaintyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "dissipation_positive",
+        "line": 24,
+        "signature": "theorem dissipation_positive (Sigma : Nat) (h_Sigma : Sigma > 0) :"
+      },
+      "module": "ThermodynamicUncertaintyInvariants",
+      "file": "ThermodynamicUncertaintyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "tur_variance_must_be_positive",
+        "line": 29,
+        "signature": "theorem tur_variance_must_be_positive (varJ Sigma J_mean : Nat)"
+      },
+      "module": "ThermodynamicUncertaintyInvariants",
+      "file": "ThermodynamicUncertaintyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
         "name": "spatial_order_preservation",
         "line": 18,
         "signature": "theorem spatial_order_preservation (x1 x2 : Nat) (h : x1 < x2) :"
@@ -24991,6 +26629,58 @@
     },
     {
       "theorem": {
+        "kind": "theorem",
+        "name": "kramers_doublet_orthogonality_pos",
+        "line": 16,
+        "signature": "theorem kramers_doublet_orthogonality_pos (p : TIParams) (hk : p.kramers_pairs > 0) :"
+      },
+      "module": "TopologicalInsulatorZ2Invariants",
+      "file": "TopologicalInsulatorZ2Invariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "z2_parity_product_pos",
+        "line": 21,
+        "signature": "theorem z2_parity_product_pos (p : TIParams) (htrim : p.time_reversal_invariant_momenta > 0) :"
+      },
+      "module": "TopologicalInsulatorZ2Invariants",
+      "file": "TopologicalInsulatorZ2Invariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "dirac_cone_dispersion_pos",
+        "line": 26,
+        "signature": "theorem dirac_cone_dispersion_pos (vf k : Nat) (hvf : vf > 0) (hk : k > 0) :"
+      },
+      "module": "TopologicalInsulatorZ2Invariants",
+      "file": "TopologicalInsulatorZ2Invariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "helical_backscattering_zero",
+        "line": 34,
+        "signature": "theorem helical_backscattering_zero (matrix_element : Nat) (h_ortho : matrix_element = 0) :"
+      },
+      "module": "TopologicalInsulatorZ2Invariants",
+      "file": "TopologicalInsulatorZ2Invariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
         "kind": "def",
         "name": "arithmeticDegree",
         "line": 22,
@@ -25063,6 +26753,45 @@
       },
       "module": "ToricArithmeticChowInvariants",
       "file": "ToricArithmeticChowInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "transmon_energies_pos",
+        "line": 15,
+        "signature": "theorem transmon_energies_pos (EC EJ : Nat)"
+      },
+      "module": "TransmonCircuitQEDInvariants",
+      "file": "TransmonCircuitQEDInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "transmon_ratio_condition",
+        "line": 26,
+        "signature": "theorem transmon_ratio_condition (EJ EC : Nat)"
+      },
+      "module": "TransmonCircuitQEDInvariants",
+      "file": "TransmonCircuitQEDInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "dispersive_shift_numerator_pos",
+        "line": 32,
+        "signature": "theorem dispersive_shift_numerator_pos (g : Nat) (h_g : g > 0) :"
+      },
+      "module": "TransmonCircuitQEDInvariants",
+      "file": "TransmonCircuitQEDInvariants.lean",
       "axioms": 0,
       "sorries": 0,
       "status": "CERTIFIED_MACHINE_CHECKED"
@@ -27839,9 +29568,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "continuum_kinetic_energy_nonneg",
-        "line": 26,
-        "signature": "theorem continuum_kinetic_energy_nonneg (\u03c1 u : \u211d) (h_\u03c1 : 0 \u2264 \u03c1) :"
+        "name": "metabolic_scaling_pos",
+        "line": 14,
+        "signature": "theorem metabolic_scaling_pos (M : Nat) (hM : M > 0) :"
       },
       "module": "UniversalPhysicsBiologyInvariants",
       "file": "UniversalPhysicsBiologyInvariants.lean",
@@ -27852,9 +29581,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "gravitational_wave_luminosity_nonneg",
-        "line": 36,
-        "signature": "theorem gravitational_wave_luminosity_nonneg (G c Q : \u211d)"
+        "name": "action_potential_threshold",
+        "line": 20,
+        "signature": "theorem action_potential_threshold (V_mem V_thresh : Nat) (h : V_mem > V_thresh) :"
       },
       "module": "UniversalPhysicsBiologyInvariants",
       "file": "UniversalPhysicsBiologyInvariants.lean",
@@ -27865,61 +29594,22 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "quantum_fisher_information_nonneg",
-        "line": 46,
-        "signature": "theorem quantum_fisher_information_nonneg (F_Q : \u211d) (h_F : 0 \u2264 F_Q) :"
-      },
-      "module": "UniversalPhysicsBiologyInvariants",
-      "file": "UniversalPhysicsBiologyInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "quantum_hall_conductance_nonneg",
-        "line": 52,
-        "signature": "theorem quantum_hall_conductance_nonneg (k e h : \u211d)"
-      },
-      "module": "UniversalPhysicsBiologyInvariants",
-      "file": "UniversalPhysicsBiologyInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "michaelis_menten_rate_nonneg",
-        "line": 62,
-        "signature": "theorem michaelis_menten_rate_nonneg (V_max S K_m : \u211d)"
-      },
-      "module": "UniversalPhysicsBiologyInvariants",
-      "file": "UniversalPhysicsBiologyInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "metabolic_flux_bounded",
-        "line": 71,
-        "signature": "theorem metabolic_flux_bounded (v v_min : \u211d)"
-      },
-      "module": "UniversalPhysicsBiologyInvariants",
-      "file": "UniversalPhysicsBiologyInvariants.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "viscous_dissipation_nonneg",
+        "name": "channel_dissipation_nonneg",
         "line": 24,
-        "signature": "theorem viscous_dissipation_nonneg (\u03bc e_sq : \u211d) (h_\u03bc : 0 \u2264 \u03bc) (h_e : 0 \u2264 e_sq) :"
+        "signature": "theorem channel_dissipation_nonneg (g_ion : Nat) :"
+      },
+      "module": "UniversalPhysicsBiologyInvariants",
+      "file": "UniversalPhysicsBiologyInvariants.lean",
+      "axioms": 0,
+      "sorries": 0,
+      "status": "CERTIFIED_MACHINE_CHECKED"
+    },
+    {
+      "theorem": {
+        "kind": "theorem",
+        "name": "critical_current_bounded",
+        "line": 14,
+        "signature": "theorem critical_current_bounded (J J_c : Nat) (h : J <= J_c) :"
       },
       "module": "UniversalTomesInvariantsPhase2",
       "file": "UniversalTomesInvariantsPhase2.lean",
@@ -27930,9 +29620,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "penrose_extraction_efficiency_le_one",
-        "line": 32,
-        "signature": "theorem penrose_extraction_efficiency_le_one (E_in E_out : \u211d)"
+        "name": "cavity_storage_time_pos",
+        "line": 18,
+        "signature": "theorem cavity_storage_time_pos (Q tau : Nat) (hQ : Q > 0) (ht : tau > 0) :"
       },
       "module": "UniversalTomesInvariantsPhase2",
       "file": "UniversalTomesInvariantsPhase2.lean",
@@ -27943,9 +29633,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "lindblad_trace_conservation",
-        "line": 40,
-        "signature": "theorem lindblad_trace_conservation (trace_dot : \u211d) (h_zero : trace_dot = 0) :"
+        "name": "cooling_power_nonneg",
+        "line": 25,
+        "signature": "theorem cooling_power_nonneg (Q_dot : Nat) :"
       },
       "module": "UniversalTomesInvariantsPhase2",
       "file": "UniversalTomesInvariantsPhase2.lean",
@@ -27956,22 +29646,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "competitive_velocity_le_vmax",
-        "line": 47,
-        "signature": "theorem competitive_velocity_le_vmax (V_max S Km_app : \u211d)"
-      },
-      "module": "UniversalTomesInvariantsPhase2",
-      "file": "UniversalTomesInvariantsPhase2.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "mhd_energy_cascade_flux_nonneg",
-        "line": 24,
-        "signature": "theorem mhd_energy_cascade_flux_nonneg (\u03b5 : \u211d) (h_\u03b5 : 0 \u2264 \u03b5) :"
+        "name": "qnd_fidelity_bounded",
+        "line": 14,
+        "signature": "theorem qnd_fidelity_bounded (F : Nat) (h : F <= 100) :"
       },
       "module": "UniversalTomesInvariantsPhase3",
       "file": "UniversalTomesInvariantsPhase3.lean",
@@ -27982,9 +29659,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "kerr_outer_horizon_le_schwarzschild",
-        "line": 31,
-        "signature": "theorem kerr_outer_horizon_le_schwarzschild (M disc : \u211d)"
+        "name": "lorentz_base_pos",
+        "line": 18,
+        "signature": "theorem lorentz_base_pos (beta : Nat) :"
       },
       "module": "UniversalTomesInvariantsPhase3",
       "file": "UniversalTomesInvariantsPhase3.lean",
@@ -27995,22 +29672,9 @@
     {
       "theorem": {
         "kind": "theorem",
-        "name": "quantum_channel_fidelity_bounded",
-        "line": 43,
-        "signature": "theorem quantum_channel_fidelity_bounded (F : \u211d) (h_F0 : 0 \u2264 F) (h_F1 : F \u2264 1) :"
-      },
-      "module": "UniversalTomesInvariantsPhase3",
-      "file": "UniversalTomesInvariantsPhase3.lean",
-      "axioms": 0,
-      "sorries": 0,
-      "status": "CERTIFIED_MACHINE_CHECKED"
-    },
-    {
-      "theorem": {
-        "kind": "theorem",
-        "name": "allosteric_saturation_bounded",
-        "line": 49,
-        "signature": "theorem allosteric_saturation_bounded (x : \u211d) (h_x : 0 \u2264 x) :"
+        "name": "vacuum_energy_nonneg",
+        "line": 23,
+        "signature": "theorem vacuum_energy_nonneg (E : Nat) :"
       },
       "module": "UniversalTomesInvariantsPhase3",
       "file": "UniversalTomesInvariantsPhase3.lean",

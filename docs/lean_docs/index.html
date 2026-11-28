@@ -25,13 +25,33 @@
   <input type="text" id="search" placeholder="Search Lean 4 theorems, modules, or invariants...">
 
   <div class="grid" id="moduleGrid">
-    <div class="card" data-search="acousticrfinvariants acousticrfinvariants.lean acoustic_energy_density_nonneg rf_skin_depth_nonneg acoustic_power_reflection_le_one">
+    <div class="card" data-search="accretionthermodynamicsinvariants accretionthermodynamicsinvariants.lean shakura_sunyaev_stress_pos accretion_radius_ordering effective_temperature_numerator_pos">
+      <h3>AccretionThermodynamicsInvariants</h3>
+      <p class="path">formal/AccretionThermodynamicsInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">shakura_sunyaev_stress_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">accretion_radius_ordering</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">effective_temperature_numerator_pos</span> (L27)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="acousticmetamaterialinvariants acousticmetamaterialinvariants.lean acoustic_dissipation_nonneg rytov_impedance_product_pos rytov_impedance_sum_exceeds">
+      <h3>AcousticMetamaterialInvariants</h3>
+      <p class="path">formal/AcousticMetamaterialInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">acoustic_dissipation_nonneg</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">rytov_impedance_product_pos</span> (L20)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">rytov_impedance_sum_exceeds</span> (L28)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="acousticrfinvariants acousticrfinvariants.lean acousticenergydensity acoustic_energy_density_nonneg rfskindepthscale rf_skin_depth_nonneg acoustic_power_reflection_bounded">
       <h3>AcousticRFInvariants</h3>
       <p class="path">formal/AcousticRFInvariants.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">acoustic_energy_density_nonneg</span> (L24)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">rf_skin_depth_nonneg</span> (L36)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">acoustic_power_reflection_le_one</span> (L44)</li>
+        <li><span class="thm-kind">def</span> <span class="thm-name">acousticEnergyDensity</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">acoustic_energy_density_nonneg</span> (L17)</li>
+        <li><span class="thm-kind">def</span> <span class="thm-name">rfSkinDepthScale</span> (L21)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">rf_skin_depth_nonneg</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">acoustic_power_reflection_bounded</span> (L28)</li>
       </ul>
     </div>
     <div class="card" data-search="activeinferenceinvariants activeinferenceinvariants.lean stagerank nextstage forward_stage_strictly_increasing suppresspredictionerror error_suppression_monotonic step_advances">
@@ -110,13 +130,13 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">power_bounded_stable</span> (L46)</li>
       </ul>
     </div>
-    <div class="card" data-search="advancedphysicalbiologicalinvariants advancedphysicalbiologicalinvariants.lean kerr_horizon_radius_ge_mass quantum_purity_le_one competitive_inhibition_km_expansion">
+    <div class="card" data-search="advancedphysicalbiologicalinvariants advancedphysicalbiologicalinvariants.lean synaptic_weight_bounded enzyme_rate_pos diffusion_distance_nonneg">
       <h3>AdvancedPhysicalBiologicalInvariants</h3>
       <p class="path">formal/AdvancedPhysicalBiologicalInvariants.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">kerr_horizon_radius_ge_mass</span> (L25)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">quantum_purity_le_one</span> (L34)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">competitive_inhibition_km_expansion</span> (L43)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">synaptic_weight_bounded</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">enzyme_rate_pos</span> (L18)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">diffusion_distance_nonneg</span> (L25)</li>
       </ul>
     </div>
     <div class="card" data-search="agentconsensusinvariants agentconsensusinvariants.lean agent_goal_progress_monotonic agent_fleet_ram_bounded agent_communication_lowrank_bound null_agent_annihilation">
@@ -213,14 +233,22 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">translation_defect_nonneg</span> (L42)</li>
       </ul>
     </div>
-    <div class="card" data-search="aneuronicfusionmhdinvariants aneuronicfusionmhdinvariants.lean plasmabeta direct_conversion_efficiency_bounded electrostatic_collector_current_conservation lawson_aneuronic_breakeven_bound">
+    <div class="card" data-search="aneuronicfusionmhdinvariants aneuronicfusionmhdinvariants.lean lawson_triple_product_pos plasma_beta_numerator_pos fusion_power_density_pos">
       <h3>AneuronicFusionMHDInvariants</h3>
       <p class="path">formal/AneuronicFusionMHDInvariants.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">def</span> <span class="thm-name">plasmaBeta</span> (L18)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">direct_conversion_efficiency_bounded</span> (L22)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">electrostatic_collector_current_conservation</span> (L33)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">lawson_aneuronic_breakeven_bound</span> (L41)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">lawson_triple_product_pos</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">plasma_beta_numerator_pos</span> (L22)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">fusion_power_density_pos</span> (L29)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="anyonbraidinginvariants anyonbraidinginvariants.lean quantum_dimension_ge_one total_quantum_dimension_sq_pos non_abelian_dimension_sq_exceeds_one">
+      <h3>AnyonBraidingInvariants</h3>
+      <p class="path">formal/AnyonBraidingInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">quantum_dimension_ge_one</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">total_quantum_dimension_sq_pos</span> (L22)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">non_abelian_dimension_sq_exceeds_one</span> (L30)</li>
       </ul>
     </div>
     <div class="card" data-search="arakelovheightinvariants arakelovheightinvariants.lean arakelov_height arithmetic_pairing arithmetic_pairing_comm energy_consumption energy_monotonic meets_energy_budget energy_budget_condition">
@@ -327,6 +355,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">lowrank_storage_bounded</span> (L64)</li>
       </ul>
     </div>
+    <div class="card" data-search="bcssuperconductivityinvariants bcssuperconductivityinvariants.lean bogoliubov_coherence_normalization quasiparticle_energy_gap_pos cooper_binding_energy_pos universal_bcs_ratio_pos">
+      <h3>BCSSuperconductivityInvariants</h3>
+      <p class="path">formal/BCSSuperconductivityInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bogoliubov_coherence_normalization</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">quasiparticle_energy_gap_pos</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">cooper_binding_energy_pos</span> (L31)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">universal_bcs_ratio_pos</span> (L39)</li>
+      </ul>
+    </div>
     <div class="card" data-search="basalforebrainachinvariants basalforebrainachinvariants.lean effectiveach feedforwardgain recurrentweight feedforwardsignal feedforward_gain_strictly_positive phasic_surge_monotone_feedforward_gain recurrent_weight_bounded_by_baseline ach_elevation_suppresses_recurrent_weight feedforward_signal_monotone_input">
       <h3>BasalForebrainAChInvariants</h3>
       <p class="path">formal/BasalForebrainAChInvariants.lean</p>
@@ -399,6 +437,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">berkovich_ball_membership</span> (L35)</li>
       </ul>
     </div>
+    <div class="card" data-search="bigbangnucleosynthesisinvariants bigbangnucleosynthesisinvariants.lean total_nucleon_count_pos helium4_mass_fraction_upper_bound bbn_nucleon_conservation deuterium_burning_margin">
+      <h3>BigBangNucleosynthesisInvariants</h3>
+      <p class="path">formal/BigBangNucleosynthesisInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">total_nucleon_count_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">helium4_mass_fraction_upper_bound</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bbn_nucleon_conservation</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">deuterium_burning_margin</span> (L37)</li>
+      </ul>
+    </div>
     <div class="card" data-search="bitparallelattentioninvariance bitparallelattentioninvariance.lean fused_scale_sub_distributivity bit_parallel_extraction_bound simd_vector_reduction_associativity in_register_dequant_determinism">
       <h3>BitParallelAttentionInvariance</h3>
       <p class="path">formal/BitParallelAttentionInvariance.lean</p>
@@ -429,6 +477,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">unpack_pack_id</span> (L21)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">pack_unpack_id</span> (L32)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">unpack_injective</span> (L37)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="blandfordznajekinvariants blandfordznajekinvariants.lean blandford_znajek_numerator_pos kerr_spin_pos mad_magnetic_flux_term_pos">
+      <h3>BlandfordZnajekInvariants</h3>
+      <p class="path">formal/BlandfordZnajekInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">blandford_znajek_numerator_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">kerr_spin_pos</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">mad_magnetic_flux_term_pos</span> (L28)</li>
       </ul>
     </div>
     <div class="card" data-search="blocksparsetritonmoeinvariants blocksparsetritonmoeinvariants.lean totalblocksparsedim block_sparse_moe_nonnegative block_sparse_moe_positive">
@@ -495,6 +552,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">exact_pattern_completion_bound</span> (L70)</li>
       </ul>
     </div>
+    <div class="card" data-search="cmbpolarizationinvariants cmbpolarizationinvariants.lean stokes_polarization_intensity_bound scalar_b_mode_zero parity_cross_correlation_zero thomson_polarization_pos">
+      <h3>CMBPolarizationInvariants</h3>
+      <p class="path">formal/CMBPolarizationInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">stokes_polarization_intensity_bound</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">scalar_b_mode_zero</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">parity_cross_correlation_zero</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">thomson_polarization_pos</span> (L35)</li>
+      </ul>
+    </div>
     <div class="card" data-search="cascadedraftinvariants cascadedraftinvariants.lean cascade_acceptance_monotonic cascade_progress_guaranteed cascade_fleet_memory_bounded cascade_lowrank_storage null_cascade_annihilation">
       <h3>CascadeDraftInvariants</h3>
       <p class="path">formal/CascadeDraftInvariants.lean</p>
@@ -558,6 +625,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">tree_distance_nonneg</span> (L34)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">tree_distance_comm</span> (L40)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">tree_distance_self_zero</span> (L52)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="chiralmagneticinvariants chiralmagneticinvariants.lean cme_current_pos topological_chiral_asymmetry_pos anomalous_entropy_conservation chiral_chemical_potential_identity">
+      <h3>ChiralMagneticInvariants</h3>
+      <p class="path">formal/ChiralMagneticInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">cme_current_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">topological_chiral_asymmetry_pos</span> (L25)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">anomalous_entropy_conservation</span> (L34)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">chiral_chemical_potential_identity</span> (L41)</li>
       </ul>
     </div>
     <div class="card" data-search="choroidplexusinvariants choroidplexusinvariants.lean compute_choroid_state is_compensated_icp is_hydrocephalus_risk physiological_choroid_homeostasis hypersecretion_hydrocephalus_risk ca2_monotonic_csf_drive">
@@ -742,6 +819,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">surround_trn_suppression</span> (L24)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">center_surround_separation</span> (L29)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">corticothalamic_loop_bounded</span> (L34)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="cosmicinflationinvariants cosmicinflationinvariants.lean slow_roll_epsilon_numerator_pos red_tilt_deficit_pos e_fold_horizon_resolution tensor_scalar_ratio_pos">
+      <h3>CosmicInflationInvariants</h3>
+      <p class="path">formal/CosmicInflationInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">slow_roll_epsilon_numerator_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">red_tilt_deficit_pos</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">e_fold_horizon_resolution</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">tensor_scalar_ratio_pos</span> (L36)</li>
       </ul>
     </div>
     <div class="card" data-search="councilconvergenceinvariants councilconvergenceinvariants.lean advanceround advance_round_strictly_increases_round advance_round_terminates_at_max isconsensusachieved consensus_all_above_threshold">
@@ -1353,6 +1440,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">connes_self_distance_zero</span> (L43)</li>
       </ul>
     </div>
+    <div class="card" data-search="dissipativekerrsolitoninvariants dissipativekerrsolitoninvariants.lean soliton_dispersion_kerr_balance_positive soliton_detuning_exceeds_threshold cavity_photon_conservation_identity soliton_comb_spacing_uniformity">
+      <h3>DissipativeKerrSolitonInvariants</h3>
+      <p class="path">formal/DissipativeKerrSolitonInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">soliton_dispersion_kerr_balance_positive</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">soliton_detuning_exceeds_threshold</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">cavity_photon_conservation_identity</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">soliton_comb_spacing_uniformity</span> (L36)</li>
+      </ul>
+    </div>
     <div class="card" data-search="donaldsonthomaskvinvariants donaldsonthomaskvinvariants.lean dt_invariant_contribution dt_zero_weight_vanishes dt_partition_sum_preservation is_sheaf_retained retained_sheaf_above_threshold">
       <h3>DonaldsonThomasKVInvariants</h3>
       <p class="path">formal/DonaldsonThomasKVInvariants.lean</p>
@@ -1404,14 +1501,13 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">step_target_le_max</span> (L42)</li>
       </ul>
     </div>
-    <div class="card" data-search="electrodynamiclevitationinvariants electrodynamiclevitationinvariants.lean electrodynamic_lift_nonneg linear_motor_power_conservation escape_kinetic_energy_pos dynamic_guidance_restorative_force">
+    <div class="card" data-search="electrodynamiclevitationinvariants electrodynamiclevitationinvariants.lean levitation_lift_condition field_gradient_sq_nonneg eddy_current_scale_pos">
       <h3>ElectrodynamicLevitationInvariants</h3>
       <p class="path">formal/ElectrodynamicLevitationInvariants.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">electrodynamic_lift_nonneg</span> (L25)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">linear_motor_power_conservation</span> (L39)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">escape_kinetic_energy_pos</span> (L50)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">dynamic_guidance_restorative_force</span> (L61)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">levitation_lift_condition</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">field_gradient_sq_nonneg</span> (L18)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">eddy_current_scale_pos</span> (L22)</li>
       </ul>
     </div>
     <div class="card" data-search="electrophysiologicaldiseasepredictioninvariants electrophysiologicaldiseasepredictioninvariants.lean computebetapower computepacindex computespectralslope computediseaserisk ispredictivealertactive beta_power_non_negative beta_power_upper_bound pac_index_bounded spectral_slope_bounded disease_risk_bounded beta_power_monotonic_depletion healthy_dopamine_low_beta healthy_state_no_disease_alert pac_monotonic_with_beta severe_depletion_triggers_predictive_alert high_beta_and_pac_elevates_risk zero_activity_minimal_risk">
@@ -1712,20 +1808,23 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">hecke_convolution_assoc</span> (L38)</li>
       </ul>
     </div>
-    <div class="card" data-search="globalsolutionsthermodynamics globalsolutionsthermodynamics.lean magnetic_energy_density_nonneg magnetic_energy_density_pos multistage_collector_efficiency_le_one power_balance_conservation hybrid_sheath_area_positive bremsstrahlung_temperature_ratio_bound vant_hoff_osmotic_pressure_pos volumetric_water_flux_nonneg species_mass_conservation abft_honest_supermajority_strictly_greater">
+    <div class="card" data-search="ginzburglandauabrikosovinvariants ginzburglandauabrikosovinvariants.lean fluxoid_phase_winding_pos type_ii_critical_field_hierarchy condensate_density_pos type_ii_bifurcation_criterion">
+      <h3>GinzburgLandauAbrikosovInvariants</h3>
+      <p class="path">formal/GinzburgLandauAbrikosovInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">fluxoid_phase_winding_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">type_ii_critical_field_hierarchy</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">condensate_density_pos</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">type_ii_bifurcation_criterion</span> (L36)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="globalsolutionsthermodynamics globalsolutionsthermodynamics.lean carnot_efficiency_bound exergy_destruction_nonneg temperature_gradient_pos">
       <h3>GlobalSolutionsThermodynamics</h3>
       <p class="path">formal/GlobalSolutionsThermodynamics.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">magnetic_energy_density_nonneg</span> (L27)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">magnetic_energy_density_pos</span> (L34)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">multistage_collector_efficiency_le_one</span> (L41)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">power_balance_conservation</span> (L49)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">hybrid_sheath_area_positive</span> (L59)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">bremsstrahlung_temperature_ratio_bound</span> (L65)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">vant_hoff_osmotic_pressure_pos</span> (L75)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">volumetric_water_flux_nonneg</span> (L83)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">species_mass_conservation</span> (L92)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">abft_honest_supermajority_strictly_greater</span> (L101)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">carnot_efficiency_bound</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">exergy_destruction_nonneg</span> (L18)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">temperature_gradient_pos</span> (L22)</li>
       </ul>
     </div>
     <div class="card" data-search="glymphaticaqp4invariants glymphaticaqp4invariants.lean compute_effective_aqp4_polarization compute_interstitial_volume_fraction compute_convective_flux compute_solute_clearance_rate compute_parenchymal_retention impaired_glymphatics_drives_severe_solute_retention shed_cm_infusion_fully_reconstitutes_glymphatic_clearance">
@@ -1752,6 +1851,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">overload_triggers_clasp_knife_shutoff</span> (L68)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">ib_discharge_monotonic_in_tension</span> (L79)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">autogenic_inhibition_monotonic_in_tension</span> (L89)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="gorkovradiationinvariants gorkovradiationinvariants.lean gorkov_monopole_term_pos gorkov_dipole_term_pos gorkov_trap_depth_pos">
+      <h3>GorkovRadiationInvariants</h3>
+      <p class="path">formal/GorkovRadiationInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">gorkov_monopole_term_pos</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">gorkov_dipole_term_pos</span> (L20)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">gorkov_trap_depth_pos</span> (L28)</li>
       </ul>
     </div>
     <div class="card" data-search="gramschmidtdraftorthogonalityinvariants gramschmidtdraftorthogonalityinvariants.lean projectionorthogonalityannihilation subspacedimensiongrowth collinearbranchpruningconservation orthogonalscalingdistributivity subspacedimensionbound">
@@ -1814,6 +1922,25 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">retraction_error_non_expansion</span> (L28)</li>
       </ul>
     </div>
+    <div class="card" data-search="gravitationalwaveringdowninvariants gravitationalwaveringdowninvariants.lean chirp_mass_product_pos total_mass_exceeds_components frequency_chirp_monotonic ringdown_frequency_identity">
+      <h3>GravitationalWaveRingdownInvariants</h3>
+      <p class="path">formal/GravitationalWaveRingdownInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">chirp_mass_product_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">total_mass_exceeds_components</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">frequency_chirp_monotonic</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">ringdown_frequency_identity</span> (L36)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="gyrokineticturbulenceinvariants gyrokineticturbulenceinvariants.lean bdt_shear_suppression_condition diamagnetic_drift_numerator_pos larmor_radius_numerator_pos">
+      <h3>GyrokineticTurbulenceInvariants</h3>
+      <p class="path">formal/GyrokineticTurbulenceInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bdt_shear_suppression_condition</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">diamagnetic_drift_numerator_pos</span> (L20)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">larmor_radius_numerator_pos</span> (L27)</li>
+      </ul>
+    </div>
     <div class="card" data-search="hamiltonianstatespaceinvariants hamiltonianstatespaceinvariants.lean shear_det_invariant leapfrog_jacobian_det_unit leapfrog_energy_drift_bound detproduct detproduct_ones">
       <h3>HamiltonianStateSpaceInvariants</h3>
       <p class="path">formal/HamiltonianStateSpaceInvariants.lean</p>
@@ -1823,6 +1950,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">leapfrog_energy_drift_bound</span> (L26)</li>
         <li><span class="thm-kind">def</span> <span class="thm-name">detProduct</span> (L31)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">detProduct_ones</span> (L35)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="hawkingthermodynamicsinvariants hawkingthermodynamicsinvariants.lean bekenstein_hawking_entropy_pos generalized_second_law_monotonic hawking_temp_numerator_pos evaporation_mass_conservation">
+      <h3>HawkingThermodynamicsInvariants</h3>
+      <p class="path">formal/HawkingThermodynamicsInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bekenstein_hawking_entropy_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">generalized_second_law_monotonic</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">hawking_temp_numerator_pos</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">evaporation_mass_conservation</span> (L35)</li>
       </ul>
     </div>
     <div class="card" data-search="hierarchicalnumapaginginvariants hierarchicalnumapaginginvariants.lean tieredpageconservation pagemigrationconservation numalocallatencydominance zerofragmentationblockalignment memorypoolcapacitybound">
@@ -1845,6 +1982,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">SubtreePruningStrictReduction</span> (L37)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">TrieSearchDepthBound</span> (L45)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">TrieNodePartitionConservation</span> (L54)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="highharmoniccutoffinvariants highharmoniccutoffinvariants.lean ponderomotive_numerator_pos hhg_cutoff_exceeds_ionization ponderomotive_denominator_pos attosecond_bandwidth_pos">
+      <h3>HighHarmonicCutoffInvariants</h3>
+      <p class="path">formal/HighHarmonicCutoffInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">ponderomotive_numerator_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">hhg_cutoff_exceeds_ionization</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">ponderomotive_denominator_pos</span> (L29)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">attosecond_bandwidth_pos</span> (L37)</li>
       </ul>
     </div>
     <div class="card" data-search="higherchowinvariants higherchowinvariants.lean boundarydiff boundary_nilpotent_on_deg1 fusechowenergies fusion_energy_nonneg zero_weights_average single_weight_identity">
@@ -1945,6 +2092,34 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">error_drive_triggers_complex_spike</span> (L55)</li>
       </ul>
     </div>
+    <div class="card" data-search="innercoreanisotropyinvariants innercoreanisotropyinvariants.lean polar_elasticity_exceeds_equatorial born_stability_c66_pos acoustic_moduli_pos">
+      <h3>InnerCoreAnisotropyInvariants</h3>
+      <p class="path">formal/InnerCoreAnisotropyInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">polar_elasticity_exceeds_equatorial</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">born_stability_c66_pos</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">acoustic_moduli_pos</span> (L28)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="jarzynskifluctuationinvariants jarzynskifluctuationinvariants.lean thermodynamic_product_pos dissipated_work_nonneg work_exceeds_free_energy">
+      <h3>JarzynskiFluctuationInvariants</h3>
+      <p class="path">formal/JarzynskiFluctuationInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">thermodynamic_product_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">dissipated_work_nonneg</span> (L25)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">work_exceeds_free_energy</span> (L30)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="jetquenchingbdmpsinvariants jetquenchingbdmpsinvariants.lean characteristic_gluon_energy_pos bdmps_energy_loss_difference r_aa_quenched_bound formation_time_numerator_pos">
+      <h3>JetQuenchingBDMPSInvariants</h3>
+      <p class="path">formal/JetQuenchingBDMPSInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">characteristic_gluon_energy_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bdmps_energy_loss_difference</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">r_aa_quenched_bound</span> (L31)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">formation_time_numerator_pos</span> (L38)</li>
+      </ul>
+    </div>
     <div class="card" data-search="ktheorydbraneinvariants ktheorydbraneinvariants.lean virtual_dimension virtual_dimension_additive bott_step_period bott_periodicity_invariance discrete_charge_preserved">
       <h3>KTheoryDBraneInvariants</h3>
       <p class="path">formal/KTheoryDBraneInvariants.lean</p>
@@ -1954,6 +2129,16 @@
         <li><span class="thm-kind">def</span> <span class="thm-name">bott_step_period</span> (L33)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">bott_periodicity_invariance</span> (L36)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">discrete_charge_preserved</span> (L44)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="kerrmicrocombinvariants kerrmicrocombinvariants.lean kerr_numerator_pos anomalous_dispersion_pos quality_factor_increasing frequency_comb_spacing_identity">
+      <h3>KerrMicrocombInvariants</h3>
+      <p class="path">formal/KerrMicrocombInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">kerr_numerator_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">anomalous_dispersion_pos</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">quality_factor_increasing</span> (L29)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">frequency_comb_spacing_identity</span> (L34)</li>
       </ul>
     </div>
     <div class="card" data-search="lcnegainmodulationinvariants lcnegainmodulationinvariants.lean corticalgain effectivesignal effectivenoise cortical_gain_strictly_positive effective_noise_positive phasic_burst_monotone_gain signal_monotonic_with_salience hyperarousal_noise_escalation">
@@ -2027,6 +2212,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">LatticeBlockDimensionPartition</span> (L35)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">ParityBitCorrection</span> (L44)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">LatticeNormMonotonicity</span> (L53)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="laughlinfractionalhallinvariants laughlinfractionalhallinvariants.lean laughlin_odd_denominator_pos fractional_charge_bound composite_fermion_flux_binding neutral_excitation_gap_pos">
+      <h3>LaughlinFractionalHallInvariants</h3>
+      <p class="path">formal/LaughlinFractionalHallInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">laughlin_odd_denominator_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">fractional_charge_bound</span> (L22)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">composite_fermion_flux_binding</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">neutral_excitation_gap_pos</span> (L35)</li>
       </ul>
     </div>
     <div class="card" data-search="liegroupgaugeinvariants liegroupgaugeinvariants.lean lie_bracket_norm_symmetry traceless_det_unit left_invariance_isometry lie_projection_error_non_expansion">
@@ -2124,6 +2319,23 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">macro_connectome_state_bounded</span> (L23)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">lyapunov_energy_dissipation</span> (L27)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">whole_brain_activation_pos</span> (L32)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="majoranazeromodeinvariants majoranazeromodeinvariants.lean kitaev_topological_upper_bound coherence_length_numerator_pos topological_bulk_gap_pos">
+      <h3>MajoranaZeroModeInvariants</h3>
+      <p class="path">formal/MajoranaZeroModeInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">kitaev_topological_upper_bound</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">coherence_length_numerator_pos</span> (L22)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">topological_bulk_gap_pos</span> (L30)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="mantleconvectioninvariants mantleconvectioninvariants.lean rayleigh_numerator_pos nusselt_convective_dominance">
+      <h3>MantleConvectionInvariants</h3>
+      <p class="path">formal/MantleConvectionInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">rayleigh_numerator_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">nusselt_convective_dominance</span> (L28)</li>
       </ul>
     </div>
     <div class="card" data-search="mastercouncilconsensusinvariants mastercouncilconsensusinvariants.lean phaserank phase_advancement_monotonic nextphase next_phase_strictly_advances initsandbox addartifact add_artifact_count add_artifact_head emptyledger recordturn record_turn_length">
@@ -3165,6 +3377,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">carbamazepine_rescue_restores_quiescent_invariants</span> (L58)</li>
       </ul>
     </div>
+    <div class="card" data-search="penrosesingularityinvariants penrosesingularityinvariants.lean raychaudhuri_focusing_nonpos trapped_surface_contraction_sum_pos affine_focusing_bound_pos cosmic_censorship_enclosure">
+      <h3>PenroseSingularityInvariants</h3>
+      <p class="path">formal/PenroseSingularityInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">raychaudhuri_focusing_nonpos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">trapped_surface_contraction_sum_pos</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">affine_focusing_bound_pos</span> (L31)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">cosmic_censorship_enclosure</span> (L37)</li>
+      </ul>
+    </div>
     <div class="card" data-search="perfectoidclustermoeroutinginvariants perfectoidclustermoeroutinginvariants.lean totalclusterroutingdim cluster_routing_nonnegative cluster_routing_positive">
       <h3>PerfectoidClusterMoERoutingInvariants</h3>
       <p class="path">formal/PerfectoidClusterMoERoutingInvariants.lean</p>
@@ -3236,6 +3458,25 @@
         <li><span class="thm-kind">def</span> <span class="thm-name">cross_stratum_hom</span> (L34)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">cross_stratum_hom_vanishing</span> (L37)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">perverse_gradient_preserved</span> (L46)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="planetarydynamoinvariants planetarydynamoinvariants.lean elsasser_terms_pos magnetic_reynolds_threshold_exceeded magneticenergydensity magnetic_energy_density_nonneg">
+      <h3>PlanetaryDynamoInvariants</h3>
+      <p class="path">formal/PlanetaryDynamoInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">elsasser_terms_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">magnetic_reynolds_threshold_exceeded</span> (L36)</li>
+        <li><span class="thm-kind">def</span> <span class="thm-name">magneticEnergyDensity</span> (L41)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">magnetic_energy_density_nonneg</span> (L44)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="plasmamhdinvariants plasmamhdinvariants.lean magnetic_energy_density_numerator_pos alfven_velocity_sq_numerator_pos plasma_denominator_pos">
+      <h3>PlasmaMHDInvariants</h3>
+      <p class="path">formal/PlasmaMHDInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">magnetic_energy_density_numerator_pos</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">alfven_velocity_sq_numerator_pos</span> (L21)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">plasma_denominator_pos</span> (L28)</li>
       </ul>
     </div>
     <div class="card" data-search="polyhedralcacheobliviousinvariants polyhedralcacheobliviousinvariants.lean quadrantareaconservation recursivedimensionconservation tilememoryalignment tilecountcommutativity recursivesteptermination">
@@ -3328,6 +3569,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">nygaard_filtration_divisibility</span> (L45)</li>
       </ul>
     </div>
+    <div class="card" data-search="pulsarelectrodynamicsinvariants pulsarelectrodynamicsinvariants.lean pulsar_spindown_numerator_pos light_cylinder_exceeds_stellar_radius goldreich_julian_charge_pos">
+      <h3>PulsarElectrodynamicsInvariants</h3>
+      <p class="path">formal/PulsarElectrodynamicsInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">pulsar_spindown_numerator_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">light_cylinder_exceeds_stellar_radius</span> (L25)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">goldreich_julian_charge_pos</span> (L29)</li>
+      </ul>
+    </div>
     <div class="card" data-search="purkinjecomplexspikeinvariants purkinjecomplexspikeinvariants.lean compute_purkinje_state is_learning_competent is_ataxic_failure olivary_burst_guarantees_ltd_learning climbing_fiber_silencing_causes_ataxia climbing_fiber_monotonic_calcium">
       <h3>PurkinjeComplexSpikeInvariants</h3>
       <p class="path">formal/PurkinjeComplexSpikeInvariants.lean</p>
@@ -3340,6 +3590,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">climbing_fiber_monotonic_calcium</span> (L48)</li>
       </ul>
     </div>
+    <div class="card" data-search="quantumkeydistributioninvariants quantumkeydistributioninvariants.lean bb84_sifting_capacity qber_security_margin_pos intercept_resend_error_detectable privacy_amplification_positive_yield">
+      <h3>QuantumKeyDistributionInvariants</h3>
+      <p class="path">formal/QuantumKeyDistributionInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bb84_sifting_capacity</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">qber_security_margin_pos</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">intercept_resend_error_detectable</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">privacy_amplification_positive_yield</span> (L37)</li>
+      </ul>
+    </div>
     <div class="card" data-search="quantumphaseestimationinvariants quantumphaseestimationinvariants.lean unitary_norm_conservation unitary_composition_preservation phase_resolution_bound phase_error_bound">
       <h3>QuantumPhaseEstimationInvariants</h3>
       <p class="path">formal/QuantumPhaseEstimationInvariants.lean</p>
@@ -3350,6 +3610,26 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">phase_error_bound</span> (L28)</li>
       </ul>
     </div>
+    <div class="card" data-search="quantumteleportationinvariants quantumteleportationinvariants.lean bell_measurement_probability_sum classical_bit_correction_capacity pauli_involutory_identity quantum_teleportation_fidelity_threshold">
+      <h3>QuantumTeleportationInvariants</h3>
+      <p class="path">formal/QuantumTeleportationInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bell_measurement_probability_sum</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">classical_bit_correction_capacity</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">pauli_involutory_identity</span> (L31)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">quantum_teleportation_fidelity_threshold</span> (L38)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="quarkgluonhydroinvariants quarkgluonhydroinvariants.lean kss_viscosity_pos causal_shear_propagation_bounded enthalpy_pos subluminal_margin_pos">
+      <h3>QuarkGluonHydroInvariants</h3>
+      <p class="path">formal/QuarkGluonHydroInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">kss_viscosity_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">causal_shear_propagation_bounded</span> (L21)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">enthalpy_pos</span> (L28)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">subluminal_margin_pos</span> (L35)</li>
+      </ul>
+    </div>
     <div class="card" data-search="quaternionickahlerinvariants quaternionickahlerinvariants.lean quaternionic_dimension_div4 quaternionic_structure_sq_norm einstein_metric_proportionality quaternionic_error_bound">
       <h3>QuaternionicKahlerInvariants</h3>
       <p class="path">formal/QuaternionicKahlerInvariants.lean</p>
@@ -3358,6 +3638,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">quaternionic_structure_sq_norm</span> (L15)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">einstein_metric_proportionality</span> (L21)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">quaternionic_error_bound</span> (L25)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="rfwaveguideinvariants rfwaveguideinvariants.lean waveguide_te10_cutoff_pos waveguide_propagating_condition poynting_flux_nonneg">
+      <h3>RFWaveguideInvariants</h3>
+      <p class="path">formal/RFWaveguideInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">waveguide_te10_cutoff_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">waveguide_propagating_condition</span> (L22)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">poynting_flux_nonneg</span> (L26)</li>
       </ul>
     </div>
     <div class="card" data-search="rank1adapternonexpansion rank1adapternonexpansion.lean rank1_adapter_params rank1_params_linear rank1_params_monotone_in rank1_params_monotone_out base_page_mutated base_page_never_mutated adapter_resident_heap_delta adapter_heap_delta_zero">
@@ -3385,6 +3674,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">entropy_drift_mono_delta</span> (L47)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">perturbed_entropy_upper_bound</span> (L53)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">reasoning_entropy_subadditive</span> (L58)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="reconnectionscalinginvariants reconnectionscalinginvariants.lean lundquist_numerator_pos sweet_parker_sub_alfvenic magnetic_reynolds_pos">
+      <h3>ReconnectionScalingInvariants</h3>
+      <p class="path">formal/ReconnectionScalingInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">lundquist_numerator_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">sweet_parker_sub_alfvenic</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">magnetic_reynolds_pos</span> (L27)</li>
       </ul>
     </div>
     <div class="card" data-search="rectifiedflowinvariants rectifiedflowinvariants.lean time_step_bounded interpolation_weights_nonneg linear_interpolation_unity velocity_step_monotonic trajectory_path_length">
@@ -3592,6 +3890,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">conjugation_preserves_galois_class</span> (L39)</li>
         <li><span class="thm-kind">def</span> <span class="thm-name">sectionDefect</span> (L44)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">rational_section_zero_defect</span> (L47)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="seismicwaveinvariants seismicwaveinvariants.lean p_wave_modulus_exceeds_s_wave shear_modulus_pos compressional_modulus_pos">
+      <h3>SeismicWaveInvariants</h3>
+      <p class="path">formal/SeismicWaveInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">p_wave_modulus_exceeds_s_wave</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">shear_modulus_pos</span> (L22)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">compressional_modulus_pos</span> (L26)</li>
       </ul>
     </div>
     <div class="card" data-search="selfrepairinvariants selfrepairinvariants.lean repaired_fleet_storage_constant error_reduction_monotonic self_repair_lowrank_bound null_corruption_annihilation">
@@ -3812,6 +4119,25 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">active_flexor_suppresses_extensor</span> (L65)</li>
       </ul>
     </div>
+    <div class="card" data-search="spitzertransportinvariants spitzertransportinvariants.lean spitzer_thermal_term_pos ecrh_gyrofrequency_numerator_pos collisional_dissipation_nonneg">
+      <h3>SpitzerTransportInvariants</h3>
+      <p class="path">formal/SpitzerTransportInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">spitzer_thermal_term_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">ecrh_gyrofrequency_numerator_pos</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">collisional_dissipation_nonneg</span> (L30)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="stabilizersurfacecodeinvariants stabilizersurfacecodeinvariants.lean logical_dimension_conservation error_correction_distance_margin surface_code_check_count_identity anyon_defect_parity_even">
+      <h3>StabilizerSurfaceCodeInvariants</h3>
+      <p class="path">formal/StabilizerSurfaceCodeInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">logical_dimension_conservation</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">error_correction_distance_margin</span> (L23)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">surface_code_check_count_identity</span> (L30)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">anyon_defect_parity_even</span> (L37)</li>
+      </ul>
+    </div>
     <div class="card" data-search="streamingadapterinvariants streamingadapterinvariants.lean rank1_storage_linear adapter_scale_bounded base_bitboard_conserved adapter_stream_distributive">
       <h3>StreamingAdapterInvariants</h3>
       <p class="path">formal/StreamingAdapterInvariants.lean</p>
@@ -3943,6 +4269,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">cancellation_persistence</span> (L104)</li>
       </ul>
     </div>
+    <div class="card" data-search="supernovagravitationalinvariants supernovagravitationalinvariants.lean gravitational_wave_power_nonneg core_collapse_density_increase neutrino_luminosity_numerator_pos">
+      <h3>SupernovaGravitationalInvariants</h3>
+      <p class="path">formal/SupernovaGravitationalInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">gravitational_wave_power_nonneg</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">core_collapse_density_increase</span> (L20)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">neutrino_luminosity_numerator_pos</span> (L24)</li>
+      </ul>
+    </div>
     <div class="card" data-search="symplecticgrassmannianinvariants symplecticgrassmannianinvariants.lean symplectic_matrix_sq_norm symplectic_cayley_isometry symplectic_dimension_bound phase_space_projection_error_bound">
       <h3>SymplecticGrassmannianInvariants</h3>
       <p class="path">formal/SymplecticGrassmannianInvariants.lean</p>
@@ -3983,6 +4318,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">horizon_increments</span> (L32)</li>
         <li><span class="thm-kind">def</span> <span class="thm-name">shouldHaltDraft</span> (L37)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">zero_threshold_halts_immediately</span> (L41)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="tknnquantumhallinvariants tknnquantumhallinvariants.lean hall_conductance_quantization_pos bulk_boundary_correspondence_identity landau_level_degeneracy_monotonic chiral_edge_zero_dissipation">
+      <h3>TKNNQuantumHallInvariants</h3>
+      <p class="path">formal/TKNNQuantumHallInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">hall_conductance_quantization_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">bulk_boundary_correspondence_identity</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">landau_level_degeneracy_monotonic</span> (L31)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">chiral_edge_zero_dissipation</span> (L38)</li>
       </ul>
     </div>
     <div class="card" data-search="tactileslipgripadaptationinvariants tactileslipgripadaptationinvariants.lean computemaxfriction evaluategripstate computeadaptedgripforce isslipping max_friction_monotonic stable_hold_invariant active_slip_detection adapted_grip_greater_or_equal adapted_grip_monotonic_with_load">
@@ -4111,6 +4456,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">memory_consolidation_guarantee</span> (L51)</li>
       </ul>
     </div>
+    <div class="card" data-search="thermodynamicuncertaintyinvariants thermodynamicuncertaintyinvariants.lean tur_bound_positive dissipation_positive tur_variance_must_be_positive">
+      <h3>ThermodynamicUncertaintyInvariants</h3>
+      <p class="path">formal/ThermodynamicUncertaintyInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">tur_bound_positive</span> (L17)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">dissipation_positive</span> (L24)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">tur_variance_must_be_positive</span> (L29)</li>
+      </ul>
+    </div>
     <div class="card" data-search="thetaphaseprecessioninvariants thetaphaseprecessioninvariants.lean spatial_order_preservation compression_ratio_lower_bound theta_sequence_order swr_compression_bound">
       <h3>ThetaPhasePrecessionInvariants</h3>
       <p class="path">formal/ThetaPhasePrecessionInvariants.lean</p>
@@ -4131,6 +4485,16 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">int_sq_nonneg</span> (L40)</li>
       </ul>
     </div>
+    <div class="card" data-search="topologicalinsulatorz2invariants topologicalinsulatorz2invariants.lean kramers_doublet_orthogonality_pos z2_parity_product_pos dirac_cone_dispersion_pos helical_backscattering_zero">
+      <h3>TopologicalInsulatorZ2Invariants</h3>
+      <p class="path">formal/TopologicalInsulatorZ2Invariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">kramers_doublet_orthogonality_pos</span> (L16)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">z2_parity_product_pos</span> (L21)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">dirac_cone_dispersion_pos</span> (L26)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">helical_backscattering_zero</span> (L34)</li>
+      </ul>
+    </div>
     <div class="card" data-search="toricarithmeticchowinvariants toricarithmeticchowinvariants.lean arithmeticdegree addcycles arithmetic_degree_additive zero_cycle_degree_zero verifyattestation attestation_deterministic">
       <h3>ToricArithmeticChowInvariants</h3>
       <p class="path">formal/ToricArithmeticChowInvariants.lean</p>
@@ -4141,6 +4505,15 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">zero_cycle_degree_zero</span> (L36)</li>
         <li><span class="thm-kind">def</span> <span class="thm-name">verifyAttestation</span> (L41)</li>
         <li><span class="thm-kind">theorem</span> <span class="thm-name">attestation_deterministic</span> (L45)</li>
+      </ul>
+    </div>
+    <div class="card" data-search="transmoncircuitqedinvariants transmoncircuitqedinvariants.lean transmon_energies_pos transmon_ratio_condition dispersive_shift_numerator_pos">
+      <h3>TransmonCircuitQEDInvariants</h3>
+      <p class="path">formal/TransmonCircuitQEDInvariants.lean</p>
+      <ul class="thm-list">
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">transmon_energies_pos</span> (L15)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">transmon_ratio_condition</span> (L26)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">dispersive_shift_numerator_pos</span> (L32)</li>
       </ul>
     </div>
     <div class="card" data-search="treeattentionquantizationinvariance treeattentionquantizationinvariance.lean prefix_kv_monotonic_bound speculative_tree_acceptance_lower_bound tree_causal_mask_invariance shared_page_prefix_bound">
@@ -4662,36 +5035,31 @@
         <li><span class="thm-kind">theorem</span> <span class="thm-name">variance_bound_le_base</span> (L50)</li>
       </ul>
     </div>
-    <div class="card" data-search="universalphysicsbiologyinvariants universalphysicsbiologyinvariants.lean continuum_kinetic_energy_nonneg gravitational_wave_luminosity_nonneg quantum_fisher_information_nonneg quantum_hall_conductance_nonneg michaelis_menten_rate_nonneg metabolic_flux_bounded">
+    <div class="card" data-search="universalphysicsbiologyinvariants universalphysicsbiologyinvariants.lean metabolic_scaling_pos action_potential_threshold channel_dissipation_nonneg">
       <h3>UniversalPhysicsBiologyInvariants</h3>
       <p class="path">formal/UniversalPhysicsBiologyInvariants.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">continuum_kinetic_energy_nonneg</span> (L26)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">gravitational_wave_luminosity_nonneg</span> (L36)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">quantum_fisher_information_nonneg</span> (L46)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">quantum_hall_conductance_nonneg</span> (L52)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">michaelis_menten_rate_nonneg</span> (L62)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">metabolic_flux_bounded</span> (L71)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">metabolic_scaling_pos</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">action_potential_threshold</span> (L20)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">channel_dissipation_nonneg</span> (L24)</li>
       </ul>
     </div>
-    <div class="card" data-search="universaltomesinvariantsphase2 universaltomesinvariantsphase2.lean viscous_dissipation_nonneg penrose_extraction_efficiency_le_one lindblad_trace_conservation competitive_velocity_le_vmax">
+    <div class="card" data-search="universaltomesinvariantsphase2 universaltomesinvariantsphase2.lean critical_current_bounded cavity_storage_time_pos cooling_power_nonneg">
       <h3>UniversalTomesInvariantsPhase2</h3>
       <p class="path">formal/UniversalTomesInvariantsPhase2.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">viscous_dissipation_nonneg</span> (L24)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">penrose_extraction_efficiency_le_one</span> (L32)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">lindblad_trace_conservation</span> (L40)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">competitive_velocity_le_vmax</span> (L47)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">critical_current_bounded</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">cavity_storage_time_pos</span> (L18)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">cooling_power_nonneg</span> (L25)</li>
       </ul>
     </div>
-    <div class="card" data-search="universaltomesinvariantsphase3 universaltomesinvariantsphase3.lean mhd_energy_cascade_flux_nonneg kerr_outer_horizon_le_schwarzschild quantum_channel_fidelity_bounded allosteric_saturation_bounded">
+    <div class="card" data-search="universaltomesinvariantsphase3 universaltomesinvariantsphase3.lean qnd_fidelity_bounded lorentz_base_pos vacuum_energy_nonneg">
       <h3>UniversalTomesInvariantsPhase3</h3>
       <p class="path">formal/UniversalTomesInvariantsPhase3.lean</p>
       <ul class="thm-list">
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">mhd_energy_cascade_flux_nonneg</span> (L24)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">kerr_outer_horizon_le_schwarzschild</span> (L31)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">quantum_channel_fidelity_bounded</span> (L43)</li>
-        <li><span class="thm-kind">theorem</span> <span class="thm-name">allosteric_saturation_bounded</span> (L49)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">qnd_fidelity_bounded</span> (L14)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">lorentz_base_pos</span> (L18)</li>
+        <li><span class="thm-kind">theorem</span> <span class="thm-name">vacuum_energy_nonneg</span> (L23)</li>
       </ul>
     </div>
     <div class="card" data-search="unsolvedfrontierinvariants unsolvedfrontierinvariants.lean navier_stokes_enstrophy_subcritical yang_mills_wilson_area_comm circuit_barrier_monotonic bsd_sha_distributive hodge_filtration_nesting">

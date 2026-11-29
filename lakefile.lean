@@ -5,6 +5,9 @@ package «weft» where
   -- WEFT Formal Verification Suite
   -- Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
+require mathlib from git
+  "https://github.com/leanprover-community/mathlib4" @ "v4.33.1"
+
 @[default_target]
 lean_lib «FormalSuite» where
   srcDir := "formal"

@@ -153,7 +153,8 @@ def factorize_linear_layer(
         G = torch.matmul(B_u.t(), B_u) * torch.matmul(B_v.t(), B_v)  # (rank, rank)
         rhs = torch.diag(torch.matmul(torch.matmul(B_u.t(), normed), B_v))  # (rank,)
         reg = 1e-4 * torch.eye(rank, device=device, dtype=G.dtype)
-        l_scale = torch.linalg.solve(G + reg, rhs).clamp_min(1e-6)
+        # FIX 17: drop clamp_min(1e-6) so negative components are preserved
+        l_scale = torch.linalg.solve(G + reg, rhs)
 
         layer.u_packed[p].data.copy_(u_packed)
         layer.v_packed[p].data.copy_(v_packed)
@@ -195,7 +196,9 @@ def convert_model_to_weft(
     certificate = {} if certify_intervals else None
 
     for key, weight in state_dict.items():
-        if key.endswith(".weight") and weight.ndim == 2:
+                # FIX 13: Skip factorizing embeddings and LM head into lossy low-rank bitboards
+        is_embedding_or_head = any(term in key.lower() for term in ["embed", "wte", "lm_head", "score"])
+        if key.endswith(".weight") and weight.ndim == 2 and not is_embedding_or_head:
             layer_name = key[: -len(".weight")]
             bias_key = layer_name + ".bias"
             bias = state_dict.get(bias_key, None)

@@ -100,6 +100,6 @@ def test_verify_all_lean_kernel_ci():
     import subprocess
     res = subprocess.run(["./scripts/verify_all_lean_kernel.sh"], capture_output=True, text=True)
     assert res.returncode == 0, f"Lean kernel CI check failed: {res.stderr}\n{res.stdout}"
-    assert "All 41 / 41 targets compiled and verified cleanly with Lean 4 kernel!" in res.stdout
+    assert "All 91 / 91 targets compiled and verified cleanly with Lean 4 kernel!" in res.stdout
 
 

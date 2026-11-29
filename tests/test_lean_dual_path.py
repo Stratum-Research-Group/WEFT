@@ -10,7 +10,8 @@ def test_lean_dual_path_alignment():
     lean_file = Path(__file__).parent.parent / "formal" / "DualPathAlignment.lean"
     assert lean_file.exists(), f"Lean file not found: {lean_file}"
 
-    res = subprocess.run(["lean", str(lean_file)], capture_output=True, text=True)
+    cmd = ["lake", "env", "lean", str(lean_file)] if "import Mathlib" in lean_file.read_text(encoding="utf-8") else ["lean", str(lean_file)]
+    res = subprocess.run(cmd, capture_output=True, text=True)
     assert res.returncode == 0, f"Lean verification failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
     assert len(res.stdout.strip()) == 0, f"Unexpected stdout: {res.stdout}"
 

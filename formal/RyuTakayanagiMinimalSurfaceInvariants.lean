@@ -1,46 +1,41 @@
+-- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of RyuTakayanagiMinimalSurfaceInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+/-! AdS₃/CFT₂ Ryu–Takayanagi entropy S_RT(ℓ) = (c/3) log(ℓ/ε) and 1D holographic strong subadditivity. -/
+namespace Weft.RyuTakayanagi
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+noncomputable def rtEntropy (c ε ℓ : ℝ) : ℝ := (c / 3) * Real.log (ℓ / ε)
 
-namespace Stratum.Universal.RyuTakayanagiMinimalSurfaceInvariants
+theorem rt_entropy_nonneg (c ε ℓ : ℝ) (hc : 0 ≤ c) (hε : 0 < ε) (hℓ : ε ≤ ℓ) :
+    0 ≤ rtEntropy c ε ℓ := by
+  unfold rtEntropy
+  have h1 : 1 ≤ ℓ / ε := (one_le_div hε).mpr hℓ
+  exact mul_nonneg (by positivity) (Real.log_nonneg h1)
 
-open Matrix
+theorem rt_entropy_mono (c ε : ℝ) (hc : 0 ≤ c) (hε : 0 < ε) {ℓ₁ ℓ₂ : ℝ}
+    (h1 : 0 < ℓ₁) (h12 : ℓ₁ ≤ ℓ₂) :
+    rtEntropy c ε ℓ₁ ≤ rtEntropy c ε ℓ₂ := by
+  unfold rtEntropy
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  exact Real.log_le_log (div_pos h1 hε) (div_le_div_of_nonneg_right h12 hε.le)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem rt_strong_subadditivity_1d (c ε a b d : ℝ)
+    (hc : 0 ≤ c) (hε : 0 < ε) (ha : 0 < a) (hb : 0 < b) (hd : 0 < d) :
+    rtEntropy c ε (a + b + d) + rtEntropy c ε b ≤
+      rtEntropy c ε (a + b) + rtEntropy c ε (b + d) := by
+  unfold rtEntropy
+  rw [← mul_add, ← mul_add]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  have h_abd : 0 < (a + b + d) / ε := by positivity
+  have h_b : 0 < b / ε := by positivity
+  have h_ab : 0 < (a + b) / ε := by positivity
+  have h_bd : 0 < (b + d) / ε := by positivity
+  rw [← Real.log_mul h_abd.ne' h_b.ne', ← Real.log_mul h_ab.ne' h_bd.ne']
+  apply Real.log_le_log (mul_pos h_abd h_b)
+  have hprod : ((a + b + d) * b) ≤ ((a + b) * (b + d)) := by nlinarith
+  have heq1 : (a + b + d) / ε * (b / ε) = ((a + b + d) * b) / (ε * ε) := div_mul_div_comm _ _ _ _
+  have heq2 : (a + b) / ε * ((b + d) / ε) = ((a + b) * (b + d)) / (ε * ε) := div_mul_div_comm _ _ _ _
+  rw [heq1, heq2]
+  exact div_le_div_of_nonneg_right hprod (by positivity)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.RyuTakayanagiMinimalSurfaceInvariants
+end Weft.RyuTakayanagi

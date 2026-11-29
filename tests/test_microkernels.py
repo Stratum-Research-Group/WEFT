@@ -75,3 +75,18 @@ def test_quantum_microkernel_correctness():
     res = subprocess.run(["./tests/test_microkernel_correctness"], capture_output=True, text=True)
     assert res.returncode == 0
     assert "ALL NEW C++ MICROKERNELS PASS 100% BIT-EXACT NUMERICAL VERIFICATION" in res.stdout
+
+
+def test_microkernel_independent_scalar_reference():
+    """Verify kernels [50]-[61] (SIMD + tail) against independent mathematical equations."""
+    import subprocess
+    if not os.path.exists("tests/test_microkernel_reference"):
+        comp = subprocess.run(
+            ["g++", "-O3", "-march=znver4", "-I.", "tests/test_microkernel_reference.cpp", "-o", "tests/test_microkernel_reference"],
+            capture_output=True,
+            text=True,
+        )
+        assert comp.returncode == 0, f"Compile failed: {comp.stderr}"
+    res = subprocess.run(["./tests/test_microkernel_reference"], capture_output=True, text=True)
+    assert res.returncode == 0, f"Reference test failed:\n{res.stdout}\n{res.stderr}"
+    assert "kernels [50]-[61] match independent scalar references" in res.stdout

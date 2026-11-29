@@ -270,6 +270,14 @@ def main():
     sync_parser.add_argument("--repo-id", default="akarta-315h/weft-subbit-fleet", help="Target Hugging Face repository ID")
     sync_parser.add_argument("--dry-run", action="store_true", help="Perform dry run without uploading")
 
+    # Playbook (delegates directly to scripts/weft_cmd.py)
+    playbook_parser = subparsers.add_parser(
+        "playbook",
+        add_help=False,
+        help="Run the in-depth whole-repo step-by-step playbook (`weft-cmd`)",
+    )
+    playbook_parser.add_argument("playbook_args", nargs=argparse.REMAINDER)
+
     args = parser.parse_args()
 
     if args.command == "inspect":
@@ -286,6 +294,12 @@ def main():
         import subprocess
         dry_flag = "--dry-run" if args.dry_run else ""
         subprocess.run(f"python scripts/sync_hf_fleet.py --repo-id {args.repo_id} {dry_flag}", shell=True)
+    elif args.command == "playbook":
+        import subprocess
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cmd_script = os.path.join(repo_root, "scripts", "weft_cmd.py")
+        res = subprocess.run([sys.executable, cmd_script, *args.playbook_args])
+        sys.exit(res.returncode)
 
 
 if __name__ == "__main__":

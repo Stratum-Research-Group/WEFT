@@ -1,4 +1,4 @@
-.PHONY: test test-unit test-regression test-cpp formal gate suite-smoke suite-standard audit matrix lint telemetry search paclet standalone-reader bench-triton eval-quant export-pdfs bind-monograph citation-graph validate-models sign-release verify-vectors package-bundle
+.PHONY: test test-fast test-unit test-regression test-cpp formal test-formal-nocache audit matrix lint telemetry search paclet standalone-reader bench-triton eval-quant export-pdfs bind-monograph citation-graph validate-models sign-release verify-vectors package-bundle gate suite-smoke suite-standard validate-bibtex profile-triton-sram generate-lean-badge validate-hyperlinks export-triton-configs check-cpu-vnni bench-avx512 profile-tma generate-energy-bom verify-all-tomes cmd
 
 test: test-unit test-regression test-cpp
 	@echo "================================================================="
@@ -19,10 +19,27 @@ test-cpp:
 	./tests/test_cycle21_kernels
 	g++ -O3 -mavx512f tests/test_avx512_recurrent_engine.cpp -o tests/test_avx512_recurrent_engine
 	./tests/test_avx512_recurrent_engine
+	g++ -O3 -march=znver4 -I. tests/test_microkernel_correctness.cpp -o tests/test_microkernel_correctness
+	./tests/test_microkernel_correctness
+	g++ -O3 -march=znver4 -I. tests/test_microkernel_reference.cpp -o tests/test_microkernel_reference
+	./tests/test_microkernel_reference
+
+test-fast:
+	@echo "[TEST-FAST] Executing cached Lean kernel + C++ correctness/reference + playbook tests..."
+	bash scripts/verify_all_lean_kernel.sh
+	.venv/bin/pytest tests/test_lean_verifier.py tests/test_microkernels.py tests/test_weft_cmd.py -q
 
 formal:
 	@echo "[FORMAL] Compiling Lean 4 Mathematical Invariants..."
 	lake build FormalSuite
+	bash scripts/verify_all_lean_kernel.sh
+
+test-formal-nocache:
+	@echo "[FORMAL-NOCACHE] Cold uncached Lean 4 kernel + #print axioms verification..."
+	bash scripts/verify_all_lean_kernel.sh --no-cache
+
+cmd:
+	./weft-cmd $(ARGS)
 
 audit:
 	@echo "[AUDIT] Auditing 95 Scientific Manuscripts and Formal Lean 4 Suite..."

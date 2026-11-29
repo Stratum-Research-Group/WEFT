@@ -14,8 +14,9 @@ def test_lean4_littlebit_theorems_kernel_verification():
     lean_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), "formal", "LittleBitTheorems.lean")
     assert os.path.exists(lean_file), f"LittleBitTheorems.lean not found at {lean_file}"
 
+    cmd = ["lake", "env", "lean", lean_file] if "import Mathlib" in open(lean_file, encoding="utf-8").read() else ["lean", lean_file]
     result = subprocess.run(
-        ["lean", lean_file],
+        cmd,
         capture_output=True,
         text=True,
     )

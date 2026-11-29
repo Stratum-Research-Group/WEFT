@@ -1,46 +1,48 @@
+-- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
 /-!
-  # Formal Verification of QuantumCoherenceWorkExtractionInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+# Qubit ergotropy ≥ 0 via majorization (Target #547)
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+Energies `e0 ≤ e1`.  Diagonal populations `p0 + p1 = 1`; spectrum `r0 + r1 = 1`,
+`r0 ≥ r1`.  Schur–Horn for a qubit: the diagonal is majorized by the spectrum,
+i.e. `p0 ≤ r0` and `p1 ≤ r0`.  Passive energy pairs largest eigenvalue with ground state.
+Ergotropy = diagonal energy − passive energy ≥ 0 is DERIVED.
 -/
 
-namespace Stratum.Universal.QuantumCoherenceWorkExtractionInvariants
+namespace Weft.Ergotropy
 
-open Matrix
+def diagEnergy (e0 e1 p0 p1 : ℝ) : ℝ := p0 * e0 + p1 * e1
+def passiveEnergy (e0 e1 r0 r1 : ℝ) : ℝ := r0 * e0 + r1 * e1
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem ergotropy_nonneg (e0 e1 p0 p1 r0 r1 : ℝ)
+    (he : e0 ≤ e1) (hp : p0 + p1 = 1) (hr : r0 + r1 = 1) (hmaj : p0 ≤ r0) :
+    0 ≤ diagEnergy e0 e1 p0 p1 - passiveEnergy e0 e1 r0 r1 := by
+  unfold diagEnergy passiveEnergy
+  have h1 : p1 - r1 = -(p0 - r0) := by linarith
+  have e : p0 * e0 + p1 * e1 - (r0 * e0 + r1 * e1) = (r0 - p0) * (e1 - e0) := by
+    have : p1 = 1 - p0 := by linarith
+    have : r1 = 1 - r0 := by linarith
+    subst_vars; ring
+  rw [e]
+  exact mul_nonneg (by linarith) (by linarith)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Coherent part: dephasing can only raise the energy of the passive reference. -/
+theorem ergotropy_zero_iff_passive (e0 e1 p0 p1 r0 r1 : ℝ)
+    (he : e0 < e1) (hp : p0 + p1 = 1) (hr : r0 + r1 = 1) (hmaj : p0 ≤ r0) :
+    diagEnergy e0 e1 p0 p1 - passiveEnergy e0 e1 r0 r1 = 0 ↔ p0 = r0 := by
+  unfold diagEnergy passiveEnergy
+  have e : p0 * e0 + p1 * e1 - (r0 * e0 + r1 * e1) = (r0 - p0) * (e1 - e0) := by
+    have : p1 = 1 - p0 := by linarith
+    have : r1 = 1 - r0 := by linarith
+    subst_vars; ring
+  rw [e]
+  have hne : e1 - e0 ≠ 0 := by linarith
+  constructor
+  · intro h
+    rcases mul_eq_zero.mp h with h | h
+    · linarith
+    · exact absurd h hne
+  · intro h; rw [h]; ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.QuantumCoherenceWorkExtractionInvariants
+end Weft.Ergotropy

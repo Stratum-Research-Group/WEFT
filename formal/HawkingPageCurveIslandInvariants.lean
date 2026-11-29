@@ -1,46 +1,27 @@
+-- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of HawkingPageCurveIslandInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+/-! Hawking–Page curve S_rad(t) = min(Γ t, S0 - Γ t): non-negative, ≤ S0/2, purifies at t = S0/Γ. -/
+namespace Weft.HawkingPage
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+noncomputable def pageEntropy (S0 Γ t : ℝ) : ℝ := min (Γ * t) (S0 - Γ * t)
 
-namespace Stratum.Universal.HawkingPageCurveIslandInvariants
+theorem page_entropy_nonneg (S0 Γ t : ℝ) (hΓ : 0 ≤ Γ) (ht : 0 ≤ t) (hS : Γ * t ≤ S0) :
+    0 ≤ pageEntropy S0 Γ t := by
+  unfold pageEntropy
+  exact le_min (mul_nonneg hΓ ht) (sub_nonneg.mpr hS)
 
-open Matrix
+theorem page_entropy_le_half_bh (S0 Γ t : ℝ) :
+    pageEntropy S0 Γ t ≤ S0 / 2 := by
+  unfold pageEntropy
+  rcases le_total (Γ * t) (S0 / 2) with h | h
+  · exact le_trans (min_le_left _ _) h
+  · exact le_trans (min_le_right _ _) (by linarith)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem page_entropy_purifies (S0 Γ : ℝ) (hS0 : 0 ≤ S0) (hΓ : 0 < Γ) :
+    pageEntropy S0 Γ (S0 / Γ) = 0 := by
+  unfold pageEntropy
+  have hmul : Γ * (S0 / Γ) = S0 := mul_div_cancel₀ S0 hΓ.ne'
+  rw [hmul, sub_self, min_eq_right hS0]
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.HawkingPageCurveIslandInvariants
+end Weft.HawkingPage

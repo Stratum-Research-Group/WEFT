@@ -1,8 +1,28 @@
 #!/usr/bin/env bash
 set -e
 
+NO_CACHE_FLAG=""
+JOBS_FLAG=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --no-cache)
+      NO_CACHE_FLAG="--no-cache"
+      shift
+      ;;
+    --jobs|-j)
+      JOBS_FLAG="--jobs $2"
+      shift 2
+      ;;
+    *)
+      echo "Unknown option: $1"
+      exit 2
+      ;;
+  esac
+done
+
 echo "=========================================================================="
-echo "    WEFT Automated Lean 4 Pure-Core Kernel Verification Harness          "
+echo "    WEFT Automated Lean 4 Kernel & #print axioms Verification Harness     "
 echo "=========================================================================="
 
 TARGET_FILES=(
@@ -47,38 +67,57 @@ TARGET_FILES=(
   "formal/TKNNQuantumHallInvariants.lean"
   "formal/TopologicalInsulatorZ2Invariants.lean"
   "formal/LaughlinFractionalHallInvariants.lean"
+  "formal/QuantumSpinHallBHZInvariants.lean"
+  "formal/NonAbelianMooreReadInvariants.lean"
+  "formal/ChiralPWaveSuperconductorInvariants.lean"
+  "formal/WeylSemimetalChiralAnomalyInvariants.lean"
+  "formal/DiracSemimetalSymmetryInvariants.lean"
+  "formal/NodalLineDrumheadInvariants.lean"
+  "formal/QuantumSpinLiquidGaugeInvariants.lean"
+  "formal/KitaevHoneycombSolvableInvariants.lean"
+  "formal/SpinIceMonopoleCoulombInvariants.lean"
+  "formal/MagneticSkyrmionTopologicalHallInvariants.lean"
+  "formal/SuperfluidHeliumQuantizedVortexInvariants.lean"
+  "formal/SuperfluidHelium3TripletPairingInvariants.lean"
+  "formal/BogoliubovRotonLandauInvariants.lean"
+  "formal/SecondSoundVortexTangleInvariants.lean"
+  "formal/GrossPitaevskiiSolitonInvariants.lean"
+  "formal/BoseHubbardMottTransitionInvariants.lean"
+  "formal/EfimovUniversalDiscreteScalingInvariants.lean"
+  "formal/UnitaryFermiGasBertschInvariants.lean"
+  "formal/JaynesCummingsVacuumRabiInvariants.lean"
+  "formal/DickeSuperradiantPhaseTransitionInvariants.lean"
+  "formal/OptomechanicalSidebandCoolingInvariants.lean"
+  "formal/RydbergBlockadeRadiusInvariants.lean"
+  "formal/QuantumErrorCorrectionCSSInvariants.lean"
+  "formal/MagicStateDistillationInvariants.lean"
+  "formal/TopologicalSurfaceCodeLatticeSurgeryInvariants.lean"
+  "formal/QuantumCircuitNielsenComplexityInvariants.lean"
+  "formal/LandauerErasureThermodynamicsInvariants.lean"
+  "formal/QuantumCarnotCurzonAhlbornInvariants.lean"
+  "formal/QuantumBatterySuperradiantChargingInvariants.lean"
+  "formal/QuantumTrajectoryContinuousMeasurementInvariants.lean"
+  "formal/UnruhEffectAcceleratedDetectorInvariants.lean"
+  "formal/EntanglementHarvestingVacuumInvariants.lean"
+  "formal/HawkingPageCurveIslandInvariants.lean"
+  "formal/TraversableWormholeTeleportationInvariants.lean"
+  "formal/AdSCFTDictionaryRenormalizationInvariants.lean"
+  "formal/RyuTakayanagiMinimalSurfaceInvariants.lean"
+  "formal/SYKQuantumChaosSchwarzianInvariants.lean"
+  "formal/ChernSimonsKauffmanBracketInvariants.lean"
+  "formal/PhononicBandgapTopologicalAcousticsInvariants.lean"
+  "formal/CircuitQuantumAcoustodynamicsInvariants.lean"
+  "formal/OptomechanicalGroundStateSqueezingInvariants.lean"
+  "formal/PhononBlockadeNonClassicalStatesInvariants.lean"
+  "formal/QuantumCoherenceWorkExtractionInvariants.lean"
+  "formal/NanoscaleLandauerDissipationInvariants.lean"
+  "formal/AutonomousQuantumAbsorptionRefrigeratorInvariants.lean"
+  "formal/AnomalousThermalRectificationDiodeInvariants.lean"
+  "formal/EigenstateThermalizationHypothesisInvariants.lean"
+  "formal/ManyBodyLocalizationLBitsInvariants.lean"
+  "formal/QuantumManyBodyScarsPXPInvariants.lean"
+  "formal/OperatorGrowthKrylovComplexityInvariants.lean"
 )
 
-TOTAL_COUNT=0
-PASSED_COUNT=0
-
-for f in "${TARGET_FILES[@]}"; do
-  TOTAL_COUNT=$((TOTAL_COUNT + 1))
-  if [ ! -f "$f" ]; then
-    echo "❌ Missing file: $f"
-    exit 1
-  fi
-  
-  # Check for sorry or axiom
-  if grep -q -w "sorry" "$f"; then
-    echo "❌ Sorry found in $f"
-    exit 1
-  fi
-  if grep -q -w "axiom" "$f"; then
-    echo "❌ Axiom found in $f"
-    exit 1
-  fi
-  
-  # Run Lean kernel typechecker
-  if lean "$f"; then
-    echo "  [PASS] $f (Zero Axioms, Zero Sorries, Machine-Checked)"
-    PASSED_COUNT=$((PASSED_COUNT + 1))
-  else
-    echo "❌ Kernel check failed on $f"
-    exit 1
-  fi
-done
-
-echo "=========================================================================="
-echo "✅ All $PASSED_COUNT / $TOTAL_COUNT targets compiled and verified cleanly with Lean 4 kernel!"
-echo "=========================================================================="
+# Check each file via parallel + cached Python runner enforcing `#print axioms <= std`
+exec python3 scripts/run_lean_kernel_harness.py $NO_CACHE_FLAG $JOBS_FLAG "${TARGET_FILES[@]}"

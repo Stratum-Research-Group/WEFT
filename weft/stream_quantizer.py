@@ -87,7 +87,7 @@ def stream_quantize_hf_repo(
                 layer = factorize_linear_layer(
                     W,
                     base_rank=base_rank,
-                    num_paths=1,
+                    num_paths=2,
                     itq_iterations=itq_iterations
                 )
                 container.add_subbit_linear(k, layer)

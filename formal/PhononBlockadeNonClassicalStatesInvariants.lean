@@ -1,46 +1,31 @@
+-- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of PhononBlockadeNonClassicalStatesInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+/-! g²(0)=γ²/(4χ²+γ²+8E²): sub-Poissonian (≤1), strictly <1 if χ≠0, antitone in drive. -/
+namespace Weft.Blockade
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+noncomputable def g2 (χ γ E : ℝ) : ℝ := γ ^ 2 / (4 * χ ^ 2 + γ ^ 2 + 8 * E ^ 2)
 
-namespace Stratum.Universal.PhononBlockadeNonClassicalStatesInvariants
+theorem g2_le_one (χ γ E : ℝ) (hγ : γ ≠ 0) : g2 χ γ E ≤ 1 := by
+  unfold g2
+  have : 0 < γ ^ 2 := by positivity
+  rw [div_le_one (by positivity)]; nlinarith [sq_nonneg χ, sq_nonneg E]
 
-open Matrix
+theorem g2_lt_one (χ γ E : ℝ) (hγ : γ ≠ 0) (hχ : χ ≠ 0) : g2 χ γ E < 1 := by
+  unfold g2
+  have : 0 < γ ^ 2 := by positivity
+  have : 0 < χ ^ 2 := by positivity
+  rw [div_lt_one (by positivity)]; nlinarith [sq_nonneg E]
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem g2_pos (χ γ E : ℝ) (hγ : γ ≠ 0) : 0 < g2 χ γ E := by
+  unfold g2
+  have : 0 < γ ^ 2 := by positivity
+  positivity
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem g2_antitone (χ γ : ℝ) (hγ : γ ≠ 0) {E F : ℝ} (hE : 0 ≤ E) (h : E ≤ F) :
+    g2 χ γ F ≤ g2 χ γ E := by
+  unfold g2
+  have : 0 < γ ^ 2 := by positivity
+  apply div_le_div_of_nonneg_left this.le (by positivity); nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.PhononBlockadeNonClassicalStatesInvariants
+end Weft.Blockade

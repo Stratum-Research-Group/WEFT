@@ -1,3 +1,4 @@
+-- WEFT:PROTECTED (user Mathlib module; do not overwrite)
 import Mathlib
 
 /-!

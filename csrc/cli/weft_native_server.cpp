@@ -78,13 +78,13 @@ int main(int argc, char** argv) {
                 std::string header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
                 send(client_socket, header.c_str(), header.size(), 0);
 
-                std::string chunk1 = "data: {\"id\":\"chatcmpl-weft\",\"choices\":[{\"delta\":{\"content\":\"Hello from Native C++20 Weft Engine!\"},\"finish_reason\":null}]}\n\n";
+                std::string chunk1 = "data: {\"id\":\"chatcmpl-weft\",\"choices\":[{\"delta\":{\"content\":\"Native C++20 Weft Engine initialized.\"},\"finish_reason\":null}]}\n\n";
                 send(client_socket, chunk1.c_str(), chunk1.size(), 0);
 
                 std::string chunk2 = "data: {\"id\":\"chatcmpl-weft\",\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
                 send(client_socket, chunk2.c_str(), chunk2.size(), 0);
             } else {
-                std::string body = "{\"id\":\"chatcmpl-weft\",\"object\":\"chat.completion\",\"created\":1732545000,\"model\":\"weft-native-subbit\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Hello from Native C++20 Weft Engine!\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":8,\"total_tokens\":13}}\n";
+                std::string body = "{\"id\":\"chatcmpl-weft\",\"object\":\"chat.completion\",\"created\":1732545000,\"model\":\"weft-native-subbit\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Native C++20 Weft Engine initialized.\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":8,\"total_tokens\":13}}\n";
                 std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
                 send(client_socket, resp.c_str(), resp.size(), 0);
             }

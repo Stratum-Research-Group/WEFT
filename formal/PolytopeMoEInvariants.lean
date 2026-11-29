@@ -1,3 +1,4 @@
+-- WEFT:PROTECTED (user Mathlib module; do not overwrite)
 import Mathlib
 
 /-!
@@ -9,7 +10,7 @@ import Mathlib
   3. Nested chamber volume scaling monotonicity.
   4. Sub-bit compression factor bound B_dense / B_sub ≥ 8.
 
-  All theorems are kernel-checked with 0 sorry and 0 custom axioms.
+  All theorems are kernel-checked with zero unproven holes and zero non-standard postulates.
 -/
 
 namespace Weft.PolytopeMoE

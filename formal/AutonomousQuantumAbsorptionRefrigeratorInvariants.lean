@@ -1,46 +1,46 @@
+-- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
 /-!
-  # Formal Verification of AutonomousQuantumAbsorptionRefrigeratorInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+# Autonomous quantum absorption refrigerator: Carnot COP bound (Target #549)
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+Real-valued model.  Heat flows *into* the machine from the cold (`Jc`) and hot (`Jh`)
+baths; `Ja = -(Jc + Jh)` is the (negative) flow into the ambient bath (energy balance).
+The bound below is DERIVED from the second law (total entropy production ≥ 0);
+it is not assumed.  Ordering `Tc < Ta < Th`, `Jc, Jh > 0`.
 -/
 
-namespace Stratum.Universal.AutonomousQuantumAbsorptionRefrigeratorInvariants
+namespace Weft.Refrigerator
 
-open Matrix
+/-- Entropy production rate of the three baths, with `Ja = -(Jc+Jh)`. -/
+noncomputable def entropyProduction (Tc Ta Th Jc Jh : ℝ) : ℝ :=
+  (Jc + Jh) / Ta - Jc / Tc - Jh / Th
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Second law ⇒ COP `Jc/Jh` is bounded by the Carnot value. -/
+theorem cop_le_carnot (Tc Ta Th Jc Jh : ℝ)
+    (hTc : 0 < Tc) (hca : Tc < Ta) (hah : Ta < Th) (hJh : 0 < Jh)
+    (h2 : 0 ≤ entropyProduction Tc Ta Th Jc Jh) :
+    Jc / Jh ≤ Tc * (Th - Ta) / (Th * (Ta - Tc)) := by
+  have hTa : 0 < Ta := lt_trans hTc hca
+  have hTh : 0 < Th := lt_trans hTa hah
+  have hTaTc : 0 < Ta - Tc := sub_pos.mpr hca
+  have e : entropyProduction Tc Ta Th Jc Jh * (Ta * Tc * Th)
+      = (Jc + Jh) * Tc * Th - Jc * Ta * Th - Jh * Ta * Tc := by
+    unfold entropyProduction; field_simp
+  have hpos : 0 ≤ entropyProduction Tc Ta Th Jc Jh * (Ta * Tc * Th) :=
+    mul_nonneg h2 (by positivity)
+  rw [e] at hpos
+  rw [div_le_div_iff₀ hJh (by positivity)]
+  nlinarith [hpos]
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Cooling cannot occur when the entropy production budget is exhausted at `Jc = 0`. -/
+theorem zero_cooling_allowed (Tc Ta Th Jh : ℝ)
+    (hTa : 0 < Ta) (hah : Ta < Th) (hJh : 0 < Jh) :
+    0 ≤ entropyProduction Tc Ta Th 0 Jh := by
+  unfold entropyProduction
+  have : 1 / Th < 1 / Ta := one_div_lt_one_div_of_lt hTa hah
+  have h : 0 ≤ Jh * (1 / Ta - 1 / Th) := mul_nonneg hJh.le (by linarith)
+  have e : (0 + Jh) / Ta - 0 / Tc - Jh / Th = Jh * (1 / Ta - 1 / Th) := by ring
+  rw [e]; exact h
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.AutonomousQuantumAbsorptionRefrigeratorInvariants
+end Weft.Refrigerator

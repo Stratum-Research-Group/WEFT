@@ -1,46 +1,29 @@
+-- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of AdSCFTDictionaryRenormalizationInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+/-! AdS/CFT Breitenlohner–Freedman bound -(d/2)² ≤ m²L² and Δ₊, Δ₋ scaling identities. -/
+namespace Weft.AdSCFT
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+noncomputable def deltaPlus (d m2L2 : ℝ) : ℝ := d / 2 + Real.sqrt ((d / 2) ^ 2 + m2L2)
+noncomputable def deltaMinus (d m2L2 : ℝ) : ℝ := d / 2 - Real.sqrt ((d / 2) ^ 2 + m2L2)
 
-namespace Stratum.Universal.AdSCFTDictionaryRenormalizationInvariants
+theorem bf_radicand_nonneg (d m2L2 : ℝ) (hbf : -(d / 2) ^ 2 ≤ m2L2) :
+    0 ≤ (d / 2) ^ 2 + m2L2 := by linarith
 
-open Matrix
+theorem delta_plus_ge_half_dim (d m2L2 : ℝ) :
+    d / 2 ≤ deltaPlus d m2L2 := by
+  unfold deltaPlus
+  linarith [Real.sqrt_nonneg ((d / 2) ^ 2 + m2L2)]
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem conjugate_dimensions_sum (d m2L2 : ℝ) :
+    deltaPlus d m2L2 + deltaMinus d m2L2 = d := by
+  unfold deltaPlus deltaMinus; ring
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem mass_dimension_product (d m2L2 : ℝ) (hbf : -(d / 2) ^ 2 ≤ m2L2) :
+    deltaPlus d m2L2 * deltaMinus d m2L2 = -m2L2 := by
+  unfold deltaPlus deltaMinus
+  have hrad : 0 ≤ (d / 2) ^ 2 + m2L2 := by linarith
+  have hsq : Real.sqrt ((d / 2) ^ 2 + m2L2) ^ 2 = (d / 2) ^ 2 + m2L2 := Real.sq_sqrt hrad
+  nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.AdSCFTDictionaryRenormalizationInvariants
+end Weft.AdSCFT

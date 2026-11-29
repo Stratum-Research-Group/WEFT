@@ -20,8 +20,9 @@ def test_lean_polytope_moe_proof_compiles():
     assert "sorry" not in content, "Found unproven 'sorry' in PolytopeMoEInvariants.lean"
     assert "axiom" not in content, "Found uncertified 'axiom' in PolytopeMoEInvariants.lean"
 
+    cmd = ["lake", "env", "lean", str(lean_file)] if "import Mathlib" in content else ["lean", str(lean_file)]
     res = subprocess.run(
-        ["lean", str(lean_file)],
+        cmd,
         capture_output=True,
         text=True
     )

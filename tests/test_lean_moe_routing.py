@@ -15,8 +15,9 @@ def test_lean_moe_routing_file_exists():
 @pytest.mark.skipif(shutil.which("lean") is None, reason="Lean 4 compiler not installed")
 def test_lean_moe_routing_theorems_compile():
     """Verify that Lean 4 formally compiles and checks all theorems in MoERoutingInvariants.lean."""
+    cmd = ["lake", "env", "lean", str(LEAN_FILE)] if "import Mathlib" in LEAN_FILE.read_text(encoding="utf-8") else ["lean", str(LEAN_FILE)]
     res = subprocess.run(
-        ["lean", str(LEAN_FILE)],
+        cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

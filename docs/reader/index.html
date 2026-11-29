@@ -276,6 +276,146 @@
           <input type="range" id="fqhe-m-slider" min="1" max="9" step="2" value="3" style="width:100%;" oninput="updateSims()">
           <span style="color:#388bfd;">Fractional Charge e*: <b id="fqhe-charge-val">0.333 e</b> | Anyon Phase: <b id="fqhe-phase-val">60.0°</b></span>
         </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>BHZ Well Thickness d (nm):</span> <span id="bhz-d-val">7.0</span></label>
+          <input type="range" id="bhz-d-slider" min="4.0" max="10.0" step="0.2" value="7.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#a371f7;">Edge Cond G: <b id="bhz-cond-val">2.00 e²/h</b> | Regime: <b id="bhz-phase-val">Topological (QSH)</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Moore-Read Braiding Quasiparticles:</span> <span id="mr-n-val">4</span></label>
+          <input type="range" id="mr-n-slider" min="2" max="10" step="2" value="4" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f0883e;">Ground State Degen: <b id="mr-degen-val">2</b> | Qubits Encoded: <b id="mr-qubits-val">1</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Chiral p-Wave Gap &Delta;0 (meV):</span> <span id="cpw-gap-val">1.5</span></label>
+          <input type="range" id="cpw-gap-slider" min="0.2" max="5.0" step="0.1" value="1.5" style="width:100%;" oninput="updateSims()">
+          <span style="color:#3fb950;">Majorana Vel v&Delta;: <b id="cpw-vel-val">2.28e4 m/s</b> | Thermal &kappa;xy/T: <b id="cpw-kxy-val">0.50 (c=1/2)</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Weyl Node Separation &Delta;k0 (Å⁻¹):</span> <span id="weyl-k-val">0.30</span></label>
+          <input type="range" id="weyl-k-slider" min="0.05" max="0.80" step="0.05" value="0.30" style="width:100%;" oninput="updateSims()">
+          <span style="color:#d2a8ff;">Fermi Arc Length: <b id="weyl-arc-val">0.60 Å⁻¹</b> | Monopole Charge &chi;: <b id="weyl-chi-val">&plusmn;1</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Dirac Semimetal Anisotropy v&perp;/vz:</span> <span id="dirac-ani-val">3.0</span></label>
+          <input type="range" id="dirac-ani-slider" min="1.0" max="6.0" step="0.2" value="3.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f778ba;">Node Degen: <b id="dirac-deg-val">4-Fold</b> | Ellipsoid Aspect: <b id="dirac-aspect-val">3.00:1</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Nodal Ring Radius k0 (Å⁻¹):</span> <span id="nl-r-val">0.25</span></label>
+          <input type="range" id="nl-r-slider" min="0.05" max="0.50" step="0.05" value="0.25" style="width:100%;" oninput="updateSims()">
+          <span style="color:#58a6ff;">Drumhead Area: <b id="nl-area-val">0.196 Å⁻²</b> | Berry Phase: <b id="nl-berry-val">&pi; (180°)</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Kitaev Coupling Ratio Jz / (Jx+Jy):</span> <span id="kit-ratio-val">0.50</span></label>
+          <input type="range" id="kit-ratio-slider" min="0.10" max="2.00" step="0.05" value="0.50" style="width:100%;" oninput="updateSims()">
+          <span style="color:#3fb950;">Kitaev Phase: <b id="kit-phase-val">Gapless B (Majorana)</b> | Plaquette Wp: <b id="kit-wp-val">+1 (Vortex-Free)</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>QSL Entanglement Quantum Dim D:</span> <span id="qsl-dim-val">2.0</span></label>
+          <input type="range" id="qsl-dim-slider" min="1.0" max="4.0" step="0.5" value="2.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#e3b341;">Topological &gamma;topo: <b id="qsl-gamma-val">0.693</b> | Torus Degen: <b id="qsl-degen-val">4-Fold</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Spin Ice Residual Entropy S0:</span> <span id="si-s0-val">1.68</span></label>
+          <input type="range" id="si-s0-slider" min="0.50" max="3.00" step="0.10" value="1.68" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f778ba;">Pauling Ratio: <b id="si-pauling-val">1/2 R ln(3/2)</b> | Monopole qm: <b id="si-qm-val">&plusmn;2&mu;/a</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Magnetic Skyrmion Radius Rsk (nm):</span> <span id="sky-r-val">20</span></label>
+          <input type="range" id="sky-r-slider" min="5" max="80" step="5" value="20" style="width:100%;" oninput="updateSims()">
+          <span style="color:#7ee787;">Core Emergent B_eff: <b id="sky-beff-val">120 T</b> | Topological Q: <b id="sky-q-val">-1</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Superfluid 4He Circulation Quantum n:</span> <span id="he4-n-val">1</span></label>
+          <input type="range" id="he4-n-slider" min="1" max="5" step="1" value="1" style="width:100%;" oninput="updateSims()">
+          <span style="color:#388bfd;">Circulation &kappa;: <b id="he4-circ-val">9.97e-4 cm²/s</b> | Core Healing &xi;: <b id="he4-xi-val">1.0 Å</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Superfluid 3He Leggett Angle &theta;L:</span> <span id="he3-leg-val">104.5°</span></label>
+          <input type="range" id="he3-leg-slider" min="60.0" max="150.0" step="0.5" value="104.5" style="width:100%;" oninput="updateSims()">
+          <span style="color:#d2a8ff;">Dipolar Shift cos(&theta;): <b id="he3-shift-val">-0.250</b> | Phase Symmetry: <b id="he3-sym-val">Isotropic BW (B-Phase)</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Roton Gap &Delta;/kB (K):</span> <span id="roton-gap-val">8.6</span></label>
+          <input type="range" id="roton-gap-slider" min="4.0" max="14.0" step="0.2" value="8.6" style="width:100%;" oninput="updateSims()">
+          <span style="color:#2ea043;">Landau vc: <b id="landau-vc-val">58.0 m/s</b> | Acoustic cs: <b id="sound-cs-val">238 m/s</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Thermal Counterflow v_ns (cm/s):</span> <span id="vns-val">2.5</span></label>
+          <input type="range" id="vns-slider" min="0.5" max="10.0" step="0.5" value="2.5" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f0883e;">Vortex Tangle L: <b id="vinen-l-val">6.25e4 cm⁻²</b> | Inter-Vortex &ell;: <b id="vinen-ell-val">40.0 &mu;m</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Optical Lattice Depth V0/ER:</span> <span id="opt-v0-val">12.0</span></label>
+          <input type="range" id="opt-v0-slider" min="2.0" max="25.0" step="0.5" value="12.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#a371f7;">Ratio U/zJ: <b id="opt-uj-val">6.85</b> | Quantum Phase: <b id="opt-phase-val">Mott Insulator (n=1)</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>GP Dark Soliton Speed v/cs:</span> <span id="sol-v-val">0.30</span></label>
+          <input type="range" id="sol-v-slider" min="0.0" max="0.95" step="0.05" value="0.30" style="width:100%;" oninput="updateSims()">
+          <span style="color:#7ee787;">Core Density Min: <b id="sol-rho-val">9.0%</b> | Phase Jump &Delta;&phi;: <b id="sol-phi-val">145.1°</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Efimov Trimer State Index n:</span> <span id="efi-n-val">0</span></label>
+          <input type="range" id="efi-n-slider" min="0" max="4" step="1" value="0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f43f5e;">Energy Ratio E0/En: <b id="efi-ratio-val">1.0</b> | Scale &lambda;ⁿ: <b id="efi-scale-val">1.0</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Fermi Crossover 1/(kF*a):</span> <span id="ufg-inv-val">0.00</span></label>
+          <input type="range" id="ufg-inv-slider" min="-2.0" max="2.0" step="0.1" value="0.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#38bdf8;">Bertsch &xi; or &mu;/EF: <b id="ufg-mu-val">0.376</b> | Sound vs/vF: <b id="ufg-vs-val">0.354</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Cavity QED Photon Fock n:</span> <span id="jc-n-val">4</span></label>
+          <input type="range" id="jc-n-slider" min="0" max="20" step="1" value="4" style="width:100%;" oninput="updateSims()">
+          <span style="color:#d2a8ff;">Rabi Splitting 2g&radic;(n+1): <b id="jc-split-val">4.47 g</b> | Dressed State: <b id="jc-state-val">|&plusmn;, 4&rang; Doublet</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Dicke Atom Ensemble N:</span> <span id="dicke-n-val">50</span></label>
+          <input type="range" id="dicke-n-slider" min="2" max="200" step="2" value="50" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f0883e;">Peak Radiance I_peak: <b id="dicke-peak-val">625 &gamma;0</b> | Burst &tau;b: <b id="dicke-tau-val">0.020 &tau;0</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Optomechanical Detuning &Delta;/&omega;m:</span> <span id="opt-det-val">-1.00</span></label>
+          <input type="range" id="opt-det-slider" min="-3.0" max="1.0" step="0.1" value="-1.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#2ea043;">Cooling &Gamma;opt: <b id="opt-cool-val">4.00 g²/&kappa;</b> | Limit n_min: <b id="opt-nmin-val">0.0006</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Rydberg Principal Quantum n:</span> <span id="ryd-n-val">70</span></label>
+          <input type="range" id="ryd-n-slider" min="30" max="100" step="2" value="70" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f778ba;">Dispersion C6 &prop; n¹¹: <b id="ryd-c6-val">2.0e20 a.u.</b> | Blockade Rb: <b id="ryd-rb-val">4.8 &mu;m</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>CSS Code Distance d:</span> <span id="css-d-val">3</span></label>
+          <input type="range" id="css-d-slider" min="3" max="7" step="2" value="3" style="width:100%;" oninput="updateSims()">
+          <span style="color:#58a6ff;">Correctable t: <b id="css-t-val">1 Error</b> | Redundancy n-k: <b id="css-red-val">6 Qubits</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Magic State Raw Infidelity &epsilon;in:</span> <span id="mag-eps-val">0.010</span></label>
+          <input type="range" id="mag-eps-slider" min="0.002" max="0.08" step="0.002" value="0.010" style="width:100%;" oninput="updateSims()">
+          <span style="color:#3fb950;">Purified &epsilon;out &prop; 35&epsilon;³: <b id="mag-out-val">3.5e-5</b> | Gain: <b id="mag-gain-val">286x</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Lattice Surgery Boundary Distance d:</span> <span id="surg-d-val">3</span></label>
+          <input type="range" id="surg-d-slider" min="3" max="9" step="2" value="3" style="width:100%;" oninput="updateSims()">
+          <span style="color:#d2a8ff;">Boundary Stabilizers: <b id="surg-op-val">3 Operators</b> | Merged Patch: <b id="surg-patch-val">6x3 Array</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Nielsen 3-Qubit Penalty Weight p:</span> <span id="niel-p-val">100</span></label>
+          <input type="range" id="niel-p-slider" min="10" max="500" step="10" value="100" style="width:100%;" oninput="updateSims()">
+          <span style="color:#f43f5e;">Geodesic Velocity v: <b id="niel-v-val">10.05</b> | Anisotropy: <b id="niel-ani-val">100:1</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Szilard Engine Temperature T (K):</span> <span id="szi-t-val">300</span></label>
+          <input type="range" id="szi-t-slider" min="10" max="500" step="10" value="300" style="width:100%;" oninput="updateSims()">
+          <span style="color:#2ea043;">Extracted W: <b id="szi-w-val">197.6 kB*K</b> | Landauer Q: <b id="szi-q-val">218.3 kB*K</b></span>
+        </div>
+        <div style="margin-bottom:6px; border-top:1px dashed var(--border); padding-top:6px;">
+          <label style="display:flex; justify-content:space-between;"><span>Otto Compression &omega;H/&omega;C:</span> <span id="otto-rat-val">2.0</span></label>
+          <input type="range" id="otto-rat-slider" min="1.1" max="4.0" step="0.1" value="2.0" style="width:100%;" oninput="updateSims()">
+          <span style="color:#38bdf8;">Otto Eff &eta;: <b id="otto-eff-val">50.0%</b> | Curzon-Ahlborn &eta;CA: <b id="otto-ca-val">29.3%</b></span>
+        </div>
       </div>
       <script>
         function updateSims() {
@@ -352,6 +492,197 @@
           document.getElementById('fqhe-charge-val').innerText = e_star + " e";
           var anyon_deg = (180.0 / fqhe_m).toFixed(1);
           document.getElementById('fqhe-phase-val').innerText = anyon_deg + "°";
+
+          var bhz_d = parseFloat(document.getElementById('bhz-d-slider').value);
+          document.getElementById('bhz-d-val').innerText = bhz_d.toFixed(1);
+          if (bhz_d > 6.3) {
+            document.getElementById('bhz-cond-val').innerText = "2.00 e²/h";
+            document.getElementById('bhz-phase-val').innerText = "Topological (QSH)";
+          } else {
+            document.getElementById('bhz-cond-val').innerText = "0.00 e²/h";
+            document.getElementById('bhz-phase-val').innerText = "Trivial Insulator";
+          }
+
+          var mr_n = parseInt(document.getElementById('mr-n-slider').value);
+          document.getElementById('mr-n-val').innerText = mr_n;
+          var n_qubits = (mr_n / 2) - 1;
+          var degen = Math.pow(2, n_qubits);
+          document.getElementById('mr-degen-val').innerText = degen;
+          document.getElementById('mr-qubits-val').innerText = n_qubits;
+
+          var cpw_gap = parseFloat(document.getElementById('cpw-gap-slider').value);
+          document.getElementById('cpw-gap-val').innerText = cpw_gap.toFixed(1);
+          var v_delta = (cpw_gap * 1.52).toFixed(2);
+          document.getElementById('cpw-vel-val').innerText = v_delta + "e4 m/s";
+          document.getElementById('cpw-kxy-val').innerText = "0.50 (c=1/2)";
+
+          var weyl_k = parseFloat(document.getElementById('weyl-k-slider').value);
+          document.getElementById('weyl-k-val').innerText = weyl_k.toFixed(2);
+          var arc_len = (2.0 * weyl_k).toFixed(2);
+          document.getElementById('weyl-arc-val').innerText = arc_len + " Å⁻¹";
+          document.getElementById('weyl-chi-val').innerText = "±1";
+
+          var dirac_ani = parseFloat(document.getElementById('dirac-ani-slider').value);
+          document.getElementById('dirac-ani-val').innerText = dirac_ani.toFixed(1);
+          document.getElementById('dirac-deg-val').innerText = "4-Fold";
+          document.getElementById('dirac-aspect-val').innerText = dirac_ani.toFixed(2) + ":1";
+
+          var nl_r = parseFloat(document.getElementById('nl-r-slider').value);
+          document.getElementById('nl-r-val').innerText = nl_r.toFixed(2);
+          var nl_area = (Math.PI * nl_r * nl_r).toFixed(3);
+          document.getElementById('nl-area-val').innerText = nl_area + " Å⁻²";
+          document.getElementById('nl-berry-val').innerText = "π (180°)";
+
+          var kit_ratio = parseFloat(document.getElementById('kit-ratio-slider').value);
+          document.getElementById('kit-ratio-val').innerText = kit_ratio.toFixed(2);
+          if (kit_ratio > 1.0) {
+            document.getElementById('kit-phase-val').innerText = "Gapped Az (Toric Code)";
+          } else {
+            document.getElementById('kit-phase-val').innerText = "Gapless B (Majorana)";
+          }
+          document.getElementById('kit-wp-val').innerText = "+1 (Vortex-Free)";
+
+          var qsl_dim = parseFloat(document.getElementById('qsl-dim-slider').value);
+          document.getElementById('qsl-dim-val').innerText = qsl_dim.toFixed(1);
+          var gamma = Math.log(qsl_dim).toFixed(3);
+          document.getElementById('qsl-gamma-val').innerText = gamma;
+          document.getElementById('qsl-degen-val').innerText = "4-Fold";
+
+          var si_s0 = parseFloat(document.getElementById('si-s0-slider').value);
+          document.getElementById('si-s0-val').innerText = si_s0.toFixed(2);
+          document.getElementById('si-pauling-val').innerText = "1/2 R ln(3/2)";
+          document.getElementById('si-qm-val').innerText = "±2μ/a";
+
+          var sky_r = parseInt(document.getElementById('sky-r-slider').value);
+          document.getElementById('sky-r-val').innerText = sky_r;
+          var b_eff = (2400.0 / sky_r).toFixed(0);
+          document.getElementById('sky-beff-val').innerText = b_eff + " T";
+          document.getElementById('sky-q-val').innerText = "-1";
+
+          var he4_n = parseInt(document.getElementById('he4-n-slider').value);
+          document.getElementById('he4-n-val').innerText = he4_n;
+          var circ = (he4_n * 9.97).toFixed(2);
+          document.getElementById('he4-circ-val').innerText = circ + "e-4 cm²/s";
+          document.getElementById('he4-xi-val').innerText = "1.0 Å";
+
+          var he3_deg = parseFloat(document.getElementById('he3-leg-slider').value);
+          document.getElementById('he3-leg-val').innerText = he3_deg.toFixed(1) + "°";
+          var rad = he3_deg * Math.PI / 180.0;
+          var cos_th = Math.cos(rad).toFixed(3);
+          document.getElementById('he3-shift-val').innerText = cos_th;
+          if (Math.abs(cos_th - (-0.25)) < 0.05) {
+            document.getElementById('he3-sym-val').innerText = "Leggett Minimum (B-Phase)";
+          } else {
+            document.getElementById('he3-sym-val').innerText = "Strained Triplet Texture";
+          }
+
+          var r_gap = parseFloat(document.getElementById('roton-gap-slider').value);
+          document.getElementById('roton-gap-val').innerText = r_gap.toFixed(1);
+          var vc = (r_gap * 6.744).toFixed(1);
+          document.getElementById('landau-vc-val').innerText = vc + " m/s";
+          document.getElementById('sound-cs-val').innerText = "238 m/s";
+
+          var vns = parseFloat(document.getElementById('vns-slider').value);
+          document.getElementById('vns-val').innerText = vns.toFixed(1);
+          var l_steady = (vns * vns * 1.0).toFixed(2);
+          document.getElementById('vinen-l-val').innerText = l_steady + "e4 cm⁻²";
+          var ell_um = (100.0 / vns).toFixed(1);
+          document.getElementById('vinen-ell-val').innerText = ell_um + " μm";
+
+          var opt_v0 = parseFloat(document.getElementById('opt-v0-slider').value);
+          document.getElementById('opt-v0-val').innerText = opt_v0.toFixed(1);
+          var uj_ratio = (0.25 * Math.exp(0.28 * opt_v0)).toFixed(2);
+          document.getElementById('opt-uj-val').innerText = uj_ratio;
+          if (uj_ratio > 5.83) {
+            document.getElementById('opt-phase-val').innerText = "Mott Insulator (n=1)";
+          } else {
+            document.getElementById('opt-phase-val').innerText = "Superfluid (Coherent)";
+          }
+
+          var sol_v = parseFloat(document.getElementById('sol-v-slider').value);
+          document.getElementById('sol-v-val').innerText = sol_v.toFixed(2);
+          var rho_min = (sol_v * sol_v * 100.0).toFixed(1);
+          document.getElementById('sol-rho-val').innerText = rho_min + "%";
+          var phi_deg = (2.0 * Math.acos(sol_v) * 180.0 / Math.PI).toFixed(1);
+          document.getElementById('sol-phi-val').innerText = phi_deg + "°";
+
+          var efi_n = parseInt(document.getElementById('efi-n-slider').value);
+          document.getElementById('efi-n-val').innerText = efi_n;
+          var efi_ratio = Math.pow(515.035, efi_n).toExponential(2);
+          document.getElementById('efi-ratio-val').innerText = efi_ratio;
+          var efi_scale = Math.pow(22.694, efi_n).toFixed(1);
+          document.getElementById('efi-scale-val').innerText = efi_scale;
+
+          var ufg_inv = parseFloat(document.getElementById('ufg-inv-slider').value);
+          document.getElementById('ufg-inv-val').innerText = ufg_inv.toFixed(2);
+          var mu_ef = (0.376 - 0.5 * ufg_inv).toFixed(3);
+          document.getElementById('ufg-mu-val').innerText = mu_ef;
+          var vs_vf = Math.sqrt(Math.max(0.01, 0.376 / 3.0 * (1.0 - 0.3 * ufg_inv))).toFixed(3);
+          document.getElementById('ufg-vs-val').innerText = vs_vf;
+
+          var jc_n = parseInt(document.getElementById('jc-n-slider').value);
+          document.getElementById('jc-n-val').innerText = jc_n;
+          var split = (2.0 * Math.sqrt(jc_n + 1.0)).toFixed(2);
+          document.getElementById('jc-split-val').innerText = split + " g";
+          document.getElementById('jc-state-val').innerText = "|±, " + jc_n + "⟩ Doublet";
+
+          var dicke_n = parseInt(document.getElementById('dicke-n-slider').value);
+          document.getElementById('dicke-n-val').innerText = dicke_n;
+          var peak = (0.25 * dicke_n * dicke_n).toFixed(0);
+          document.getElementById('dicke-peak-val').innerText = peak + " γ0";
+          var tau_b = (1.0 / dicke_n).toFixed(3);
+          document.getElementById('dicke-tau-val').innerText = tau_b + " τ0";
+
+          var opt_det = parseFloat(document.getElementById('opt-det-slider').value);
+          document.getElementById('opt-det-val').innerText = opt_det.toFixed(2);
+          var cool_rate = (opt_det < -0.2 ? Math.max(0.1, 4.0 / (1.0 + 4.0 * Math.pow(opt_det + 1.0, 2))) : 0.0).toFixed(2);
+          document.getElementById('opt-cool-val').innerText = cool_rate + " g²/κ";
+          document.getElementById('opt-nmin-val').innerText = "0.0006";
+
+          var ryd_n = parseInt(document.getElementById('ryd-n-slider').value);
+          document.getElementById('ryd-n-val').innerText = ryd_n;
+          var c6_val = Math.pow(ryd_n / 50.0, 11).toExponential(1);
+          document.getElementById('ryd-c6-val').innerText = c6_val + " a.u.";
+          var rb_val = (3.5 * Math.pow(ryd_n / 50.0, 11.0 / 6.0)).toFixed(1);
+          document.getElementById('ryd-rb-val').innerText = rb_val + " μm";
+
+          var css_d = parseInt(document.getElementById('css-d-slider').value);
+          document.getElementById('css-d-val').innerText = css_d;
+          var css_t = Math.floor((css_d - 1) / 2);
+          document.getElementById('css-t-val').innerText = css_t + (css_t === 1 ? " Error" : " Errors");
+          var css_red = (css_d === 3 ? 6 : (css_d === 5 ? 16 : 22));
+          document.getElementById('css-red-val').innerText = css_red + " Qubits";
+
+          var mag_eps = parseFloat(document.getElementById('mag-eps-slider').value);
+          document.getElementById('mag-eps-val').innerText = mag_eps.toFixed(3);
+          var mag_out = 35.0 * Math.pow(mag_eps, 3) / (1.0 - 15.0 * mag_eps);
+          document.getElementById('mag-out-val').innerText = mag_out.toExponential(1);
+          var mag_gain = (mag_eps / mag_out).toFixed(0);
+          document.getElementById('mag-gain-val').innerText = mag_gain + "x";
+
+          var surg_d = parseInt(document.getElementById('surg-d-slider').value);
+          document.getElementById('surg-d-val').innerText = surg_d;
+          document.getElementById('surg-op-val').innerText = surg_d + " Operators";
+          document.getElementById('surg-patch-val').innerText = (2 * surg_d) + "x" + surg_d + " Array";
+
+          var niel_p = parseFloat(document.getElementById('niel-p-slider').value);
+          document.getElementById('niel-p-val').innerText = niel_p.toFixed(0);
+          var niel_v = Math.sqrt(1.0 * 0.25 + niel_p * 0.001).toFixed(2);
+          document.getElementById('niel-v-val').innerText = niel_v;
+          document.getElementById('niel-ani-val').innerText = niel_p.toFixed(0) + ":1";
+
+          var szi_t = parseFloat(document.getElementById('szi-t-slider').value);
+          document.getElementById('szi-t-val').innerText = szi_t.toFixed(0);
+          var szi_w = (szi_t * 0.6931 * 0.95).toFixed(1);
+          document.getElementById('szi-w-val').innerText = szi_w + " kB*K";
+          var szi_q = (szi_t * 0.6931 * 1.05).toFixed(1);
+          document.getElementById('szi-q-val').innerText = szi_q + " kB*K";
+
+          var otto_rat = parseFloat(document.getElementById('otto-rat-slider').value);
+          document.getElementById('otto-rat-val').innerText = otto_rat.toFixed(1);
+          var otto_eff = ((1.0 - 1.0 / otto_rat) * 100.0).toFixed(1);
+          document.getElementById('otto-eff-val').innerText = otto_eff + "%";
+          document.getElementById('otto-ca-val').innerText = "29.3%";
         }
       </script>
     </div>

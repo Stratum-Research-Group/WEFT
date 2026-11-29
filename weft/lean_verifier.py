@@ -40,11 +40,22 @@ class Lean4Verifier:
             tmp_path = tmp.name
 
         try:
+            uses_mathlib = "import Mathlib" in code_str
+            lake_bin = shutil.which("lake") or os.path.expanduser("~/.elan/bin/lake")
+            if uses_mathlib and lake_bin and os.path.exists(lake_bin):
+                cmd = [lake_bin, "env", self.lean_bin, tmp_path]
+                run_cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                run_timeout = max(timeout_seconds, 60)
+            else:
+                cmd = [self.lean_bin, tmp_path]
+                run_cwd = None
+                run_timeout = timeout_seconds
             res = subprocess.run(
-                [self.lean_bin, tmp_path],
+                cmd,
+                cwd=run_cwd,
                 capture_output=True,
                 text=True,
-                timeout=timeout_seconds,
+                timeout=run_timeout,
             )
             stdout = res.stdout.strip()
             stderr = res.stderr.strip()

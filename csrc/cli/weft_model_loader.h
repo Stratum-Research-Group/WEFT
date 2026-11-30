@@ -1,6 +1,7 @@
 // Builds a weft_lf::Model straight from a .weft container, mirroring UniversalSubBitModel in weft/serve_any.py
 // (architecture from the HF config stored in the metadata, tied tensors, dense embeddings/norms, factored linears).
 #pragma once
+#include <cstdlib>
 #include <iostream>
 #include <algorithm>
 #include <cctype>
@@ -78,8 +79,13 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
             for (int l = 0; l < L && l < (int)lt->a.size(); ++l) sliding_layers[l] = lt->a[l].s.find("sliding") != std::string::npos;
         } else if (gemma2) for (int l = 0; l < L; ++l) sliding_layers[l] = (l % 2 == 0);  // HF Gemma2: even layers are sliding
     }
-    if (gemma_newer)
-        std::cerr << "[WARN] " << name << ": Gemma3/4 features (local rope base, per-layer inputs, ...) are not implemented in the C++ path; output may be wrong\n";
+    if (gemma_newer) {
+        const char* allow = std::getenv("WEFT_ALLOW_UNSUPPORTED");
+        const std::string msg = name + ": Gemma3/Gemma4 need features the C++ path does not implement (local rope base, per-layer inputs, ...), so its output would be wrong. "
+                                       "Refusing to load. Set WEFT_ALLOW_UNSUPPORTED=1 to load anyway for debugging (output is NOT valid).";
+        if (!(allow && allow[0] == '1')) throw std::runtime_error(msg);
+        std::cerr << "[WARN] " << msg << "\n";
+    }
     auto lin = [&](const std::string& n) -> std::unique_ptr<Linear> {
         auto s = find_sub(n); if (!s) throw std::runtime_error("missing factorized tensor " + n);
         return std::make_unique<SubbitLinear>(s); };

@@ -58,6 +58,58 @@ void subbit_gemv_avx512_forward(
     }
 }
 
+
+/**
+ * AVX-512 float-activation x bipolar-bitboard GEMV (O15: container semantics).
+ *
+ * subbit_gemv_avx512_forward takes BOTH operands as packed bitboards and computes
+ * a binary XNOR popcount. The container's maths (weft/format.py
+ * WeftSubBitLinear.forward) is instead float activations against bipolar {-1,+1}
+ * weights unpacked from packed bitboards (bit 1 -> +1.0, bit 0 -> -1.0; within each
+ * 32-bit word bit j is column j, LSB first; uint64 word w covers columns
+ * [64w, 64w+64) little-endian over the uint32 pairs). The old kernel cannot
+ * evaluate that product at all - this one matches it:
+ *     out[r] = scale * sum_i x[i] * bipolar(W[r, i])
+ */
+void subbit_gemv_avx512_float_forward(
+    const at::Tensor& bitboards,      // [rows, cols / 64] uint64 packed bipolar weights
+    const at::Tensor& x_float,        // [cols] float32 activations
+    at::Tensor& output,               // [rows] float32
+    float scale
+) {
+    TORCH_CHECK(bitboards.is_contiguous(), "bitboards must be contiguous");
+    TORCH_CHECK(x_float.is_contiguous(), "x_float must be contiguous");
+    TORCH_CHECK(output.is_contiguous(), "output must be contiguous");
+    TORCH_CHECK(x_float.scalar_type() == at::kFloat, "x_float must be float32");
+
+    const int64_t rows = bitboards.size(0);
+    const int64_t cols_u64 = bitboards.size(1);
+    const int64_t cols = cols_u64 * 64;
+    TORCH_CHECK(x_float.size(0) >= cols, "x_float shorter than unpacked weight width");
+
+    const uint64_t* b_ptr = reinterpret_cast<const uint64_t*>(bitboards.data_ptr());
+    const float* x_ptr = x_float.data_ptr<float>();
+    float* out_ptr = output.data_ptr<float>();
+
+    #pragma omp parallel for schedule(static)
+    for (int64_t r = 0; r < rows; ++r) {
+        const uint64_t* row_b = b_ptr + r * cols_u64;
+        __m512 acc = _mm512_setzero_ps();
+        for (int64_t c = 0; c < cols_u64; ++c) {
+            uint64_t w = row_b[c];
+            const float* xbase = x_ptr + c * 64;
+            for (int k = 0; k < 4; ++k) {
+                // Lane t of chunk k is column 64c + 16k + t; bit set -> +x, clear -> -x.
+                __mmask16 m = static_cast<__mmask16>((w >> (16 * k)) & 0xFFFFULL);
+                __m512 xv = _mm512_loadu_ps(xbase + 16 * k);
+                __m512 nxv = _mm512_sub_ps(_mm512_setzero_ps(), xv);
+                acc = _mm512_add_ps(acc, _mm512_mask_blend_ps(m, nxv, xv));
+            }
+        }
+        out_ptr[r] = _mm512_reduce_add_ps(acc) * scale;
+    }
+}
+
 /**
  * AVX-512 VPOPCNTDQ Batch-4 GEMM Kernel
  */
@@ -1942,6 +1994,7 @@ void subbit_ternary_flash_attention_avx512_forward(
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     m.def("subbit_gemv_avx512", &subbit_gemv_avx512_forward, "AVX-512 VPOPCNTDQ Sub-Bit GEMV");
+    m.def("subbit_gemv_avx512_float", &subbit_gemv_avx512_float_forward, "AVX-512 float-activation x bipolar-bitboard GEMV (container semantics)");
     m.def("subbit_gemm_avx512_batch4", &subbit_gemm_avx512_batch4_forward, "AVX-512 VPOPCNTDQ Batch-4 GEMM with Register Reuse");
     m.def("subbit_fused_gemv_avx512", &subbit_fused_gemv_avx512_forward, "Fused AVX-512 VPOPCNTDQ + Rank-1 SVD Correction GEMV");
     m.def("subbit_ternary_gemv_avx512", &subbit_ternary_gemv_avx512_forward, "AVX-512 Masked Ternary GEMV with Hardware Popcount");

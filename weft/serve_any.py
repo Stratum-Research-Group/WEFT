@@ -224,6 +224,7 @@ class UniversalSubBitModel(nn.Module):
         self,
         input_ids: torch.Tensor,
         kv_cache: Optional[Dict[int, Tuple[torch.Tensor, torch.Tensor]]] = None,
+        trace: Optional[Dict[str, torch.Tensor]] = None,
     ) -> Tuple[torch.Tensor, Dict[int, Tuple[torch.Tensor, torch.Tensor]]]:
         """
         Complete multi-layer forward pass with causal attention, RoPE, config-driven
@@ -253,6 +254,8 @@ class UniversalSubBitModel(nn.Module):
         else:
             raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")
 
+        if trace is not None:  # optional per-stage dump (used by scripts/export_layer_bundle.py)
+            trace["embed"] = h.detach().clone()
         # causal mask: query i (absolute past+i) sees keys 0..past+i
         total = past + seq_len
         mask = torch.ones(seq_len, total, dtype=torch.bool, device=device).tril(diagonal=past)
@@ -310,6 +313,8 @@ class UniversalSubBitModel(nn.Module):
             else:
                 h = residual
 
+            if trace is not None:
+                trace[f"layer{l}.attn"] = h.detach().clone()
             if gate_proj is not None and up_proj is not None:
                 mlp_residual = h
                 pre = f"{prefix}pre_feedforward_layernorm.weight" if four_norm else f"{prefix}post_attention_layernorm.weight"
@@ -321,8 +326,12 @@ class UniversalSubBitModel(nn.Module):
                 if four_norm:
                     mlp_out = self._norm(mlp_out, f"{prefix}post_feedforward_layernorm.weight")
                 h = mlp_residual + mlp_out
+            if trace is not None:
+                trace[f"layer{l}.out"] = h.detach().clone()
 
         h = self._norm(h, "model.norm.weight")
+        if trace is not None:
+            trace["final_norm"] = h.detach().clone()
 
         dense_head = self.get_dense("lm_head.weight")
         lm_head = self.get_layer("lm_head.weight")
@@ -336,6 +345,8 @@ class UniversalSubBitModel(nn.Module):
             logits = embed(h)
         else:
             logits = h
+        if trace is not None:
+            trace["logits"] = logits.detach().clone()
         return logits, new_kv_cache
 
     def generate_step(self, token_ids: torch.Tensor, top_k: int = 50) -> torch.Tensor:

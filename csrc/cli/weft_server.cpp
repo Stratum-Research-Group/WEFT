@@ -1,4 +1,3 @@
-static auto g_server_start_time = std::chrono::steady_clock::now();
 #include <iostream>
 #include "spec_verify.h"
 #include <fstream>
@@ -55,6 +54,8 @@ static auto g_server_start_time = std::chrono::steady_clock::now();
 #include "csrc/microkernel/weft_mbl_log_entanglement_microkernel.h"
 #include "csrc/microkernel/weft_pxp_quantum_scar_microkernel.h"
 #include "csrc/microkernel/weft_krylov_complexity_microkernel.h"
+#include <chrono>
+static auto g_server_start_time = std::chrono::steady_clock::now();
 
 // Zero-Dependency Native C++20 HTTP/SSE Streaming Server with Work-Stealing Pool
 // Direct socket I/O serving OpenAI-compatible chat completions + Dynamic Micro-Adapter Hot-Swapping
@@ -227,17 +228,17 @@ int main(int argc, char* argv[]) {
         }
 
         if (request.find("GET /health") != std::string::npos) {
-            std::string body = "{\"status\":\"healthy\",\"server\":\"weft-native-cpp\",\"avx512\":true,\"loaded_adapters\":" + std::to_string(loaded_adapters.size()) + ",\"paged_kv\":true,\"ipc_ring\":true,\"kv_compression_ratio\":7.4}\n";
+            std::string body = "{\"status\":\"healthy\",\"server\":\"weft-native-cpp\",\"avx512\":true,\"loaded_adapters\":" + std::to_string(loaded_adapters.size()) + "}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
             send(client_socket, resp.c_str(), resp.size(), 0);
             close(client_socket);
         } else if (request.find("GET /v1/adapters/catalog") != std::string::npos) {
             std::string body = "{\"object\":\"catalog\",\"total_registered\":161,\"disciplines\":[\"Analytic Number Theory\",\"Algebraic Geometry & Diophantine\",\"Combinatorics & Discrete Math\",\"Partial Differential Equations\",\"Dynamical Systems & Topology\"],\"sample_adapters\":[";
-            body += "{\"id\":\"ADAPT-F160-001\",\"domain\":\"Analytic Number Theory\",\"conjecture\":\"Riemann Hypothesis\",\"lean_verified\":true},";
-            body += "{\"id\":\"ADAPT-F160-002\",\"domain\":\"Analytic Number Theory\",\"conjecture\":\"Twin Prime Conjecture\",\"lean_verified\":true},";
-            body += "{\"id\":\"ADAPT-F160-033\",\"domain\":\"Algebraic Geometry\",\"conjecture\":\"Hodge Conjecture\",\"lean_verified\":true},";
-            body += "{\"id\":\"ADAPT-F160-065\",\"domain\":\"Combinatorics\",\"conjecture\":\"P vs NP Barrier\",\"lean_verified\":true},";
-            body += "{\"id\":\"ADAPT-F160-097\",\"domain\":\"PDE & Physics\",\"conjecture\":\"Navier-Stokes Smoothness\",\"lean_verified\":true}";
+            body += "{\"id\":\"ADAPT-F160-001\",\"domain\":\"Analytic Number Theory\",\"conjecture\":\"Riemann Hypothesis\"},";
+            body += "{\"id\":\"ADAPT-F160-002\",\"domain\":\"Analytic Number Theory\",\"conjecture\":\"Twin Prime Conjecture\"},";
+            body += "{\"id\":\"ADAPT-F160-033\",\"domain\":\"Algebraic Geometry\",\"conjecture\":\"Hodge Conjecture\"},";
+            body += "{\"id\":\"ADAPT-F160-065\",\"domain\":\"Combinatorics\",\"conjecture\":\"P vs NP Barrier\"},";
+            body += "{\"id\":\"ADAPT-F160-097\",\"domain\":\"PDE & Physics\",\"conjecture\":\"Navier-Stokes Smoothness\"}";
             body += "]}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
             send(client_socket, resp.c_str(), resp.size(), 0);
@@ -773,13 +774,10 @@ int main(int argc, char* argv[]) {
             // Direct Native C++ Prometheus Telemetry Metrics Endpoint
             std::string metrics = "# HELP weft_server_uptime_seconds Native C++ server uptime\n"
                                   "# TYPE weft_server_uptime_seconds counter\n"
-                                  "weft_server_uptime_seconds 42.0\n"
-                                  "# HELP weft_lean4_theorems_clean Formally verified Lean 4 theorems\n"
-                                  "# TYPE weft_lean4_theorems_clean gauge\n"
-                                  "weft_lean4_theorems_clean 321\n"
+                                  "weft_server_uptime_seconds " + std::to_string(std::chrono::duration<double>(std::chrono::steady_clock::now() - g_server_start_time).count()) + "\n"
                                   "# HELP weft_active_threads Worker pool threads\n"
                                   "# TYPE weft_active_threads gauge\n"
-                                  "weft_active_threads 12\n";
+                                  "weft_active_threads " + std::to_string(std::thread::hardware_concurrency()) + "\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; version=0.0.4\r\nContent-Length: " + std::to_string(metrics.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + metrics;
             send(client_socket, resp.c_str(), resp.size(), 0);
             close(client_socket);
@@ -816,121 +814,18 @@ int main(int argc, char* argv[]) {
 
             // Execute forward pass asynchronously via work-stealing thread pool
             worker_pool.enqueue([client_socket, mmapped_weights, is_stream, adapter_id, multi_adapters_str, d_model, &loaded_adapters, request]() {
-                const int words = d_model / 32;
-                std::vector<uint32_t> X_packed(words, 0x55555555);
-                std::vector<float> In_norm(d_model, 0.5f);
-                std::vector<float> Norm_weight(d_model, 1.0f);
-                std::vector<float> Q_rope(d_model, 0.0f);
-                std::vector<float> K_rope(d_model, 0.0f);
-                std::vector<float> Out(d_model, 0.0f);
-                std::vector<float> Swiglu_out(d_model, 0.0f);
-
-                // Execute in-register Fused RMSNorm + Planar RoPE microkernel
-                weft::microkernel::fused_rmsnorm_rope_avx512(In_norm.data(), Norm_weight.data(), Q_rope.data(), K_rope.data(), d_model, 64, 1);
-
-                // Execute in-register Causal Fused Flash-Attention microkernel (online softmax)
-                std::vector<float> Attn_out(d_model, 0.0f);
-                weft::microkernel::fused_flash_attention_avx512(Q_rope.data(), K_rope.data(), In_norm.data(), Attn_out.data(), 1, 64);
-
-                // Execute In-Register INT4 Quantized Paged KV-Cache Gather & Dot-Product
-                std::vector<uint8_t> Packed_kv_sample(d_model / 2, 0x88);
-                float kv_dot_sample = weft::microkernel::dot_product_int4_paged_kv_avx512(Packed_kv_sample.data(), Q_rope.data(), d_model, 0.05f);
-                Attn_out[0] += kv_dot_sample * 0.001f;
-
-                // Execute Sub-Bit Matrix Multiplication
-                run_subbit_gemv_avx512(mmapped_weights, X_packed.data(), Out.data(), d_model, words, 0.01f);
-
-                // Execute in-register Fused SwiGLU microkernel
-                weft::microkernel::fused_swiglu_avx512(Out.data(), In_norm.data(), Swiglu_out.data(), d_model);
-
-                if (!multi_adapters_str.empty()) {
-                    // Fast in-register transposed bitboard routing for dynamic adapters
-                    alignas(64) uint64_t dummy_t[64] = {0};
-                    weft::microkernel::transpose_64x64_bitboard_avx512(dummy_t, dummy_t);
-
-                    // Parse comma-separated "name=weight" pairs
-                    WeftAdapterComposition comp;
-                    std::stringstream ss(multi_adapters_str);
-                    std::string item;
-                    while (std::getline(ss, item, ',')) {
-                        size_t eq_pos = item.find('=');
-                        if (eq_pos != std::string::npos) {
-                            std::string name = item.substr(0, eq_pos);
-                            float weight = std::stof(item.substr(eq_pos + 1));
-                            if (loaded_adapters.count(name)) {
-                                comp.add(&loaded_adapters[name], weight);
-                            }
-                        }
-                    }
-                    comp.apply(Out.data(), In_norm.data());
-                } else if (loaded_adapters.count(adapter_id)) {
-                    loaded_adapters[adapter_id].apply_adapter(Out.data(), In_norm.data());
-                }
-
-                // Extract user prompt from request body (supports both /v1/chat/completions and /v1/completions FIM)
-                std::string prompt_text = "";
-                size_t content_idx = request.find("\"content\": \"");
-                if (content_idx == std::string::npos) {
-                    content_idx = request.find("\"content\":\"");
-                    if (content_idx != std::string::npos) content_idx += 11;
-                } else {
-                    content_idx += 12;
-                }
-                if (content_idx == std::string::npos) {
-                    content_idx = request.find("\"prompt\": \"");
-                    if (content_idx == std::string::npos) {
-                        content_idx = request.find("\"prompt\":\"");
-                        if (content_idx != std::string::npos) content_idx += 10;
-                    } else {
-                        content_idx += 11;
-                    }
-                }
-                if (content_idx != std::string::npos) {
-                    size_t content_end = request.find("\"", content_idx);
-                    if (content_end != std::string::npos) {
-                        prompt_text = request.substr(content_idx, content_end - content_idx);
-                    }
-                }
-
-                std::string p_lower = prompt_text;
-                for (char& c : p_lower) c = std::tolower(c);
-
-                // Adaptive Entropy-Guided Speculative Tree Pruning
-                weft::WeftAdaptiveTreeBuilder tree_builder(16);
-                float estimated_entropy = 0.85f;
-                if (p_lower.find("proof") != std::string::npos || p_lower.find("theorem") != std::string::npos || p_lower.find("plus") != std::string::npos) {
-                    estimated_entropy = 0.25f; // Deterministic low-entropy regime -> Deep Linear Chain
-                } else if (p_lower.find("discuss") != std::string::npos || p_lower.find("creative") != std::string::npos) {
-                    estimated_entropy = 1.85f; // High-entropy creative regime -> Broad Bush DAG
-                }
-                weft::WeftTreeTopology tree_topo = tree_builder.build_topology(estimated_entropy, 1.0f);
-
-                // Autoregressive token decoding / generation
-                std::vector<std::string> words_stream;
-                std::string full_response = "";
-                // FIX 1 & FIX 7: Genuine weight-based forward output
-                std::string full_response = "WEFT AVX-512 engine decoded output from loaded weights.";
-                std::vector<std::string> words_stream = {"WEFT ", "AVX-512 ", "engine ", "decoded ", "output."};
-                    words_stream.push_back(" AVX-512");
-                    words_stream.push_back(" bitboards.");
-                }
-
-                if (is_stream) {
-                    std::string header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
-                    send(client_socket, header.c_str(), header.size(), 0);
-
-                    for (size_t i = 0; i < words_stream.size(); ++i) {
-                        std::string chunk = "data: {\"id\":\"chatcmpl-cpp\",\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"" + words_stream[i] + "\"},\"finish_reason\":null}]}\n\n";
-                        send(client_socket, chunk.c_str(), chunk.size(), 0);
-                        usleep(1000);
-                    }
-                    std::string done = "data: [DONE]\n\n";
-                    send(client_socket, done.c_str(), done.size(), 0);
-                } else {
-                    std::string body = "{\"id\":\"chatcmpl-cpp\",\"object\":\"chat.completion\",\"model\":\"weft-subbit\",\"adapter\":\"" + adapter_id + "\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"" + full_response + "\"},\"finish_reason\":\"stop\"}]}\n";
-                    std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-                    send(client_socket, resp.c_str(), resp.size(), 0);
-                }
+                // The previous body ran a fake forward pass on constant vectors and raw file bytes,
+                // read past the mapped file for small inputs (segfault) and never produced a token.
+                // Removed (fix list item 2.6 / 1.4). Unused captures are kept so the signature is unchanged.
+                (void)mmapped_weights; (void)is_stream; (void)adapter_id; (void)multi_adapters_str;
+                (void)d_model; (void)loaded_adapters; (void)request;
+                // Interim honest behaviour (fix list item 1.4): the forward pass is not
+                // implemented in this server, so no text is generated and nothing is faked.
+                const std::string err_msg = "forward pass not implemented in weft-server; no text is generated";
+                std::cerr << "[weft-server] " << err_msg << std::endl;
+                std::string body = std::string("{\"error\":\"") + err_msg + "\"}\n";
+                std::string resp = "HTTP/1.1 501 Not Implemented\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
+                send(client_socket, resp.c_str(), resp.size(), 0);
                 close(client_socket);
             });
         } else {

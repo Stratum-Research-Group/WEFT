@@ -17,6 +17,30 @@ import subprocess
 import glob
 import re
 
+def strip_lean_comments(text):
+    """Remove Lean line comments (-- ...) and nested block comments (/- ... -/),
+    so that words like "sorry" in a header such as "0 sorry" are not counted as code."""
+    out = []
+    i, n, depth = 0, len(text), 0
+    while i < n:
+        two = text[i:i + 2]
+        if two == "/-":
+            depth += 1
+            i += 2
+        elif two == "-/" and depth > 0:
+            depth -= 1
+            i += 2
+        elif depth > 0:
+            i += 1
+        elif two == "--":
+            while i < n and text[i] != "\n":
+                i += 1
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
 def verify_formal_suite():
     print("=" * 80)
     print("WEFT LEAN 4 FORMAL VERIFICATION & MATHLIB AUTOMATION ENGINE")
@@ -135,7 +159,7 @@ def verify_formal_suite():
             print(f"  [ERROR] Missing target file: {full_p}")
             sys.exit(1)
         with open(full_p, "r", encoding="utf-8") as f:
-            text = f.read()
+            text = strip_lean_comments(f.read())
         s_count = len(sorry_pattern.findall(text))
         a_count = len(axiom_pattern.findall(text))
         if s_count > 0 or a_count > 0:

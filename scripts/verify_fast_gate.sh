@@ -29,6 +29,9 @@ else
     echo "[SKIP] Running in --ci mode: drive safety checks bypassed."
 fi
 
+echo -e "\n[0/5] Building native server and checking it compiles..."
+bash scripts/check_build.sh
+
 echo -e "\n[1/5] Executing Core Unit Test Suite..."
 .venv/bin/pytest tests/test_avx512_gemv.py tests/test_fused_swiglu_avx512.py -q --tb=line
 

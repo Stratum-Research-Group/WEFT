@@ -3,6 +3,7 @@ from torch.utils.cpp_extension import CppExtension, BuildExtension
 import os
 
 extra_compile_args = [
+    "-std=c++20",
     "-O3",
     "-march=native",
     "-mavx512f",

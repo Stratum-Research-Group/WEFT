@@ -25,7 +25,7 @@ NORMS = ["input_layernorm", "post_attention_layernorm", "pre_feedforward_layerno
          "post_feedforward_layernorm", "self_attn.q_norm", "self_attn.k_norm"]
 
 
-def export(model: UniversalSubBitModel, ids, out_path, max_layers=None):
+def export(model: UniversalSubBitModel, ids, out_path, max_layers=None, weights=True):
     a = model._arch()
     n_layers = model.detected_num_layers if not max_layers else min(max_layers, model.detected_num_layers)
     model.detected_num_layers = n_layers
@@ -48,8 +48,9 @@ def export(model: UniversalSubBitModel, ids, out_path, max_layers=None):
     emb = model.get_dense("model.embed_tokens.weight")
     if emb is None:
         raise SystemExit("FAIL: model.embed_tokens.weight is not stored dense; reconvert with the dense-embedding converter")
-    add(tensors, "embed", emb)
-    for l in range(n_layers):
+    if weights:
+        add(tensors, "embed", emb)
+    for l in range(n_layers if weights else 0):
         p = f"model.layers.{l}."
         for n in LIN:
             add(tensors, f"layer.{l}.{n}", lin(p + n + ".weight"))
@@ -58,10 +59,10 @@ def export(model: UniversalSubBitModel, ids, out_path, max_layers=None):
             if w is not None:
                 add(tensors, f"layer.{l}.{n}", w)
     fn = model.get_dense("model.norm.weight")
-    if fn is not None:
+    if fn is not None and weights:
         add(tensors, "model.norm", fn)
     head = model.get_dense("lm_head.weight")
-    if head is not None:
+    if head is not None and weights:
         add(tensors, "lm_head", head)
 
     trace = {}
@@ -98,11 +99,13 @@ def main():
     ap.add_argument("--ids", required=True, help="comma separated token ids, at least 3")
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-layers", type=int, default=None)
+    ap.add_argument("--no-weights", action="store_true",
+                    help="write only ids + expected stages; pair with weft_layer_dump --weft MODEL.weft (C++ reads the container)")
     ns = ap.parse_args()
     ids = [int(x) for x in ns.ids.split(",")]
     if len(ids) < 3:
         sys.exit("FAIL: need at least 3 ids (the decode check prefills n-2 tokens)")
-    export(UniversalSubBitModel(ns.shards), ids, ns.out, ns.max_layers)
+    export(UniversalSubBitModel(ns.shards), ids, ns.out, ns.max_layers, weights=not ns.no_weights)
 
 
 if __name__ == "__main__":

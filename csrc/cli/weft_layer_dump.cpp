@@ -1,24 +1,26 @@
 // Layer-by-layer checker: loads a WLB1 bundle (scripts/export_layer_bundle.py), runs the C++ forward
 // and compares every stage with the activations serve_any.py produced. Exit 0 = all stages within tol.
 // Build: g++ -O3 -march=native -std=c++17 csrc/cli/weft_layer_dump.cpp -o build/weft_layer_dump
-// Run:   build/weft_layer_dump model.wlb [--tol 1e-3] [--time N]
+// Run:   build/weft_layer_dump model.wlb [--tol 1e-3] [--time N] [--weft MODEL.weft]
+// With --weft the weights are read from the .weft container by the C++ sub-bit reader (the bundle then only needs ids + expected stages).
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include "weft_layer_forward.h"
+#include "weft_model_loader.h"
 using namespace weft_lf;
 
 struct Entry { std::string name; std::vector<int> shape; size_t off; };
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::cerr << "usage: weft_layer_dump bundle.wlb [--tol T] [--time N]\n"; return 2; }
-    double tol = 1e-3; int timeN = 0;
+    double tol = 1e-3; int timeN = 0; std::string weftPath;
     for (int i = 2; i + 1 < argc; i += 2) {
         if (!strcmp(argv[i], "--tol")) tol = atof(argv[i + 1]);
         else if (!strcmp(argv[i], "--time")) timeN = atoi(argv[i + 1]);
+        else if (!strcmp(argv[i], "--weft")) weftPath = argv[i + 1];
         else { std::cerr << "FAIL: unknown arg " << argv[i] << "\n"; return 2; }
     }
     try {
@@ -58,6 +60,15 @@ int main(int argc, char** argv) {
         auto lin = [&](const std::string& n) { const Entry& e = need(n);
             return std::make_unique<DenseLinear>(e.shape[0], e.shape[1], read(e)); };
         auto opt = [&](const std::string& n) { auto it = tens.find(n); return it == tens.end() ? std::vector<float>() : read(it->second); };
+        LoadedModel lmw;
+        if (!weftPath.empty()) {
+            lmw = load_weft_model(weftPath, c.layers);
+            m = std::move(lmw.model);
+            printf("loaded %s with the C++ sub-bit reader: %d layers (of %d), hidden %d, heads %d/%d x %d, vocab %d\n", weftPath.c_str(),
+                   m.cfg.layers, lmw.detected_layers, m.cfg.hidden, m.cfg.heads, m.cfg.kv_heads, m.cfg.head_dim, m.cfg.vocab);
+        }
+        Config& c2 = m.cfg;
+        if (weftPath.empty()) {
         if (!c.hidden || !c.heads || !c.kv_heads || !c.head_dim || !c.layers || !c.vocab) throw std::runtime_error("incomplete cfg");
         m.embed = read(need("embed"));
         m.layers.resize(c.layers);
@@ -73,6 +84,8 @@ int main(int argc, char** argv) {
         }
         m.final_norm = opt("model.norm");
         if (tens.count("lm_head")) m.lm_head = lin("lm_head");
+        }
+        const Config& cc = c2; (void)cc;
 
         int fails = 0; Matrix full_logits;
         printf("%-18s %-12s %-12s %s\n", "stage", "max|diff|", "mean|diff|", "result");

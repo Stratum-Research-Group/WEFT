@@ -1,0 +1,225 @@
+// Reader for the .weft container written by weft/format.py (header 68 bytes, JSON metadata, JSON table, payload),
+// plus an exact C++ port of WeftSubBitLinear.forward (dual-path factored binary linear).
+// Fails loudly: bad magic, checksum mismatch, zlib-compressed entries, truncated payload all throw.
+#pragma once
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fcntl.h>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <vector>
+#include "weft_layer_forward.h"
+
+namespace weft_lf {
+
+// ---------------- minimal JSON ----------------
+struct Json {
+    enum T { Null, Bool, Num, Str, Arr, Obj } t = Null;
+    bool b = false; double n = 0; std::string s;
+    std::vector<Json> a; std::vector<std::pair<std::string, Json>> o;
+    const Json* get(const std::string& k) const {
+        for (auto& kv : o) if (kv.first == k) return &kv.second; return nullptr; }
+    bool has(const std::string& k) const { return get(k) != nullptr; }
+    const Json& at(const std::string& k) const { auto p = get(k); if (!p) throw std::runtime_error("json: missing key " + k); return *p; }
+};
+struct JsonParser {
+    const char* p; const char* e;
+    JsonParser(const char* b, size_t n) : p(b), e(b + n) {}
+    void ws() { while (p < e && (*p == ' ' || *p == '\n' || *p == '\t' || *p == '\r')) ++p; }
+    [[noreturn]] void fail(const char* m) { throw std::runtime_error(std::string("json parse error: ") + m); }
+    Json parse() { Json j = value(); ws(); return j; }
+    Json value() {
+        ws(); if (p >= e) fail("eof");
+        Json j;
+        if (*p == '{') { ++p; j.t = Json::Obj; ws();
+            if (*p == '}') { ++p; return j; }
+            for (;;) { ws(); std::string k = str(); ws(); if (*p != ':') fail("colon"); ++p;
+                j.o.emplace_back(k, value()); ws();
+                if (*p == ',') { ++p; continue; } if (*p == '}') { ++p; break; } fail("object"); } }
+        else if (*p == '[') { ++p; j.t = Json::Arr; ws();
+            if (*p == ']') { ++p; return j; }
+            for (;;) { j.a.push_back(value()); ws();
+                if (*p == ',') { ++p; continue; } if (*p == ']') { ++p; break; } fail("array"); } }
+        else if (*p == '"') { j.t = Json::Str; j.s = str(); }
+        else if (!strncmp(p, "true", 4)) { p += 4; j.t = Json::Bool; j.b = true; }
+        else if (!strncmp(p, "false", 5)) { p += 5; j.t = Json::Bool; }
+        else if (!strncmp(p, "null", 4)) { p += 4; }
+        else if (!strncmp(p, "NaN", 3)) { p += 3; j.t = Json::Num; j.n = NAN; }
+        else if (!strncmp(p, "Infinity", 8)) { p += 8; j.t = Json::Num; j.n = INFINITY; }
+        else if (!strncmp(p, "-Infinity", 9)) { p += 9; j.t = Json::Num; j.n = -INFINITY; }
+        else { char* end; j.t = Json::Num; j.n = strtod(p, &end); if (end == p) fail("value"); p = end; }
+        return j;
+    }
+    std::string str() {
+        if (*p != '"') fail("string"); ++p; std::string r;
+        while (p < e && *p != '"') {
+            if (*p == '\\') { ++p; char c = *p++;
+                switch (c) { case 'n': r += '\n'; break; case 't': r += '\t'; break; case 'r': r += '\r'; break;
+                    case 'b': r += '\b'; break; case 'f': r += '\f'; break;
+                    case 'u': { unsigned cp = (unsigned)strtoul(std::string(p, 4).c_str(), nullptr, 16); p += 4;
+                        if (cp < 0x80) r += (char)cp; else if (cp < 0x800) { r += (char)(0xC0 | (cp >> 6)); r += (char)(0x80 | (cp & 63)); }
+                        else { r += (char)(0xE0 | (cp >> 12)); r += (char)(0x80 | ((cp >> 6) & 63)); r += (char)(0x80 | (cp & 63)); } break; }
+                    default: r += c; }
+            } else r += *p++;
+        }
+        if (p >= e) fail("unterminated string"); ++p; return r;
+    }
+};
+
+inline float half_to_float(uint16_t h) {
+    uint32_t s = (h >> 15) & 1, e = (h >> 10) & 31, m = h & 1023, f;
+    if (e == 0) { if (m == 0) f = s << 31; else { e = 1; while (!(m & 1024)) { m <<= 1; --e; } m &= 1023; f = (s << 31) | ((e + 112) << 23) | (m << 13); } }
+    else if (e == 31) f = (s << 31) | 0x7F800000 | (m << 13);
+    else f = (s << 31) | ((e + 112) << 23) | (m << 13);
+    float r; memcpy(&r, &f, 4); return r;
+}
+
+inline uint32_t crc32_buf(const uint8_t* d, size_t n) {
+    static uint32_t tab[256]; static bool init = false;
+    if (!init) { for (uint32_t i = 0; i < 256; ++i) { uint32_t c = i; for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1; tab[i] = c; } init = true; }
+    uint32_t c = 0xFFFFFFFFu; for (size_t i = 0; i < n; ++i) c = tab[(c ^ d[i]) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu;
+}
+
+struct DenseEntry { std::string dtype; std::vector<int64_t> shape; const uint8_t* ptr; size_t len; };
+struct PathEntry { std::vector<uint32_t> u, v; std::vector<float> h, l, g; };
+struct SubbitEntry { int in = 0, out = 0, rank = 0, words = 0; std::vector<PathEntry> paths; std::vector<float> bias; };
+
+struct Container {
+    static constexpr size_t HEADER = 68;  // struct "<8sHHIIIIIIQQ16s" in weft/format.py
+    void* map = nullptr; size_t size = 0;
+    Json meta;
+    std::map<std::string, DenseEntry> dense;
+    std::map<std::string, std::shared_ptr<SubbitEntry>> subbit;
+    ~Container() { if (map) munmap(map, size); }
+
+    static const uint8_t* need(const uint8_t* base, size_t size, size_t off, size_t len, const char* what) {
+        if (off + len > size) throw std::runtime_error(std::string("truncated container reading ") + what); return base + off; }
+
+    void load(const std::string& path, bool check_crc = true) {
+        int fd = open(path.c_str(), O_RDONLY); if (fd < 0) throw std::runtime_error("cannot open " + path);
+        struct stat sb; fstat(fd, &sb); size = sb.st_size;
+        map = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0); close(fd);
+        if (map == MAP_FAILED) { map = nullptr; throw std::runtime_error("mmap failed"); }
+        const uint8_t* b = (const uint8_t*)map;
+        need(b, size, 0, HEADER, "header");
+        if (memcmp(b, "WEFTMOD", 7) != 0) throw std::runtime_error("bad magic: not a .weft container");
+        uint16_t minor; memcpy(&minor, b + 10, 2);
+        uint32_t meta_len; memcpy(&meta_len, b + 16, 4);
+        uint64_t checksum; memcpy(&checksum, b + 44, 8);
+        size_t off = HEADER;
+        const uint8_t* mp = need(b, size, off, meta_len, "metadata"); off += meta_len;
+        meta = JsonParser((const char*)mp, meta_len).parse();
+        uint32_t table_len; memcpy(&table_len, need(b, size, off, 4, "table length"), 4); off += 4;
+        const uint8_t* tp = need(b, size, off, table_len, "table"); off += table_len;
+        Json table = JsonParser((const char*)tp, table_len).parse();
+        const uint8_t* payload = b + off; size_t plen = size - off;
+        if (minor >= 1 && check_crc) {
+            uint32_t actual = crc32_buf(payload, plen);
+            if ((uint64_t)actual != checksum) throw std::runtime_error("payload checksum mismatch (corrupt or truncated file)");
+        }
+        for (const Json& e : table.a) {
+            const std::string name = e.at("name").s;
+            if (e.has("kind") && e.at("kind").s == "dense") {
+                DenseEntry d; d.dtype = e.at("dtype").s; for (auto& x : e.at("shape").a) d.shape.push_back((int64_t)x.n);
+                size_t o = (size_t)e.at("offset").n; d.len = (size_t)e.at("length").n;
+                d.ptr = need(payload, plen, o, d.len, name.c_str()); dense[name] = d; continue;
+            }
+            auto s = std::make_shared<SubbitEntry>();
+            s->in = (int)e.at("in_features").n; s->out = (int)e.at("out_features").n; s->rank = (int)e.at("rank").n;
+            s->words = (s->rank + 31) / 32;
+            auto f16 = [&](const Json& info, const char* what) {
+                if (info.at("compressed").b) throw std::runtime_error("zlib-compressed entry in " + name + ": unsupported in C++ reader (reconvert without compress_entropy)");
+                size_t o = (size_t)info.at("offset").n, n = (size_t)info.at("length").n;
+                return need(payload, plen, o, n, what); };
+            for (const Json& pi : e.at("paths").a) {
+                PathEntry pe; size_t n;
+                const uint8_t* up = f16(pi.at("u_packed"), "u"); n = (size_t)pi.at("u_packed").at("length").n / 4;
+                if (n != (size_t)s->out * s->words) throw std::runtime_error("u_packed size mismatch in " + name);
+                pe.u.resize(n); memcpy(pe.u.data(), up, n * 4);
+                const uint8_t* vp = f16(pi.at("v_packed"), "v"); n = (size_t)pi.at("v_packed").at("length").n / 4;
+                if (n != (size_t)s->in * s->words) throw std::runtime_error("v_packed size mismatch in " + name);
+                pe.v.resize(n); memcpy(pe.v.data(), vp, n * 4);
+                auto rd = [&](const char* key, size_t cnt, std::vector<float>& out) {
+                    const Json& info = pi.at(key);
+                    if (info.at("dtype").s != "float16") throw std::runtime_error(std::string("scale dtype not float16 in ") + name);
+                    const uint8_t* q = f16(info, key); if ((size_t)info.at("length").n != cnt * 2) throw std::runtime_error(std::string("scale size mismatch ") + key + " in " + name);
+                    out.resize(cnt); for (size_t i = 0; i < cnt; ++i) { uint16_t h; memcpy(&h, q + 2 * i, 2); out[i] = half_to_float(h); } };
+                rd("scale_h", s->out, pe.h); rd("scale_l", s->rank, pe.l); rd("scale_g", s->in, pe.g);
+                s->paths.push_back(std::move(pe));
+            }
+            if (e.at("has_bias").b) { const Json& bi = e.at("bias_info"); size_t o = (size_t)bi.at("offset").n;
+                const uint8_t* q = need(payload, plen, o, (size_t)s->out * 2, "bias"); s->bias.resize(s->out);
+                for (int i = 0; i < s->out; ++i) { uint16_t h; memcpy(&h, q + 2 * i, 2); s->bias[i] = half_to_float(h); } }
+            subbit[name] = s;
+        }
+    }
+
+    std::vector<float> dense_f32(const std::string& name) const {
+        auto it = dense.find(name); if (it == dense.end()) throw std::runtime_error("dense tensor missing: " + name);
+        const DenseEntry& d = it->second; size_t n = 1; for (auto x : d.shape) n *= (size_t)x;
+        std::vector<float> r(n);
+        if (d.dtype == "float16") { if (d.len != n * 2) throw std::runtime_error("dense size mismatch " + name);
+            for (size_t i = 0; i < n; ++i) { uint16_t h; memcpy(&h, d.ptr + 2 * i, 2); r[i] = half_to_float(h); } }
+        else if (d.dtype == "float32") { if (d.len != n * 4) throw std::runtime_error("dense size mismatch " + name); memcpy(r.data(), d.ptr, n * 4); }
+        else throw std::runtime_error("unsupported dense dtype " + d.dtype + " for " + name);
+        return r;
+    }
+};
+
+// y = sum_p h_p * ( ((x*g_p) @ V_p) * l_p ) @ U_p^T  (+ bias).   Bit 1 -> +1, bit 0 -> -1; rank index = word*32 + bit.
+struct SubbitLinear : Linear {
+    std::shared_ptr<SubbitEntry> e;
+    explicit SubbitLinear(std::shared_ptr<SubbitEntry> s) : e(std::move(s)) {}
+    int in() const override { return e->in; }
+    int out() const override { return e->out; }
+    void gemv(const float* x, float* y) const override {
+        const int W = e->words, R = W * 32;
+        std::vector<float> xg(e->in), z(R), zp(R), zn(R);
+        for (int o = 0; o < e->out; ++o) y[o] = e->bias.empty() ? 0.f : e->bias[o];
+        for (const PathEntry& p : e->paths) {
+            for (int i = 0; i < e->in; ++i) xg[i] = x[i] * p.g[i];
+            std::fill(z.begin(), z.end(), 0.f);
+            for (int i = 0; i < e->in; ++i) {
+                const uint32_t* vb = &p.v[(size_t)i * W]; const float a = xg[i];
+                for (int w = 0; w < W; ++w) {
+#if defined(__AVX512F__)
+                    const __m512 pos = _mm512_set1_ps(a), neg = _mm512_set1_ps(-a);
+                    for (int hf = 0; hf < 2; ++hf) {
+                        __mmask16 m = (__mmask16)((vb[w] >> (16 * hf)) & 0xFFFF);
+                        float* zc = &z[(size_t)w * 32 + 16 * hf];
+                        _mm512_storeu_ps(zc, _mm512_add_ps(_mm512_loadu_ps(zc), _mm512_mask_blend_ps(m, neg, pos)));
+                    }
+#else
+                    for (int b = 0; b < 32; ++b) z[(size_t)w * 32 + b] += ((vb[w] >> b) & 1u) ? a : -a;
+#endif
+                }
+            }
+            for (int r = 0; r < R; ++r) { float zl = r < e->rank ? z[r] * p.l[r] : 0.f; zp[r] = zl; zn[r] = -zl; }
+            for (int o = 0; o < e->out; ++o) {
+                const uint32_t* ub = &p.u[(size_t)o * W];
+                float s = 0.f;
+                for (int w = 0; w < W; ++w) {
+#if defined(__AVX512F__)
+                    __m512 acc = _mm512_setzero_ps();
+                    for (int hf = 0; hf < 2; ++hf) {
+                        __mmask16 m = (__mmask16)((ub[w] >> (16 * hf)) & 0xFFFF);
+                        acc = _mm512_add_ps(acc, _mm512_mask_blend_ps(m, _mm512_loadu_ps(&zn[(size_t)w * 32 + 16 * hf]), _mm512_loadu_ps(&zp[(size_t)w * 32 + 16 * hf])));
+                    }
+                    s += _mm512_reduce_add_ps(acc);
+#else
+                    for (int b = 0; b < 32; ++b) s += ((ub[w] >> b) & 1u) ? zp[(size_t)w * 32 + b] : zn[(size_t)w * 32 + b];
+#endif
+                }
+                y[o] += s * p.h[o];
+            }
+        }
+    }
+};
+
+}  // namespace weft_lf

@@ -50,3 +50,29 @@ def test_bad_bundle_fails_loudly(tmp_path):
     p.write_bytes(b"nope\n")
     r = subprocess.run([exe, str(p)], capture_output=True, text=True)
     assert r.returncode != 0 and "FAIL" in r.stderr
+
+
+@pytest.mark.parametrize("flags", [[], ["-march=native"]], ids=["scalar", "native"])
+@pytest.mark.parametrize("kind", ["llama", "gemma"])
+def test_cpp_reads_weft_container_and_matches(kind, flags, tmp_path):
+    """Step 2: weights come from the .weft file via the C++ sub-bit reader, not from the dense bundle."""
+    served, _ = _served_and_reference(kind, tmp_path)
+    bundle = str(tmp_path / f"{kind}_expect.wlb")
+    export(served, IDS, bundle, weights=False)
+    exe = _build(tmp_path, flags)
+    r = subprocess.run([exe, bundle, "--weft", str(tmp_path / f"{kind}.weft"), "--tol", "1e-3"], capture_output=True, text=True)
+    print(f"\n[{kind} weft-direct {'native' if flags else 'scalar'}]\n" + r.stdout + r.stderr)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "RESULT: PASS" in r.stdout and "C++ sub-bit reader" in r.stdout
+
+
+def test_corrupt_weft_fails_loudly(tmp_path):
+    served, _ = _served_and_reference("llama", tmp_path)
+    bundle = str(tmp_path / "e.wlb")
+    export(served, IDS, bundle, weights=False)
+    data = bytearray(open(tmp_path / "llama.weft", "rb").read())
+    data[-5] ^= 0xFF  # flip payload bits: checksum must catch it
+    bad = tmp_path / "bad.weft"; bad.write_bytes(bytes(data))
+    exe = _build(tmp_path, [])
+    r = subprocess.run([exe, bundle, "--weft", str(bad)], capture_output=True, text=True)
+    assert r.returncode != 0 and "checksum" in r.stderr

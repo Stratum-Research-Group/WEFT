@@ -25,6 +25,7 @@
 #include "weft_sliding_attention.h"
 #include "../include/bpe_trie.h"
 #include "weft_py_proxy.h"
+#include "weft_native_engine.h"
 #include "csrc/microkernel/weft_microkernel_specs.h"
 #include "csrc/avx512/vnni_gemv.h"
 #include "csrc/avx512/bf16_gemv.h"
@@ -57,6 +58,8 @@
 #include "csrc/microkernel/weft_krylov_complexity_microkernel.h"
 #include <chrono>
 static auto g_server_start_time = std::chrono::steady_clock::now();
+// O11 option B: native C++ forward pass, enabled with WEFT_NATIVE=1 (token ids in/out until the tokenizer lands).
+static weft_native::Engine* g_native = nullptr;
 
 // Zero-Dependency Native C++20 HTTP/SSE Streaming Server with Work-Stealing Pool
 // Direct socket I/O serving OpenAI-compatible chat completions + Dynamic Micro-Adapter Hot-Swapping
@@ -170,7 +173,20 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    const uint32_t* mmapped_weights = reinterpret_cast<const uint32_t*>(byte_ptr + 64);
+    if (const char* nat = std::getenv("WEFT_NATIVE"); nat != nullptr && nat[0] == '1') {
+        try {
+            g_native = new weft_native::Engine();
+            g_native->load(model_path);
+            std::cout << "[NATIVE] loaded " << model_path << ": " << g_native->lm.model.cfg.layers << " layers, hidden "
+                      << g_native->lm.model.cfg.hidden << ", vocab " << g_native->lm.model.cfg.vocab << " (greedy, token ids in/out)" << std::endl;
+        } catch (const std::exception& ex) {
+            std::cerr << "[ERROR] WEFT_NATIVE=1 but the model could not be loaded by the C++ reader: " << ex.what() << std::endl;
+            return 1;
+        }
+    }
+    // The Python writer (weft/format.py) uses a 68-byte header (<8sHHIIIIIIQQ16s); the old offset 64 was wrong.
+    // This pointer is not dereferenced anywhere; the real payload offset is parsed by weft_lf::Container.
+    const uint32_t* mmapped_weights = reinterpret_cast<const uint32_t*>(byte_ptr + 68);
 
     // Multi-threaded work-stealing pool for concurrent request handling
     weft::WorkStealingPool worker_pool(4);
@@ -745,6 +761,11 @@ int main(int argc, char* argv[]) {
                 // implemented in this server, so no text is generated and nothing is faked.
                 // O11 option A: when WEFT_PY_WORKER=host:port is set, the verified Python forward pass
                 // (weft/serve_worker.py) generates the text. Otherwise stay honest and return 501.
+                if (g_native != nullptr) {
+                    weft_native::handle(*g_native, client_socket, request);
+                    close(client_socket);
+                    return;
+                }
                 const char* py_worker = std::getenv("WEFT_PY_WORKER");
                 if (py_worker != nullptr && py_worker[0] != '\0') {
                     if (weft::proxy_to_python_worker(client_socket, request, py_worker)) {

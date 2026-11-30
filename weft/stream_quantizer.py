@@ -13,7 +13,7 @@ import torch
 from huggingface_hub import hf_hub_download, HfApi
 from safetensors import safe_open
 
-from weft.converter import factorize_linear_layer
+from weft.converter import factorize_linear_layer, is_dense_tensor, check_reconstruction_norm
 from weft.format import WeftModelContainer
 
 
@@ -21,7 +21,7 @@ def stream_quantize_hf_repo(
     repo_id: str,
     output_dir: str,
     base_rank: int = 64,
-    itq_iterations: int = 3,
+    itq_iterations: int = 10,
     max_shards: int = None
 ):
     """
@@ -79,7 +79,16 @@ def stream_quantize_hf_repo(
         t_q = time.time()
         with safe_open(shard_path, framework="pt", device="cpu") as f:
             keys = list(f.keys())
-            linear_keys = [k for k in keys if "weight" in k and len(f.get_slice(k).get_shape()) == 2]
+            # Same skip rule as convert_model_to_weft (shared helper): embeddings, lm_head and
+            # everything that is not a 2D weight (norms, biases) is stored raw in the shard
+            # instead of being dropped.
+            linear_keys = []
+            for k in keys:
+                probe = torch.empty([0] * len(f.get_slice(k).get_shape()))
+                if is_dense_tensor(k, probe):
+                    container.add_dense_tensor(k, f.get_tensor(k))
+                else:
+                    linear_keys.append(k)
             print(f"Factorizing {len(linear_keys)} linear matrices in {shard_name}...")
             
             for k_idx, k in enumerate(linear_keys):
@@ -90,6 +99,7 @@ def stream_quantize_hf_repo(
                     num_paths=2,
                     itq_iterations=itq_iterations
                 )
+                check_reconstruction_norm(k, W, layer)
                 container.add_subbit_linear(k, layer)
                 if (k_idx + 1) % 5 == 0 or (k_idx + 1) == len(linear_keys):
                     print(f"  [{k_idx+1}/{len(linear_keys)}] Processed {k:<55} -> {layer.bits_per_weight():.4f} BPW")
@@ -132,7 +142,7 @@ if __name__ == "__main__":
     parser.add_argument("--repo-id", type=str, required=True, help="HF model repository ID")
     parser.add_argument("--output-dir", type=str, required=True, help="Directory to save .weft shards")
     parser.add_argument("--base-rank", type=int, default=64, help="Base rank for factorizations")
-    parser.add_argument("--itq-iterations", type=int, default=3, help="ITQ polar iterations")
+    parser.add_argument("--itq-iterations", type=int, default=10, help="ITQ polar iterations")
     parser.add_argument("--max-shards", type=int, default=None, help="Limit number of shards to process")
     args = parser.parse_args()
     

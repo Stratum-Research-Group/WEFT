@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
+#include <cstdlib>
+#include <cctype>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -128,14 +131,213 @@ private:
             return true;
         }
 
-        // Parse structured tensor table
+        if (is_gguf) {
+            // GGUF parsing is not implemented here; expose the header view only.
+            BinaryTensorView header_view;
+            header_view.name = "model_header";
+            header_view.data_offset = 0;
+            header_view.size_bytes = 16;
+            header_view.ptr = mapped_data_;
+            tensors_["model_header"] = header_view;
+            return true;
+        }
+
+        // WEFT container (magic "WEFTMOD\x01"): parse the real tensor table.
+        return parse_weft_container();
+    }
+
+    // Minimal cursor for the flat JSON the container writer emits
+    // (objects, arrays, strings, numbers, booleans, null - no escapes beyond \" and \\).
+    struct JsonCur {
+        const char* p;
+        const char* end;
+        void ws() { while (p < end && (*p==' '||*p=='\n'||*p=='\t'||*p=='\r')) ++p; }
+        bool peek(char c) { ws(); return p < end && *p == c; }
+        bool eat(char c) { ws(); if (p < end && *p == c) { ++p; return true; } return false; }
+        bool parse_string(std::string& out) {
+            ws(); if (p >= end || *p != '"') return false; ++p; out.clear();
+            while (p < end && *p != '"') {
+                if (*p == '\\' && p + 1 < end) { ++p; }
+                out += *p++;
+            }
+            if (p >= end) return false; ++p; return true;
+        }
+        bool parse_number(double& out) {
+            ws(); const char* s = p;
+            while (p < end && (isdigit(*p) || *p=='-'||*p=='+'||*p=='.'||*p=='e'||*p=='E')) ++p;
+            if (p == s) return false;
+            out = strtod(s, nullptr); return true;
+        }
+        bool skip_value() {
+            ws(); if (p >= end) return false;
+            if (*p == '{') {
+                ++p;
+                while (!peek('}')) {
+                    std::string k; if (!parse_string(k)) return false;
+                    if (!eat(':')) return false;
+                    if (!skip_value()) return false;
+                    if (!eat(',')) break;
+                }
+                return eat('}');
+            }
+            if (*p == '[') {
+                ++p;
+                while (!peek(']')) {
+                    if (!skip_value()) return false;
+                    if (!eat(',')) break;
+                }
+                return eat(']');
+            }
+            if (*p == '"') { std::string s; return parse_string(s); }
+            if (*p == 't') { if (end - p >= 4 && strncmp(p, "true", 4) == 0) { p += 4; return true; } return false; }
+            if (*p == 'f') { if (end - p >= 5 && strncmp(p, "false", 5) == 0) { p += 5; return true; } return false; }
+            if (*p == 'n') { if (end - p >= 4 && strncmp(p, "null", 4) == 0) { p += 4; return true; } return false; }
+            double d; return parse_number(d);
+        }
+    };
+
+    // Read "key": <value> members of one flat object entry and record tensor views.
+    bool parse_weft_container() {
+        if (file_size_ < 68) return false;  // HEADER_STRUCT <8sHHIIIIIIQQ16s> is 68 bytes
+        const uint8_t* h = mapped_data_;
+        if (memcmp(h, "WEFTMOD\x01", 8) != 0) return false;
+        auto rd32 = [&](size_t off) { uint32_t v; memcpy(&v, h + off, 4); return v; };
+        uint32_t header_len = rd32(12);
+        uint32_t meta_len   = rd32(16);
+        size_t table_len_pos = 68 + (size_t)meta_len;
+        if (table_len_pos + 4 > file_size_) return false;
+        uint32_t table_len = rd32(table_len_pos);
+        size_t table_pos = table_len_pos + 4;
+        if (table_pos + table_len > file_size_) return false;
+        size_t payload_start = header_len;  // writer: header_len = 68 + meta_len + 4 + table_len
+        if (payload_start > file_size_) return false;
+
+        JsonCur cur{reinterpret_cast<const char*>(h + table_pos),
+                    reinterpret_cast<const char*>(h + table_pos + table_len)};
+        if (!cur.eat('[')) return false;
+        while (!cur.peek(']')) {
+            if (!cur.eat('{')) return false;
+            std::string name, kind;
+            bool has_kind = false;
+            int64_t offset = -1, length = -1, shape0 = 0, shape1 = 0;
+            int shape_dims = 0;
+            while (!cur.peek('}')) {
+                std::string key;
+                if (!cur.parse_string(key) || !cur.eat(':')) return false;
+                if (key == "name") {
+                    if (!cur.parse_string(name)) return false;
+                } else if (key == "kind") {
+                    if (!cur.parse_string(kind)) return false;
+                    has_kind = true;
+                } else if (key == "offset" || key == "length") {
+                    double d; if (!cur.parse_number(d)) return false;
+                    if (key == "offset") offset = (int64_t)d; else length = (int64_t)d;
+                } else if (key == "shape") {
+                    if (!cur.eat('[')) return false;
+                    while (!cur.peek(']')) {
+                        double d; if (!cur.parse_number(d)) return false;
+                        if (shape_dims == 0) shape0 = (int64_t)d; else if (shape_dims == 1) shape1 = (int64_t)d;
+                        ++shape_dims;
+                        if (!cur.eat(',')) break;
+                    }
+                    if (!cur.eat(']')) return false;
+                } else if (key == "paths") {
+                    // subbit entry: each path holds u_packed/v_packed/scale_h/scale_l/scale_g buffers
+                    if (!cur.eat('[')) return false;
+                    int pi = 0;
+                    while (!cur.peek(']')) {
+                        if (!cur.eat('{')) return false;
+                        while (!cur.peek('}')) {
+                            std::string bufkey;
+                            if (!cur.parse_string(bufkey) || !cur.eat(':')) return false;
+                            if (!cur.eat('{')) { if (!cur.skip_value()) return false; }
+                            else {
+                                int64_t boff = -1, blen = -1; int64_t bs0 = 0, bs1 = 0; int bdims = 0;
+                                while (!cur.peek('}')) {
+                                    std::string fk;
+                                    if (!cur.parse_string(fk) || !cur.eat(':')) return false;
+                                    if (fk == "offset") { double d; if(!cur.parse_number(d)) return false; boff=(int64_t)d; }
+                                    else if (fk == "length") { double d; if(!cur.parse_number(d)) return false; blen=(int64_t)d; }
+                                    else if (fk == "shape") {
+                                        if (!cur.eat('[')) return false;
+                                        while (!cur.peek(']')) {
+                                            double d; if (!cur.parse_number(d)) return false;
+                                            if (bdims == 0) bs0=(int64_t)d; else if (bdims == 1) bs1=(int64_t)d;
+                                            ++bdims; if (!cur.eat(',')) break;
+                                        }
+                                        if (!cur.eat(']')) return false;
+                                    }
+                                    else { if (!cur.skip_value()) return false; }
+                                    if (!cur.eat(',')) break;
+                                }
+                                if (!cur.eat('}')) return false;
+                                if (boff >= 0 && blen >= 0 && payload_start + boff + blen <= file_size_) {
+                                    BinaryTensorView v;
+                                    v.name = name + ".path" + std::to_string(pi) + "." + bufkey;
+                                    v.data_offset = (int64_t)payload_start + boff;
+                                    v.size_bytes = blen;
+                                    v.rows = bs0; v.cols = bs1;
+                                    v.ptr = mapped_data_ + payload_start + boff;
+                                    tensors_[v.name] = v;
+                                }
+                            }
+                            if (!cur.eat(',')) break;
+                        }
+                        if (!cur.eat('}')) return false;  // close the path object
+                        ++pi;
+                        if (!cur.eat(',')) break;
+                    }
+                    if (!cur.eat(']')) return false;
+                } else if (key == "bias_info") {
+                    if (!cur.eat('{')) { if (!cur.skip_value()) return false; }
+                    else {
+                        int64_t boff = -1, blen = -1;
+                        while (!cur.peek('}')) {
+                            std::string fk;
+                            if (!cur.parse_string(fk) || !cur.eat(':')) return false;
+                            if (fk == "offset") { double d; if(!cur.parse_number(d)) return false; boff=(int64_t)d; }
+                            else if (fk == "length") { double d; if(!cur.parse_number(d)) return false; blen=(int64_t)d; }
+                            else { if (!cur.skip_value()) return false; }
+                            if (!cur.eat(',')) break;
+                        }
+                        if (!cur.eat('}')) return false;
+                        if (boff >= 0 && blen >= 0 && payload_start + boff + blen <= file_size_) {
+                            BinaryTensorView v;
+                            v.name = name + ".bias";
+                            v.data_offset = (int64_t)payload_start + boff;
+                            v.size_bytes = blen;
+                            v.rows = 0; v.cols = 0;
+                            v.ptr = mapped_data_ + payload_start + boff;
+                            tensors_[v.name] = v;
+                        }
+                    }
+                } else {
+                    if (!cur.skip_value()) return false;
+                }
+                if (!cur.eat(',')) break;
+            }
+            if (!cur.eat('}')) return false;
+            // Dense entry: single flat buffer named directly.
+            if (has_kind && kind == "dense" && !name.empty() && offset >= 0 && length >= 0
+                && payload_start + offset + length <= file_size_) {
+                BinaryTensorView v;
+                v.name = name;
+                v.data_offset = (int64_t)payload_start + offset;
+                v.size_bytes = length;
+                v.rows = shape0; v.cols = shape1;
+                v.ptr = mapped_data_ + payload_start + offset;
+                tensors_[v.name] = v;
+            }
+            if (!cur.eat(',')) break;
+        }
+        if (!cur.eat(']')) return false;
+
         BinaryTensorView header_view;
         header_view.name = "model_header";
         header_view.data_offset = 0;
-        header_view.size_bytes = 16;
+        header_view.size_bytes = 68;
         header_view.ptr = mapped_data_;
         tensors_["model_header"] = header_view;
-
         return true;
     }
 };

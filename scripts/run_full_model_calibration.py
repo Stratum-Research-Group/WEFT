@@ -46,6 +46,7 @@ def run_full_model_calibration(
     print(f"[*] Calibrating all {num_layers} transformer blocks ({num_layers * 7} linear layers)...")
 
     calibrated_count = 0
+    skipped_count = 0
     start_calib = time.time()
 
     for l_idx, layer in enumerate(layers):
@@ -77,8 +78,17 @@ def run_full_model_calibration(
         for name, module in projs:
             orig_W = module.weight.data.clone()
             in_dim = orig_W.shape[1]
-            act_slice = X if in_dim == X.shape[1] else torch.randn(X.shape[0], in_dim, device=device, dtype=X.dtype)
-            subbit = factorize_linear_layer(orig_W, base_rank=base_rank, num_paths=num_paths)
+            if in_dim != X.shape[1]:
+                # Never calibrate against random activations: the old fallback made the
+                # resulting scales fiction. Skip loudly instead.
+                print(f"    [SKIP] {name}: activation dim {X.shape[1]} != weight in_dim {in_dim}; not calibrating")
+                skipped_count += 1
+                continue
+            act_slice = X
+            # GPTQ-style Hessian proxy: diagonal of the activation second moment. This wires
+            # converter.factorize_linear_layer's hessian_diag path, which had no callers.
+            act_m2 = X.pow(2).mean(dim=0).float()
+            subbit = factorize_linear_layer(orig_W, base_rank=base_rank, num_paths=num_paths, hessian_diag=act_m2)
             finetune_subbit_linear(subbit, orig_W, act_slice, num_steps=fine_tune_steps, lr=1e-4)
 
             # Reconstruct and plug back into model
@@ -90,7 +100,7 @@ def run_full_model_calibration(
             print(f"    [Calibrated Block {l_idx+1}/{num_layers}] ({calibrated_count} layers updated)")
 
     calib_time = time.time() - start_calib
-    print(f"[+] Multi-layer calibration complete in {calib_time:.2f} s")
+    print(f"[+] Multi-layer calibration complete in {calib_time:.2f} s ({calibrated_count} calibrated, {skipped_count} skipped - dim mismatch)")
 
     # 3. Evaluate Perplexity on test split
     print(f"[*] Evaluating calibrated model perplexity on WikiText-2 ({max_eval_windows} windows)...")

@@ -43,7 +43,7 @@ from typing import Dict, List, Optional, Tuple, Union, Any
 
 WEFT_MAGIC = b"WEFTMOD\x01"
 WEFT_VERSION_MAJOR = 1
-WEFT_VERSION_MINOR = 0
+WEFT_VERSION_MINOR = 1  # 1: real payload checksum + optional dense (fp16) entries; minor 0 files still load
 HEADER_STRUCT = struct.Struct("<8sHHIIIIIIQQ16s")
 # Fields: magic(8s), major(H), minor(H), header_len(I), meta_len(I), num_layers(I), hidden_size(I), vocab_size(I), reserved_u32(I), total_params(Q), checksum(Q), reserved(16s)
 
@@ -183,6 +183,16 @@ class WeftModelContainer:
     def __init__(self, metadata: Optional[Dict[str, Any]] = None):
         self.metadata = metadata or {}
         self.tensors: Dict[str, Dict[str, Any]] = {}
+        # Dense fp16 tensors (embeddings, lm_head, norms, other 1D weights), stored raw.
+        self.dense: Dict[str, np.ndarray] = {}
+
+    def add_dense_tensor(self, name: str, tensor) -> None:
+        """Stores a tensor un-factorized as raw float16 (used for embeddings, lm_head, norms)."""
+        if isinstance(tensor, torch.Tensor):
+            arr = tensor.detach().cpu().float().numpy()
+        else:
+            arr = np.asarray(tensor, dtype=np.float32)
+        self.dense[name] = arr.astype(np.float16)
 
     def add_subbit_linear(self, name: str, layer: WeftSubBitLinear):
         """
@@ -296,13 +306,27 @@ class WeftModelContainer:
                 }
             table.append(entry)
 
+        for name, arr in self.dense.items():
+            raw_bytes = np.ascontiguousarray(arr).tobytes()
+            offset = body_stream.tell()
+            body_stream.write(raw_bytes)
+            table.append({
+                "kind": "dense",
+                "name": name,
+                "offset": offset,
+                "length": len(raw_bytes),
+                "dtype": str(arr.dtype),
+                "shape": list(arr.shape),
+            })
+
         table_json = json.dumps(table).encode("utf-8")
         table_len = len(table_json)
 
         total_params = sum(
             t["in_features"] * t["out_features"] for t in self.tensors.values()
         )
-        checksum = 0x57454654
+        # CRC32 of the payload (zero-extended into the 64-bit header field). Verified on load.
+        checksum = zlib.crc32(body_stream.getvalue()) & 0xFFFFFFFF
 
         header = HEADER_STRUCT.pack(
             WEFT_MAGIC,
@@ -348,7 +372,8 @@ class WeftModelContainer:
                 _,
             ) = HEADER_STRUCT.unpack(header_bytes)
 
-            assert magic == WEFT_MAGIC, f"Invalid magic header: {magic}"
+            if magic != WEFT_MAGIC:
+                raise ValueError(f"Invalid magic header: {magic!r}")
             meta_json = f.read(meta_len)
             metadata = json.loads(meta_json.decode("utf-8"))
 
@@ -358,10 +383,21 @@ class WeftModelContainer:
 
             raw_payload = f.read()
 
+        if minor >= 1:
+            actual = zlib.crc32(raw_payload) & 0xFFFFFFFF
+            if actual != checksum:
+                raise ValueError(
+                    f"Payload checksum mismatch in {filepath}: header has {checksum:#x}, payload is {actual:#x}"
+                )
+
         container = cls(metadata=metadata)
 
         for entry in table:
             name = entry["name"]
+            if entry.get("kind") == "dense":
+                chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
+                container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
+                continue
             in_features = entry["in_features"]
             out_features = entry["out_features"]
             rank = entry["rank"]

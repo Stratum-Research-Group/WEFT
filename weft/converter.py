@@ -13,6 +13,34 @@ from typing import Dict, Any, Tuple, Optional
 from weft.format import WeftSubBitLinear, WeftModelContainer
 
 
+SKIP_FACTORIZE_TERMS = ("embed", "wte", "lm_head", "score")
+MAX_NORM_RATIO = 2.0   # reconstructed/original Frobenius norm above this means scales and bitboards disagree
+MIN_NORM_RATIO = 0.2   # below this is legal for noise-like matrices (measured 0.17-0.87), so warn only
+
+
+def is_dense_tensor(key: str, tensor: torch.Tensor) -> bool:
+    """True for tensors stored raw (fp16) instead of factorized: embeddings, lm_head,
+    classifier heads and every tensor that is not a 2D ".weight" (norms, biases). One helper
+    shared by convert_model_to_weft and weft.stream_quantizer so both paths skip the same keys."""
+    if tensor.ndim != 2 or not key.endswith(".weight"):
+        return True
+    return any(term in key.lower() for term in SKIP_FACTORIZE_TERMS)
+
+
+def check_reconstruction_norm(name: str, W: torch.Tensor, layer: "WeftSubBitLinear") -> float:
+    """Returns ||W_hat||_F / ||W||_F. Raises if the reconstruction is inflated beyond
+    MAX_NORM_RATIO (the signature of scales that disagree with their own bitboards)."""
+    with torch.no_grad():
+        w_hat = layer.reconstruct_weight().float()
+        denom = float(torch.norm(W.float()))
+        ratio = float(torch.norm(w_hat)) / max(denom, 1e-12)
+    if not np.isfinite(ratio) or ratio > MAX_NORM_RATIO:
+        raise ValueError(f"{name}: reconstruction norm ratio {ratio:.3f} outside (0, {MAX_NORM_RATIO}]; scales are inconsistent with the bitboards")
+    if ratio < MIN_NORM_RATIO:
+        print(f"[weft-converter] warning: {name}: reconstruction norm ratio {ratio:.3f} < {MIN_NORM_RATIO}")
+    return ratio
+
+
 def estimate_spectral_decay(W: torch.Tensor, top_k: int = 64) -> float:
     """
     Estimates the spectral power-law decay exponent gamma: sigma_k approx C * k^(-gamma).
@@ -195,10 +223,23 @@ def convert_model_to_weft(
     container = WeftModelContainer(metadata=config)
     certificate = {} if certify_intervals else None
 
+    tied_sources: Dict[str, str] = {}
     for key, weight in state_dict.items():
-                # FIX 13: Skip factorizing embeddings and LM head into lossy low-rank bitboards
-        is_embedding_or_head = any(term in key.lower() for term in ["embed", "wte", "lm_head", "score"])
-        if key.endswith(".weight") and weight.ndim == 2 and not is_embedding_or_head:
+        if key.endswith(".bias") and (key[: -len(".bias")] + ".weight") in state_dict \
+                and not is_dense_tensor(key[: -len(".bias")] + ".weight", state_dict[key[: -len(".bias")] + ".weight"]):
+            continue  # stored together with its factorized layer
+        if is_dense_tensor(key, weight):
+            # Stored raw so the container is self-contained. A tensor equal to an already stored
+            # one (tied lm_head / embed_tokens) is recorded as an alias instead of stored twice.
+            alias = next((k for k, v in container.dense.items() if v.shape == tuple(weight.shape)
+                          and "embed" in k.lower() and "embed" not in key.lower()
+                          and torch.equal(weight.detach().cpu().float().half().float(), torch.from_numpy(v).float())), None)
+            if alias is not None:
+                tied_sources[key] = alias
+            else:
+                container.add_dense_tensor(key, weight)
+            continue
+        if key.endswith(".weight") and weight.ndim == 2:
             layer_name = key[: -len(".weight")]
             bias_key = layer_name + ".bias"
             bias = state_dict.get(bias_key, None)
@@ -220,7 +261,12 @@ def convert_model_to_weft(
                     adaptive_rank=adaptive_rank,
                     certify_intervals=False,
                 )
+            check_reconstruction_norm(layer_name, weight, subbit_layer)
             container.add_subbit_linear(layer_name, subbit_layer)
+
+    if tied_sources:
+        container.metadata = dict(container.metadata)
+        container.metadata["tied_tensors"] = tied_sources
 
     container.save(output_filepath, compress_entropy=compress_entropy)
 

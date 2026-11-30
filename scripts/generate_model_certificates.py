@@ -31,10 +31,10 @@ def generate_certificates():
             "format": "WEFT Sub-Bit v2",
             "sha256_header": h,
             "size_bytes": m.stat().st_size,
-            "lean4_theorems_verified": 323,
-            "formal_suite_status": "CLEAN_0_AXIOMS_0_SORRY",
+            "lean4_theorems_verified": None,  # not computed by this script; was a hardcoded 323
+            "formal_suite_status": "NOT_CHECKED_BY_THIS_SCRIPT",
             "mathematical_monograph": "Stratum Research Group Monograph Series #126-#131",
-            "signed_by": "Nicholas Charles Mynhardt (research@stratum.org)"
+            "signed_by": "Nicholas Charles Mynhardt (cert@stratum.org)"
         }
 
         cert_file = STAGING_DIR / f"{m.stem}.cert.json"

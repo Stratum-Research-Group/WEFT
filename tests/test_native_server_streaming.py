@@ -1,64 +1,73 @@
-import urllib.request
+"""
+Native C++20 weft-server chat endpoint honesty test.
+
+The server does not implement a forward pass (fix list items 1.4 / 2.1-2.6 are
+still open), so /v1/chat/completions must answer HTTP 501 with an explicit
+error and must never emit fabricated tokens or SSE chunks. This test builds
+the server fresh from source (never a committed binary) and runs it on a
+small dummy weights file.
+"""
 import json
-import time
-import subprocess
 import os
+import shutil
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
 import pytest
 
-def test_native_server_sse_streaming():
-    """
-    Tests native C++20 weft-server Server-Sent Events (SSE) streaming on /v1/chat/completions.
-    Verifies chunked SSE transmission, data: prefix parsing, and [DONE] termination signal.
-    """
-    model_path = "/run/media/akarta/AI/models/gemma-4-E2B-it-subbit.weft"
-    if not os.path.exists(model_path):
-        pytest.skip(f"Model path {model_path} not found")
 
-    port = 8094
-    proc = subprocess.Popen(["./build/weft-server", model_path, str(port)])
-    time.sleep(1.0)
+def _build_server():
+    gxx = shutil.which("g++")
+    if gxx is None:
+        pytest.skip("g++ not available")
+    out = os.path.join(tempfile.gettempdir(), "weft_server_honesty_build")
+    cmd = [gxx, "-std=c++20", "-O1", "-march=native", "-fopenmp", "-pthread",
+           "-I.", "-Icsrc/include", "-Icsrc/cli", "-Icsrc/loader",
+           "csrc/cli/weft_server.cpp", "-o", out]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        pytest.skip(f"server build not possible here: {r.stderr.splitlines()[-1] if r.stderr else 'unknown'}")
+    return out
 
+
+def _start_server(binary, port):
+    model = os.path.join(tempfile.gettempdir(), "weft_honesty_dummy.weft")
+    with open(model, "wb") as f:
+        f.write(b"\0" * 4096)
+    proc = subprocess.Popen([binary, model, str(port)],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    for _ in range(50):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=0.5) as resp:
+                if resp.status == 200:
+                    return proc
+        except Exception:
+            time.sleep(0.1)
+    proc.kill()
+    pytest.skip("server did not come up")
+
+
+def test_chat_completions_is_an_honest_501():
+    binary = _build_server()
+    port = 8131
+    proc = _start_server(binary, port)
     try:
-        # Check health
-        health_req = urllib.request.Request(f"http://127.0.0.1:{port}/health")
-        with urllib.request.urlopen(health_req, timeout=2.0) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            assert data["status"] == "healthy"
-
-        # SSE streaming request
-        payload = {
-            "model": "gemma-4-E2B-it-subbit",
-            "messages": [{"role": "user", "content": "Explain linear recurrence in one line."}],
-            "stream": True
-        }
-        stream_req = urllib.request.Request(
+        payload = {"model": "dummy", "stream": True,
+                   "messages": [{"role": "user", "content": "hello"}]}
+        req = urllib.request.Request(
             f"http://127.0.0.1:{port}/v1/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "X-Weft-Adapter": "default"}
-        )
-
-        chunks_received = 0
-        saw_done = False
-        with urllib.request.urlopen(stream_req, timeout=5.0) as resp:
-            assert resp.status == 200
-            for line in resp:
-                decoded_line = line.decode("utf-8").strip()
-                if not decoded_line:
-                    continue
-                if decoded_line == "data: [DONE]":
-                    saw_done = True
-                    break
-                if decoded_line.startswith("data: "):
-                    chunks_received += 1
-                    chunk_json = json.loads(decoded_line[6:])
-                    assert "choices" in chunk_json
-
-        assert chunks_received > 0 or saw_done
-        print(f"[PASS] SSE streaming certified: {chunks_received} chunks received, saw_done={saw_done}")
-
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                raise AssertionError(f"expected 501, got {resp.status}")
+        except urllib.error.HTTPError as e:
+            assert e.code == 501, f"expected 501, got {e.code}"
+            body = e.read().decode("utf-8")
+            assert "not implemented" in body, body
     finally:
         proc.kill()
         proc.wait()
-
-if __name__ == "__main__":
-    test_native_server_sse_streaming()

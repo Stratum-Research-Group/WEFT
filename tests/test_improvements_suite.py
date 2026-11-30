@@ -3,7 +3,6 @@ import numpy as np
 from weft.mla_kv_cache import MLALowRankKVCache, MLAKVConfig
 from weft.speculative_cascade import SpeculativeVerificationEngine
 from weft.adapter_router import HierarchicalAdapterRouter
-from weft.multi_agent_council import MultiAgentCouncil
 from weft.self_repair_engine import InRegisterSelfRepairEngine
 
 def test_mla_low_rank_kv_cache():
@@ -32,13 +31,6 @@ def test_adapter_router_hierarchical():
     assert len(matches) > 0
     assert "adapter_id" in matches[0]
     assert "similarity_score" in matches[0]
-
-def test_multi_agent_council():
-    council = MultiAgentCouncil()
-    res = council.deliberate_consensus("Verify convergence of spectral radius under rank-1 SVD projections.")
-    assert "consensus" in res
-    assert "total_latency_ms" in res
-    assert len(res["stages"]) == 3
 
 def test_self_repair_engine():
     engine = InRegisterSelfRepairEngine()

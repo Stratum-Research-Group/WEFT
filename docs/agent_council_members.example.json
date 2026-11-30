@@ -1,0 +1,3 @@
+{"thinker":     {"name": "thinker-model",  "base_url": "http://127.0.0.1:8091", "max_tokens": 256},
+ "verifier":    {"name": "verifier-model", "base_url": "http://127.0.0.1:8092", "max_tokens": 160},
+ "synthesizer": {"name": "synth-model",    "base_url": "http://127.0.0.1:8093", "max_tokens": 256}}

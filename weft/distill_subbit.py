@@ -14,6 +14,30 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from weft.converter import factorize_linear_layer
 from weft.dataset_loader import download_wikitext2
 
+
+def make_trainable_subbit(module, device, base_rank=64, num_paths=1, itq_iterations=3):
+    """Factorize an nn.Linear into a WeftSubBitLinear whose continuous scales train.
+
+    FIX 16: the old pipeline created h/l/g as loose nn.Parameters and copied the
+    reconstructed weight into module.weight once, so the KD loop optimised
+    parameters no forward pass ever read (p.grad stayed None). This helper returns
+    a drop-in replacement module whose forward reads the scales directly
+    (WeftSubBitLinear.forward), so gradients actually reach them. The bitboards
+    stay frozen (requires_grad=False in WeftSubBitLinear).
+    """
+    orig_W = module.weight.data
+    subbit = factorize_linear_layer(
+        orig_W, base_rank=base_rank, adaptive_rank=False,
+        num_paths=num_paths, itq_iterations=itq_iterations,
+    ).to(device)
+    # Train scales in fp32; forward casts as needed.
+    for plist in (subbit.scale_h, subbit.scale_l, subbit.scale_g):
+        for i, p in enumerate(plist):
+            plist[i] = nn.Parameter(p.data.float().clone(), requires_grad=True)
+    if module.bias is not None and subbit.bias is not None:
+        subbit.bias.data.copy_(module.bias.data.to(device))
+    return subbit
+
 def distill_subbit_model(
     model_id: str = "Qwen/Qwen2.5-0.5B-Instruct",
     distill_steps: int = 15,
@@ -43,23 +67,20 @@ def distill_subbit_model(
     print("[*] Initializing Student Model with WEFT factorized projections...")
     student = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=torch.float16).to(device)
 
+    # Swap each projection for its factorized twin; the student forward now runs
+    # through the trainable scales (h/l/g) on every step.
     trainable_scales = []
     for layer in student.model.layers:
-        projs = [
-            layer.self_attn.q_proj, layer.self_attn.k_proj,
-            layer.self_attn.v_proj, layer.self_attn.o_proj,
-            layer.mlp.gate_proj, layer.mlp.up_proj, layer.mlp.down_proj
+        groups = [
+            (layer.self_attn, ["q_proj", "k_proj", "v_proj", "o_proj"]),
+            (layer.mlp, ["gate_proj", "up_proj", "down_proj"]),
         ]
-        for module in projs:
-            orig_W = module.weight.data
-            subbit = factorize_linear_layer(orig_W, base_rank=64, adaptive_rank=False, num_paths=1, itq_iterations=3)
-            # Make scales trainable parameters
-            h = nn.Parameter(subbit.scale_h[0].float().clone().to(device))
-            l = nn.Parameter(subbit.scale_l[0].float().clone().to(device))
-            g = nn.Parameter(subbit.scale_g[0].float().clone().to(device))
-            trainable_scales.extend([h, l, g])
-            rec_W = subbit.reconstruct_weight().to(orig_W.dtype).to(device)
-            module.weight.data.copy_(rec_W)
+        for parent, names in groups:
+            for name in names:
+                subbit = make_trainable_subbit(getattr(parent, name), device)
+                setattr(parent, name, subbit)
+                for plist in (subbit.scale_h, subbit.scale_l, subbit.scale_g):
+                    trainable_scales.extend(plist)
 
     optimizer = torch.optim.AdamW(trainable_scales, lr=lr)
 

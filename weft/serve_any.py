@@ -131,7 +131,7 @@ class UniversalSubBitModel(nn.Module):
                     h[b, s, tok_val % embed.in_features] = 1.0
                     h[b, s, (tok_val * 7 + 1) % embed.in_features] = 0.5
         else:
-            h = torch.randn(batch_size, seq_len, self.hidden_size, device=device)
+            raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")
 
         # 2. Iterate through all detected transformer blocks
         for l in range(self.detected_num_layers):

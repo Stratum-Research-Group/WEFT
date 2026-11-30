@@ -1,0 +1,2 @@
+[{"name":"member-a","base_url":"http://127.0.0.1:8091","max_tokens":48},
+ {"name":"member-b","base_url":"http://127.0.0.1:8092","max_tokens":48}]

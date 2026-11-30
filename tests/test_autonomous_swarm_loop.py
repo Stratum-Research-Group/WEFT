@@ -7,10 +7,6 @@ Validates:
 4. Lean 4 formal invariants status.
 """
 
-import urllib.request
-import urllib.parse
-import json
-import subprocess
 import pytest
 from weft.cognitive_loop_engine import CognitiveLoopEngine
 from weft.cognitive_flow import CognitiveStateMachine, CognitivePhase, Bottleneck
@@ -45,29 +41,10 @@ def test_self_healing_bottleneck_diagnosis():
     assert sm.task_clarity == 10
     assert sm.friction_level == 2
 
-def test_native_server_council_streaming():
-    url = "http://127.0.0.1:8091/v1/council/deliberate_stream"
-    data = json.dumps({"query": "Formal verification of Lean 4 active inference bounds"}).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    
-    try:
-        with urllib.request.urlopen(req, timeout=5) as response:
-            assert response.status == 200
-            content = response.read().decode("utf-8")
-            assert "data: " in content
-            assert "thesis" in content
-            assert "audit" in content
-            assert "consensus" in content
-            assert "[DONE]" in content
-    except Exception as e:
-        pytest.skip(f"Native server not reachable on 8091: {e}")
-
 if __name__ == "__main__":
     print("=== Running Autonomous Swarm Loop Tests ===")
     test_cognitive_loop_active_inference()
     print("[PASS] test_cognitive_loop_active_inference")
     test_self_healing_bottleneck_diagnosis()
     print("[PASS] test_self_healing_bottleneck_diagnosis")
-    test_native_server_council_streaming()
-    print("[PASS] test_native_server_council_streaming")
     print("=== All Autonomous Swarm Loop Tests Passed ===")

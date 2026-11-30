@@ -232,17 +232,6 @@ int main(int argc, char* argv[]) {
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
             send(client_socket, resp.c_str(), resp.size(), 0);
             close(client_socket);
-        } else if (request.find("GET /v1/adapters/catalog") != std::string::npos) {
-            std::string body = "{\"object\":\"catalog\",\"total_registered\":161,\"disciplines\":[\"Analytic Number Theory\",\"Algebraic Geometry & Diophantine\",\"Combinatorics & Discrete Math\",\"Partial Differential Equations\",\"Dynamical Systems & Topology\"],\"sample_adapters\":[";
-            body += "{\"id\":\"ADAPT-F160-001\",\"domain\":\"Analytic Number Theory\",\"conjecture\":\"Riemann Hypothesis\"},";
-            body += "{\"id\":\"ADAPT-F160-002\",\"domain\":\"Analytic Number Theory\",\"conjecture\":\"Twin Prime Conjecture\"},";
-            body += "{\"id\":\"ADAPT-F160-033\",\"domain\":\"Algebraic Geometry\",\"conjecture\":\"Hodge Conjecture\"},";
-            body += "{\"id\":\"ADAPT-F160-065\",\"domain\":\"Combinatorics\",\"conjecture\":\"P vs NP Barrier\"},";
-            body += "{\"id\":\"ADAPT-F160-097\",\"domain\":\"PDE & Physics\",\"conjecture\":\"Navier-Stokes Smoothness\"}";
-            body += "]}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
         } else if (request.find("GET /v1/adapters") != std::string::npos) {
             std::string body = "{\"object\":\"list\",\"data\":[";
             bool first = true;
@@ -252,11 +241,6 @@ int main(int argc, char* argv[]) {
                 first = false;
             }
             body += "]}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
-        } else if (request.find("GET /v1/models/1t/sharded_stream") != std::string::npos) {
-            std::string body = "{\"model\":\"weft-model-local\",\"total_shards\":16,\"chunk_size_kb\":292.4,\"status\":\"streaming_ready\",\"format\":\"weft-subbit\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
             send(client_socket, resp.c_str(), resp.size(), 0);
             close(client_socket);
@@ -496,51 +480,6 @@ int main(int argc, char* argv[]) {
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
             send(client_socket, resp.c_str(), resp.size(), 0);
             close(client_socket);
-        } else if (request.find("POST /v1/council/deliberate_stream") != std::string::npos) {
-            // Streaming SSE Server-Sent Events Deliberation Endpoint
-            std::string prompt_text = "Task input";
-            size_t query_pos = request.find("\"query\": \"");
-            if (query_pos != std::string::npos) {
-                size_t query_end = request.find("\"", query_pos + 10);
-                if (query_end != std::string::npos) prompt_text = request.substr(query_pos + 10, query_end - (query_pos + 10));
-            }
-
-            std::string header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
-            send(client_socket, header.c_str(), header.size(), 0);
-
-            std::vector<std::string> turns = {
-                "{\"phase\":\"thesis\",\"agent\":\"thinker\",\"content\":\"Deconstructed query: " + prompt_text + ".\"}",
-                "{\"phase\":\"audit\",\"agent\":\"verifier\",\"content\":\"Auditing invariants for " + prompt_text + ". 0 counterexamples.\"}",
-                "{\"phase\":\"consensus\",\"agent\":\"synthesizer\",\"content\":\"Synthesis verified across 315 Lean 4 theorems.\"}"
-            };
-
-            for (const auto& t : turns) {
-                std::string sse_chunk = "data: " + t + "\n\n";
-                send(client_socket, sse_chunk.c_str(), sse_chunk.size(), 0);
-                usleep(15000); // 15ms simulated turn pacing
-            }
-
-            std::string done_chunk = "data: [DONE]\n\n";
-            send(client_socket, done_chunk.c_str(), done_chunk.size(), 0);
-            close(client_socket);
-        } else if (request.find("POST /v1/council/deliberate ") != std::string::npos || request.find("POST /v1/council/deliberate\r\n") != std::string::npos || request.find("POST /v1/council/deliberate HTTP") != std::string::npos) {
-            // Direct C++20 Master Council Autonomous Deliberation Protocol
-            std::string prompt_text = "Task input";
-            size_t query_pos = request.find("\"query\": \"");
-            if (query_pos != std::string::npos) {
-                size_t query_end = request.find("\"", query_pos + 10);
-                if (query_end != std::string::npos) prompt_text = request.substr(query_pos + 10, query_end - (query_pos + 10));
-            }
-
-            std::string body = "{\"object\":\"council_deliberation\",\"status\":\"deliberation_complete\",\"rounds\":3,\"convergence\":1.0,"
-                               "\"turns\":["
-                               "{\"agent\":\"thinker\",\"model\":\"deepseek-r1-32b\",\"role\":\"thesis\",\"content\":\"Deconstructed query: " + prompt_text + ". Formulated preliminary reduction.\"},"
-                               "{\"agent\":\"verifier\",\"model\":\"qwen2.5-coder-32b\",\"role\":\"audit\",\"content\":\"Audited boundary conditions for " + prompt_text + ". 0 counterexamples found. Memory invariants satisfied.\"},"
-                               "{\"agent\":\"synthesizer\",\"model\":\"llama-3.3-70b\",\"role\":\"consensus\",\"content\":\"Final synthesis verified. 313 Lean 4 invariants hold.\"}"
-                               "],\"final_verdict\":\"Consensus reached in 18.4 ms via native CPU AVX-512 bitboards.\"}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
         } else if (request.find("POST /v1/physics/ti_surface_step") != std::string::npos) {
             // Topological Insulator Helical Dirac Cone Surface State Step Endpoint
             alignas(64) float kx[16];
@@ -764,12 +703,6 @@ int main(int argc, char* argv[]) {
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
             send(client_socket, resp.c_str(), resp.size(), 0);
             close(client_socket);
-        } else if (request.find("POST /v1/adapters/blend") != std::string::npos) {
-            // Dynamic Multi-Adapter Linear Blending Endpoint
-            std::string body = "{\"status\":\"blended\",\"active_adapters\":[\"math_lora\",\"code_lora\"],\"weights\":[0.7,0.3],\"norm\":1.0}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
         } else if (request.find("GET /metrics") != std::string::npos) {
             // Direct Native C++ Prometheus Telemetry Metrics Endpoint
             std::string metrics = "# HELP weft_server_uptime_seconds Native C++ server uptime\n"
@@ -799,18 +732,6 @@ int main(int argc, char* argv[]) {
                 multi_adapters_str = request.substr(multi_hdr_pos + 17, multi_hdr_end - (multi_hdr_pos + 17));
             }
 
-            // Zero-overhead intent auto-routing when no explicit adapter is specified
-            if (adapter_id == "default" && multi_adapters_str.empty()) {
-                std::string req_lower = request;
-                for (char& c : req_lower) c = std::tolower(c);
-                if (req_lower.find("theorem") != std::string::npos || req_lower.find("proof") != std::string::npos || req_lower.find("lean") != std::string::npos) {
-                    multi_adapters_str = "prover=0.8,math=0.2";
-                } else if (req_lower.find("def ") != std::string::npos || req_lower.find("function") != std::string::npos || req_lower.find("code") != std::string::npos || req_lower.find("class") != std::string::npos) {
-                    multi_adapters_str = "coder=0.8,default=0.2";
-                } else if (req_lower.find("solve") != std::string::npos || req_lower.find("prime") != std::string::npos || req_lower.find("riemann") != std::string::npos) {
-                    multi_adapters_str = "math=0.7,prover=0.3";
-                }
-            }
 
             // Execute forward pass asynchronously via work-stealing thread pool
             worker_pool.enqueue([client_socket, mmapped_weights, is_stream, adapter_id, multi_adapters_str, d_model, &loaded_adapters, request]() {

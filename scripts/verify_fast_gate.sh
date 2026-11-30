@@ -69,13 +69,32 @@ else
 fi
 
 echo -e "\n[5/5] Testing Socket Server & REST Endpoints..."
-./build/weft_native_server 8092 > /tmp/weft_native_server_test.log 2>&1 &
+# The old step ran ./build/weft_native_server, whose forward pass was fabricated, and
+# printed [PASS] even when the health grep failed. It now runs the truthful server
+# built by scripts/check_build.sh (step 0) on a dummy weights file and fails loudly.
+SERVER_BIN="${TMPDIR:-/tmp}/weft_server_check_build"
+DUMMY_MODEL="${TMPDIR:-/tmp}/weft_gate_dummy.weft"
+head -c 4096 /dev/zero > "$DUMMY_MODEL"
+"$SERVER_BIN" "$DUMMY_MODEL" 8092 > /tmp/weft_server_gate_test.log 2>&1 &
 SERVER_PID=$!
 sleep 1
 HEALTH=$(curl -s http://127.0.0.1:8092/health)
-kill $SERVER_PID
-echo "$HEALTH" | grep -q "healthy"
-echo "[PASS] Native C++20 Socket server health check passed."
+CHAT_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8092/v1/chat/completions -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"ping"}]}')
+COUNCIL_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8092/v1/council/deliberate -H 'Content-Type: application/json' -d '{"query":"ping"}')
+kill $SERVER_PID 2>/dev/null || true
+if ! echo "$HEALTH" | grep -q "healthy"; then
+    echo "[FAIL] weft-server health check failed: $HEALTH"
+    exit 1
+fi
+if [ "$CHAT_CODE" != "501" ]; then
+    echo "[FAIL] /v1/chat/completions must be an honest 501 until the forward pass lands, got $CHAT_CODE"
+    exit 1
+fi
+if [ "$COUNCIL_CODE" != "404" ]; then
+    echo "[FAIL] fabricated council endpoint must stay removed (404), got $COUNCIL_CODE"
+    exit 1
+fi
+echo "[PASS] weft-server healthy, chat is an honest 501, fabricated council endpoint is 404."
 
 if [ "$CI_MODE" = false ]; then
     echo -e "\n[6/6] Executing Complete Architecture & Regression Suite Smoke Check..."

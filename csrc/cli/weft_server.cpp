@@ -26,6 +26,15 @@
 #include "../include/bpe_trie.h"
 #include "weft_py_proxy.h"
 #include "weft_native_engine.h"
+#include "weft_chat_template.h"
+
+struct TokCodec : weft_native::TextCodec {  // O11 option B step 4: C++ tokenizer behind WEFT_TOKENIZER=<dir>
+    weft_tok::Tokenizer tk;
+    std::vector<int> encode(const std::string& t, bool add_special) const override { return tk.encode(t, add_special); }
+    std::string decode(const std::vector<int>& ids) const override { return tk.decode(ids, true); }
+    std::string render_chat(const weft_lf::Json& m) const override { return weft_tok::render_chat(tk, m, true); }
+    std::vector<int> stop_ids() const override { auto it = tk.tok_to_id.find(tk.eos_token); return it == tk.tok_to_id.end() ? std::vector<int>{} : std::vector<int>{it->second}; }
+};
 #include "csrc/microkernel/weft_microkernel_specs.h"
 #include "csrc/avx512/vnni_gemv.h"
 #include "csrc/avx512/bf16_gemv.h"
@@ -177,10 +186,16 @@ int main(int argc, char* argv[]) {
         try {
             g_native = new weft_native::Engine();
             g_native->load(model_path);
+            if (const char* td = std::getenv("WEFT_TOKENIZER"); td != nullptr && td[0] != '\0') {
+                auto codec = std::make_unique<TokCodec>();
+                codec->tk.load(td);
+                g_native->set_codec(std::move(codec));
+                std::cout << "[NATIVE] tokenizer loaded from " << td << std::endl;
+            }
             std::cout << "[NATIVE] loaded " << model_path << ": " << g_native->lm.model.cfg.layers << " layers, hidden "
                       << g_native->lm.model.cfg.hidden << ", vocab " << g_native->lm.model.cfg.vocab << " (greedy, token ids in/out)" << std::endl;
         } catch (const std::exception& ex) {
-            std::cerr << "[ERROR] WEFT_NATIVE=1 but the model could not be loaded by the C++ reader: " << ex.what() << std::endl;
+            std::cerr << "[ERROR] WEFT_NATIVE=1 but the model could not be loaded by the C++ reader/tokenizer: " << ex.what() << std::endl;
             return 1;
         }
     }

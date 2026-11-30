@@ -13,9 +13,10 @@ namespace weft_native {
 
 struct TextCodec {  // implemented by the tokenizer in step 4
     virtual ~TextCodec() = default;
-    virtual std::vector<int> encode(const std::string& text) const = 0;
+    virtual std::vector<int> encode(const std::string& text, bool add_special) const = 0;
     virtual std::string decode(const std::vector<int>& ids) const = 0;
-    virtual std::string render_chat(const weft_lf::Json& messages) const = 0;  // chat template -> prompt text
+    virtual std::string render_chat(const weft_lf::Json& messages) const = 0;  // chat template -> prompt text (bos included)
+    virtual std::vector<int> stop_ids() const = 0;                              // tokenizer eos id(s)
 };
 
 struct Engine {
@@ -25,6 +26,10 @@ struct Engine {
     std::unique_ptr<TextCodec> codec;  // null until step 4
     std::mutex mu;
 
+    void set_codec(std::unique_ptr<TextCodec> c) {  // tokenizer eos ids also stop generation
+        codec = std::move(c);
+        for (int id : codec->stop_ids()) if (std::find(eos.begin(), eos.end(), id) == eos.end()) eos.push_back(id);
+    }
     void load(const std::string& path) {
         model_path = path;
         lm = weft_lf::load_weft_model(path);
@@ -60,7 +65,31 @@ struct Engine {
     }
 };
 
-inline std::string json_escape(const std::string& s) {
+// Invalid UTF-8 (partial byte tokens from a sampled model) becomes U+FFFD, one per maximal invalid subpart,
+// matching Python errors="replace" / Rust from_utf8_lossy, so responses are always valid JSON text.
+inline std::string utf8_sanitize(const std::string& s) {
+    std::string r; size_t i = 0, n = s.size();
+    while (i < n) {
+        unsigned char c = s[i];
+        if (c < 0x80) { r += (char)c; ++i; continue; }
+        int len = 0; unsigned char lo = 0x80, hi = 0xBF;
+        if (c >= 0xC2 && c <= 0xDF) len = 2;
+        else if (c >= 0xE0 && c <= 0xEF) { len = 3; if (c == 0xE0) lo = 0xA0; if (c == 0xED) hi = 0x9F; }
+        else if (c >= 0xF0 && c <= 0xF4) { len = 4; if (c == 0xF0) lo = 0x90; if (c == 0xF4) hi = 0x8F; }
+        if (!len) { r += "\xEF\xBF\xBD"; ++i; continue; }
+        size_t j = i + 1; int k = 1; bool ok = true;
+        for (; k < len; ++k, ++j) {
+            if (j >= n) { ok = false; break; }
+            unsigned char d = s[j]; unsigned char l2 = (k == 1) ? lo : 0x80, h2 = (k == 1) ? hi : 0xBF;
+            if (d < l2 || d > h2) { ok = false; break; }
+        }
+        if (ok) { r.append(s, i, len); i += len; } else { r += "\xEF\xBF\xBD"; i = j; }
+    }
+    return r;
+}
+
+inline std::string json_escape(const std::string& raw) {
+    const std::string s = utf8_sanitize(raw);
     std::string r; for (unsigned char c : s) { if (c == '"' || c == '\\') { r += '\\'; r += c; } else if (c == '\n') r += "\\n"; else if (c < 0x20) { char b[8]; snprintf(b, 8, "\\u%04x", c); r += b; } else r += c; } return r; }
 
 inline void reply(int sock, int code, const char* status, const std::string& body) {
@@ -81,10 +110,10 @@ inline void handle(Engine& eng, int sock, const std::string& request) {
         if (const weft_lf::Json* p = j.get("prompt_ids")) {
             for (auto& x : p->a) prompt.push_back((int)x.n);
         } else if (eng.codec) {
-            if (const weft_lf::Json* msgs = j.get("messages")) prompt = eng.codec->encode(eng.codec->render_chat(*msgs));
-            else if (const weft_lf::Json* t = j.get("prompt")) prompt = eng.codec->encode(t->s);
+            if (const weft_lf::Json* msgs = j.get("messages")) prompt = eng.codec->encode(eng.codec->render_chat(*msgs), false);
+            else if (const weft_lf::Json* t = j.get("prompt")) prompt = eng.codec->encode(t->s, true);
         } else {
-            reply(sock, 501, "Not Implemented", "{\"error\":\"native engine has no tokenizer yet: send \\\"prompt_ids\\\" (array of token ids); the response carries token_ids\"}\n");
+            reply(sock, 501, "Not Implemented", "{\"error\":\"no tokenizer loaded: set WEFT_TOKENIZER=<dir with tokenizer.json> or send prompt_ids (array of token ids)\"}\n");
             return;
         }
         if (prompt.empty()) { reply(sock, 400, "Bad Request", "{\"error\":\"empty prompt\"}\n"); return; }
@@ -94,9 +123,12 @@ inline void handle(Engine& eng, int sock, const std::string& request) {
         std::string finish; double pf = 0, dc = 0;
         std::vector<int> out = eng.generate(prompt, max_new, !ign, finish, &pf, &dc);
         std::ostringstream o;
-        o << "{\"object\":\"text_completion\",\"model\":\"" << json_escape(eng.model_path) << "\",\"choices\":[{\"index\":0,\"token_ids\":[";
+        const bool is_chat = request.compare(0, 24, "POST /v1/chat/completion") == 0;
+        o << "{\"object\":\"" << (is_chat ? "chat.completion" : "text_completion") << "\",\"model\":\"" << json_escape(eng.model_path) << "\",\"choices\":[{\"index\":0,\"token_ids\":[";
         for (size_t i = 0; i < out.size(); ++i) o << (i ? "," : "") << out[i];
-        o << "],\"text\":";
+        o << "],";
+        if (is_chat && eng.codec) o << "\"message\":{\"role\":\"assistant\",\"content\":\"" << json_escape(eng.codec->decode(out)) << "\"},";
+        o << "\"text\":";
         if (eng.codec) o << "\"" << json_escape(eng.codec->decode(out)) << "\""; else o << "null";
         o << ",\"finish_reason\":\"" << finish << "\"}],\"usage\":{\"prompt_tokens\":" << prompt.size() << ",\"completion_tokens\":" << out.size()
           << "},\"timing\":{\"prefill_s\":" << pf << ",\"decode_s\":" << dc << ",\"decode_tok_per_s\":" << (dc > 0 ? out.size() / dc : 0.0) << "}}\n";

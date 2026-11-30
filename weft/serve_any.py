@@ -11,6 +11,7 @@ from typing import Dict, Any, List, Optional, Tuple
 import os
 import re
 import math
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -61,6 +62,9 @@ class UniversalSubBitModel(nn.Module):
         self.shard_paths = shards
         self.layers: nn.ModuleDict = nn.ModuleDict()
         self.layer_metadata: Dict[str, Dict[str, Any]] = {}
+        # Dense fp16 tensors stored raw in the container (embeddings, lm_head, norms, 1D weights).
+        self.dense: Dict[str, torch.Tensor] = {}
+        self.dense_shards: Dict[str, str] = {}
         self.detected_num_layers = 0
         self.hidden_size = 0
         self.vocab_size = 0
@@ -72,6 +76,19 @@ class UniversalSubBitModel(nn.Module):
             if not os.path.exists(shard_path):
                 raise FileNotFoundError(f"Sub-bit shard file not found: {shard_path}")
             container = WeftModelContainer.load(shard_path)
+            for dense_name, arr in container.dense.items():
+                self.dense[dense_name] = torch.from_numpy(np.asarray(arr)).float()
+                self.dense_shards[dense_name] = os.path.basename(shard_path)
+            # Tied tensors (e.g. lm_head aliased to embed_tokens) are recorded in metadata,
+            # not stored twice; materialize the alias so lookups find it.
+            for tied_name, source_name in container.metadata.get("tied_tensors", {}).items():
+                if source_name in self.dense and tied_name not in self.dense:
+                    self.dense[tied_name] = self.dense[source_name]
+                    self.dense_shards[tied_name] = os.path.basename(shard_path)
+            embed_arr = container.dense.get("model.embed_tokens.weight")
+            if embed_arr is not None and len(embed_arr.shape) == 2:
+                self.vocab_size = max(self.vocab_size, int(embed_arr.shape[0]))
+                self.hidden_size = max(self.hidden_size, int(embed_arr.shape[1]))
             for tensor_name in container.tensors.keys():
                 layer = container.get_subbit_linear(tensor_name)
                 sanitized_name = tensor_name.replace(".", "_")
@@ -101,11 +118,47 @@ class UniversalSubBitModel(nn.Module):
     def get_layer(self, original_name: str) -> Optional[WeftSubBitLinear]:
         meta = self.layer_metadata.get(original_name)
         if meta is None:
+            # The converter registers factorized layers without the ".weight" suffix
+            # (layer_name = key[:-len(".weight")]); accept either spelling.
+            if original_name.endswith(".weight"):
+                meta = self.layer_metadata.get(original_name[: -len(".weight")])
+            else:
+                meta = self.layer_metadata.get(original_name + ".weight")
+        if meta is None:
             return None
         sanitized = meta["sanitized_name"]
         if sanitized in self.layers:
             return self.layers[sanitized]
         return None
+
+    def get_dense(self, name: str) -> Optional[torch.Tensor]:
+        """Returns a raw dense (fp16-stored) tensor as float32, or None."""
+        return self.dense.get(name)
+
+    @staticmethod
+    def _rms_norm(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:
+        var = torch.mean(x ** 2, dim=-1, keepdim=True)
+        return x * torch.rsqrt(var + eps) * weight.to(device=x.device, dtype=x.dtype)
+
+    @staticmethod
+    def _align_kv_heads(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """
+        Repeats K/V heads so their last dim matches Q's (GQA/MQA converted models).
+        No-op for MHA (equal dims). Head dim is inferred from common sizes; if nothing
+        fits, tensors pass through and the attention matmul raises a clear error.
+        """
+        dq, dk = q.shape[-1], k.shape[-1]
+        if dq == dk:
+            return q, k, v
+        for hd in (256, 128, 96, 64, 32):
+            if dq % hd == 0 and dk % hd == 0:
+                nq, nk = dq // hd, dk // hd
+                if nk > 0 and nq % nk == 0:
+                    rep = nq // nk
+                    k = k.reshape(*k.shape[:-1], nk, hd).repeat_interleave(rep, dim=-2).reshape(*k.shape[:-1], dq)
+                    v = v.reshape(*v.shape[:-1], nk, hd).repeat_interleave(rep, dim=-2).reshape(*v.shape[:-1], dq)
+                    return q, k, v
+        return q, k, v
 
     def forward(
         self,
@@ -120,9 +173,15 @@ class UniversalSubBitModel(nn.Module):
         batch_size, seq_len = input_ids.shape
         new_kv_cache = {} if kv_cache is None else kv_cache
 
-        # 1. Embedding lookup or projection
+        # 1. Embedding lookup or projection.
+        # Converted containers store embed_tokens raw in container.dense: do a real table
+        # lookup. The synthetic projection below is only a fallback for legacy containers
+        # that factorized the embedding into container.tensors.
+        dense_embed = self.get_dense("model.embed_tokens.weight")
         embed = self.get_layer("model.embed_tokens.weight")
-        if embed is not None:
+        if dense_embed is not None:
+            h = dense_embed.to(device)[input_ids]
+        elif embed is not None:
             # Sub-bit embedding projection
             h = torch.zeros(batch_size, seq_len, embed.in_features, device=device)
             for b in range(batch_size):
@@ -149,9 +208,12 @@ class UniversalSubBitModel(nn.Module):
 
             # Self-Attention Block
             if q_proj is not None and k_proj is not None and v_proj is not None:
-                q = q_proj(h)  # [B, S, D_q]
-                k = k_proj(h)  # [B, S, D_k]
-                v = v_proj(h)  # [B, S, D_v]
+                attn_norm = self.get_dense(f"{prefix}input_layernorm.weight")
+                h_attn = self._rms_norm(h, attn_norm) if attn_norm is not None else h
+                q = q_proj(h_attn)  # [B, S, D_q]
+                k = k_proj(h_attn)  # [B, S, D_k]
+                v = v_proj(h_attn)  # [B, S, D_v]
+                q, k, v = self._align_kv_heads(q, k, v)
 
                 # KV Cache update
                 if l in new_kv_cache:
@@ -176,21 +238,35 @@ class UniversalSubBitModel(nn.Module):
             # MLP Block (SwiGLU)
             if gate_proj is not None and up_proj is not None:
                 mlp_residual = h
-                g = F.silu(gate_proj(h))
-                u = up_proj(h)
+                mlp_norm = self.get_dense(f"{prefix}post_attention_layernorm.weight")
+                h_mlp = self._rms_norm(h, mlp_norm) if mlp_norm is not None else h
+                g = F.silu(gate_proj(h_mlp))
+                u = up_proj(h_mlp)
                 mlp_act = g * u
                 if down_proj is not None:
                     h = mlp_residual + down_proj(mlp_act)
                 else:
                     h = mlp_residual + mlp_act
 
-        # 3. Output LM Head projection
-        lm_head = self.get_layer("lm_head.weight")
-        if lm_head is None:
-            lm_head = embed
+        # 3. Final norm, then output LM Head projection.
+        # Converted containers store model.norm and lm_head raw in container.dense
+        # (lm_head may be a tied alias of embed_tokens, materialized at load time).
+        final_norm = self.get_dense("model.norm.weight")
+        if final_norm is not None:
+            h = self._rms_norm(h, final_norm)
 
-        if lm_head is not None:
-            logits = lm_head(h)  # [B, S, vocab_size]
+        dense_head = self.get_dense("lm_head.weight")
+        lm_head = self.get_layer("lm_head.weight")
+
+        if dense_head is not None:
+            logits = torch.matmul(h, dense_head.to(device).t())  # [B, S, vocab_size]
+        elif lm_head is not None:
+            logits = lm_head(h)
+        elif dense_embed is not None:
+            # Tied-embedding head (e.g. Gemma): project with the embedding table.
+            logits = torch.matmul(h, dense_embed.to(device).t())
+        elif embed is not None:
+            logits = embed(h)
         else:
             logits = h
 
@@ -237,6 +313,7 @@ class UniversalSubBitModel(nn.Module):
             "total_bits": total_bits,
             "effective_bpw": effective_bpw,
             "compression_ratio": (total_params * 16) / max(total_bits, 1),
+            "dense_tensors": len(self.dense),
             "loaded_shards": [os.path.basename(p) for p in self.shard_paths],
         }
 

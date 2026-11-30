@@ -1,0 +1,26 @@
+diff --git a/scripts/generate_model_certificates.py b/scripts/generate_model_certificates.py
+index 81d8c5f..040da8a 100644
+--- a/scripts/generate_model_certificates.py
++++ b/scripts/generate_model_certificates.py
+@@ -34,7 +34,7 @@ def generate_certificates():
+             "lean4_theorems_verified": None,  # not computed by this script; was a hardcoded 323
+             "formal_suite_status": "NOT_CHECKED_BY_THIS_SCRIPT",
+             "mathematical_monograph": "Stratum Research Group Monograph Series #126-#131",
+-            "signed_by": "Nicholas Charles Mynhardt (cert@stratum.org)"
++            "signed_by": "unsigned_draft"
+         }
+ 
+         cert_file = STAGING_DIR / f"{m.stem}.cert.json"
+diff --git a/scripts/pipeline_subbit_expansion.py b/scripts/pipeline_subbit_expansion.py
+index 930426a..4012cc2 100755
+--- a/scripts/pipeline_subbit_expansion.py
++++ b/scripts/pipeline_subbit_expansion.py
+@@ -554,7 +554,7 @@ def certify_and_register(target_dir: Path, model_key: str, spec: dict, created_s
+         "primary_shard_sha256": shard_hash,
+         "mmap_alignment": "64-byte POSIX AVX-512 aligned",
+         "timestamp": time.time(),
+-        "signed_by": "Stratum Research Group • Nicholas Charles Mynhardt"
++        "signed_by": "unsigned_draft"
+     }
+ 
+     with open(cert_path, "w", encoding="utf-8") as cf:

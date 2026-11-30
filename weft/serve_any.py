@@ -29,22 +29,20 @@ class RMSNorm(nn.Module):
         return x * torch.rsqrt(var + self.eps) * self.weight
 
 
-def apply_rotary_emb(x: torch.Tensor, seq_len: int) -> torch.Tensor:
+def apply_rotary_emb(x: torch.Tensor, seq_len: int, theta: float = 10000.0, offset: int = 0) -> torch.Tensor:
     """
-    Applies rotary positional embeddings to query/key tensors.
-    x shape: [batch, heads, seq_len, head_dim]
+    Rotary positional embeddings (HF rotate-half convention).
+    x shape: [batch, heads, seq_len, head_dim]; positions are offset..offset+seq_len-1.
     """
     dim = x.shape[-1]
     device = x.device
     dtype = x.dtype
-    inv_freq = 1.0 / (10000.0 ** (torch.arange(0, dim, 2, device=device).float() / dim))
-    t = torch.arange(seq_len, device=device).float()
+    inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device).float() / dim))
+    t = torch.arange(offset, offset + seq_len, device=device).float()
     freqs = torch.outer(t, inv_freq)
     emb = torch.cat((freqs, freqs), dim=-1)
     cos = emb.cos().to(dtype)
     sin = emb.sin().to(dtype)
-
-    # rotate half
     x1 = x[..., :dim // 2]
     x2 = x[..., dim // 2:]
     x_rot = torch.cat((-x2, x1), dim=-1)
@@ -65,6 +63,8 @@ class UniversalSubBitModel(nn.Module):
         # Dense fp16 tensors stored raw in the container (embeddings, lm_head, norms, 1D weights).
         self.dense: Dict[str, torch.Tensor] = {}
         self.dense_shards: Dict[str, str] = {}
+        self.config: Dict[str, Any] = {}
+        self._arch_cache = None
         self.detected_num_layers = 0
         self.hidden_size = 0
         self.vocab_size = 0
@@ -76,6 +76,8 @@ class UniversalSubBitModel(nn.Module):
             if not os.path.exists(shard_path):
                 raise FileNotFoundError(f"Sub-bit shard file not found: {shard_path}")
             container = WeftModelContainer.load(shard_path)
+            if not self.config:
+                self.config = dict(container.metadata)
             for dense_name, arr in container.dense.items():
                 self.dense[dense_name] = torch.from_numpy(np.asarray(arr)).float()
                 self.dense_shards[dense_name] = os.path.basename(shard_path)
@@ -160,29 +162,88 @@ class UniversalSubBitModel(nn.Module):
                     return q, k, v
         return q, k, v
 
+    # ------------------------------------------------------------------
+    # Architecture config (read from the container metadata = HF config.json)
+    # ------------------------------------------------------------------
+    def _arch(self) -> Dict[str, Any]:
+        """Resolved architecture parameters; every default is the Llama/Qwen one."""
+        if getattr(self, "_arch_cache", None) is not None:
+            return self._arch_cache
+        cfg = dict(self.config)
+        if isinstance(cfg.get("text_config"), dict):  # multimodal wrappers (Gemma 3/4)
+            cfg = {**cfg, **cfg["text_config"]}
+        name = " ".join(
+            str(x).lower()
+            for x in [cfg.get("model_type", ""), cfg.get("architecture", ""), cfg.get("arch", "")]
+            + list(cfg.get("architectures", []) or [])
+        )
+        is_gemma = "gemma" in name
+        hidden = int(cfg.get("hidden_size") or self.hidden_size)
+        heads = cfg.get("num_attention_heads")
+        kv_heads = cfg.get("num_key_value_heads") or heads
+        head_dim = cfg.get("head_dim") or (hidden // heads if heads else None)
+        act = str(cfg.get("hidden_activation") or cfg.get("hidden_act") or ("gelu_pytorch_tanh" if is_gemma else "silu")).lower()
+        qpas = cfg.get("query_pre_attn_scalar")
+        self._arch_cache = {
+            "is_gemma": is_gemma,
+            "hidden": hidden,
+            "num_heads": int(heads) if heads else None,
+            "num_kv_heads": int(kv_heads) if kv_heads else None,
+            "head_dim": int(head_dim) if head_dim else None,
+            "rope_theta": float(cfg.get("rope_theta") or 10000.0),
+            "eps": float(cfg.get("rms_norm_eps") or 1e-6),
+            # Gemma RMSNorm multiplies by (1 + w), Llama/Qwen by w.
+            "norm_offset": 1.0 if is_gemma else 0.0,
+            "embed_scale": math.sqrt(hidden) if is_gemma else 1.0,
+            "gelu": "gelu" in act,
+            "attn_scale": (float(qpas) ** -0.5) if qpas else None,
+            "from_config": heads is not None,
+        }
+        return self._arch_cache
+
+    def _heads(self, q_dim: int, k_dim: int) -> Tuple[int, int, int]:
+        """(num_heads, num_kv_heads, head_dim). Uses config; falls back to shape inference."""
+        a = self._arch()
+        hd = a["head_dim"]
+        nh, nkv = a["num_heads"], a["num_kv_heads"]
+        if hd and nh and nkv and nh * hd == q_dim and nkv * hd == k_dim:
+            return nh, nkv, hd
+        for hd in (256, 128, 96, 64, 32):  # no/unsuitable config: infer from shapes
+            if q_dim % hd == 0 and k_dim % hd == 0 and (q_dim // hd) % (k_dim // hd) == 0:
+                return q_dim // hd, k_dim // hd, hd
+        raise RuntimeError(f"cannot infer head layout for q_dim={q_dim}, k_dim={k_dim}; config lacks num_attention_heads/head_dim")
+
+    def _norm(self, x: torch.Tensor, name: str) -> torch.Tensor:
+        w = self.get_dense(name)
+        if w is None:
+            return x
+        a = self._arch()
+        return self._rms_norm(x, w + a["norm_offset"], a["eps"])
+
     def forward(
         self,
         input_ids: torch.Tensor,
         kv_cache: Optional[Dict[int, Tuple[torch.Tensor, torch.Tensor]]] = None,
     ) -> Tuple[torch.Tensor, Dict[int, Tuple[torch.Tensor, torch.Tensor]]]:
         """
-        Executes a complete multi-layer forward pass through all loaded blocks.
-        Returns: (logits, updated_kv_cache)
+        Complete multi-layer forward pass with causal attention, RoPE, config-driven
+        norm eps / head layout, and Gemma (1+w) norms. Returns (logits, kv_cache).
+        kv_cache holds un-repeated K/V per layer, shape [B, kv_heads, T, head_dim],
+        with RoPE already applied; pass it back with only the NEW tokens as input_ids.
         """
+        a = self._arch()
         device = input_ids.device
         batch_size, seq_len = input_ids.shape
         new_kv_cache = {} if kv_cache is None else kv_cache
+        past = 0
+        if new_kv_cache:
+            past = int(next(iter(new_kv_cache.values()))[0].shape[2])
 
-        # 1. Embedding lookup or projection.
-        # Converted containers store embed_tokens raw in container.dense: do a real table
-        # lookup. The synthetic projection below is only a fallback for legacy containers
-        # that factorized the embedding into container.tensors.
         dense_embed = self.get_dense("model.embed_tokens.weight")
         embed = self.get_layer("model.embed_tokens.weight")
         if dense_embed is not None:
-            h = dense_embed.to(device)[input_ids]
+            h = dense_embed.to(device)[input_ids] * a["embed_scale"]
         elif embed is not None:
-            # Sub-bit embedding projection
             h = torch.zeros(batch_size, seq_len, embed.in_features, device=device)
             for b in range(batch_size):
                 for s in range(seq_len):
@@ -192,84 +253,89 @@ class UniversalSubBitModel(nn.Module):
         else:
             raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")
 
-        # 2. Iterate through all detected transformer blocks
+        # causal mask: query i (absolute past+i) sees keys 0..past+i
+        total = past + seq_len
+        mask = torch.ones(seq_len, total, dtype=torch.bool, device=device).tril(diagonal=past)
+
         for l in range(self.detected_num_layers):
             prefix = f"model.layers.{l}."
             q_proj = self.get_layer(f"{prefix}self_attn.q_proj.weight")
             k_proj = self.get_layer(f"{prefix}self_attn.k_proj.weight")
             v_proj = self.get_layer(f"{prefix}self_attn.v_proj.weight")
             o_proj = self.get_layer(f"{prefix}self_attn.o_proj.weight")
-
             gate_proj = self.get_layer(f"{prefix}mlp.gate_proj.weight")
             up_proj = self.get_layer(f"{prefix}mlp.up_proj.weight")
             down_proj = self.get_layer(f"{prefix}mlp.down_proj.weight")
 
+            # Gemma2/3 layout has 4 norms; Llama/Qwen/Gemma1 have 2.
+            four_norm = self.get_dense(f"{prefix}pre_feedforward_layernorm.weight") is not None
+
             residual = h
-
-            # Self-Attention Block
             if q_proj is not None and k_proj is not None and v_proj is not None:
-                attn_norm = self.get_dense(f"{prefix}input_layernorm.weight")
-                h_attn = self._rms_norm(h, attn_norm) if attn_norm is not None else h
-                q = q_proj(h_attn)  # [B, S, D_q]
-                k = k_proj(h_attn)  # [B, S, D_k]
-                v = v_proj(h_attn)  # [B, S, D_v]
-                q, k, v = self._align_kv_heads(q, k, v)
+                h_attn = self._norm(h, f"{prefix}input_layernorm.weight")
+                q = q_proj(h_attn)
+                k = k_proj(h_attn)
+                v = v_proj(h_attn)
+                nh, nkv, hd = self._heads(q.shape[-1], k.shape[-1])
+                q = q.view(batch_size, seq_len, nh, hd).transpose(1, 2)
+                k = k.view(batch_size, seq_len, nkv, hd).transpose(1, 2)
+                v = v.view(batch_size, seq_len, nkv, hd).transpose(1, 2)
+                qn = self.get_dense(f"{prefix}self_attn.q_norm.weight")
+                kn = self.get_dense(f"{prefix}self_attn.k_norm.weight")
+                if qn is not None:
+                    q = self._rms_norm(q, qn + a["norm_offset"], a["eps"])
+                if kn is not None:
+                    k = self._rms_norm(k, kn + a["norm_offset"], a["eps"])
+                q = apply_rotary_emb(q, seq_len, a["rope_theta"], past)
+                k = apply_rotary_emb(k, seq_len, a["rope_theta"], past)
 
-                # KV Cache update
                 if l in new_kv_cache:
-                    cached_k, cached_v = new_kv_cache[l]
-                    k = torch.cat([cached_k, k], dim=1)
-                    v = torch.cat([cached_v, v], dim=1)
+                    ck, cv = new_kv_cache[l]
+                    k = torch.cat([ck, k], dim=2)
+                    v = torch.cat([cv, v], dim=2)
                 new_kv_cache[l] = (k, v)
 
-                # Scaled dot-product attention
-                scale = 1.0 / math.sqrt(q.shape[-1])
-                attn_weights = torch.matmul(q, k.transpose(-1, -2)) * scale
-                attn_probs = F.softmax(attn_weights, dim=-1)
-                attn_out = torch.matmul(attn_probs, v)
-
-                if o_proj is not None:
-                    h = residual + o_proj(attn_out)
-                else:
-                    h = residual + attn_out
+                rep = nh // nkv
+                kk = k.repeat_interleave(rep, dim=1) if rep > 1 else k
+                vv = v.repeat_interleave(rep, dim=1) if rep > 1 else v
+                scale = a["attn_scale"] or (1.0 / math.sqrt(hd))
+                w = torch.matmul(q, kk.transpose(-1, -2)) * scale
+                w = w.masked_fill(~mask, float("-inf"))
+                attn_out = torch.matmul(F.softmax(w, dim=-1), vv)
+                attn_out = attn_out.transpose(1, 2).reshape(batch_size, seq_len, nh * hd)
+                attn_out = o_proj(attn_out) if o_proj is not None else attn_out
+                if four_norm:
+                    attn_out = self._norm(attn_out, f"{prefix}post_attention_layernorm.weight")
+                h = residual + attn_out
             else:
                 h = residual
 
-            # MLP Block (SwiGLU)
             if gate_proj is not None and up_proj is not None:
                 mlp_residual = h
-                mlp_norm = self.get_dense(f"{prefix}post_attention_layernorm.weight")
-                h_mlp = self._rms_norm(h, mlp_norm) if mlp_norm is not None else h
-                g = F.silu(gate_proj(h_mlp))
-                u = up_proj(h_mlp)
-                mlp_act = g * u
-                if down_proj is not None:
-                    h = mlp_residual + down_proj(mlp_act)
-                else:
-                    h = mlp_residual + mlp_act
+                pre = f"{prefix}pre_feedforward_layernorm.weight" if four_norm else f"{prefix}post_attention_layernorm.weight"
+                h_mlp = self._norm(h, pre)
+                gp = gate_proj(h_mlp)
+                g = F.gelu(gp, approximate="tanh") if a["gelu"] else F.silu(gp)
+                mlp_out = g * up_proj(h_mlp)
+                mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
+                if four_norm:
+                    mlp_out = self._norm(mlp_out, f"{prefix}post_feedforward_layernorm.weight")
+                h = mlp_residual + mlp_out
 
-        # 3. Final norm, then output LM Head projection.
-        # Converted containers store model.norm and lm_head raw in container.dense
-        # (lm_head may be a tied alias of embed_tokens, materialized at load time).
-        final_norm = self.get_dense("model.norm.weight")
-        if final_norm is not None:
-            h = self._rms_norm(h, final_norm)
+        h = self._norm(h, "model.norm.weight")
 
         dense_head = self.get_dense("lm_head.weight")
         lm_head = self.get_layer("lm_head.weight")
-
         if dense_head is not None:
-            logits = torch.matmul(h, dense_head.to(device).t())  # [B, S, vocab_size]
+            logits = torch.matmul(h, dense_head.to(device).t())
         elif lm_head is not None:
             logits = lm_head(h)
         elif dense_embed is not None:
-            # Tied-embedding head (e.g. Gemma): project with the embedding table.
             logits = torch.matmul(h, dense_embed.to(device).t())
         elif embed is not None:
             logits = embed(h)
         else:
             logits = h
-
         return logits, new_kv_cache
 
     def generate_step(self, token_ids: torch.Tensor, top_k: int = 50) -> torch.Tensor:

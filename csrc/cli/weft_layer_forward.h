@@ -3,8 +3,10 @@
 // causal GQA with KV cache, SwiGLU/GeGLU, optional Gemma four-norm layout, tied lm_head.
 // Linear weights sit behind the Linear interface so the sub-bit kernels can replace DenseLinear
 // in the next step once this loop is verified against the Python dumps.
-// Not implemented: Gemma sliding window, logit soft-capping, MoE/MLA, per-layer inputs.
+// Gemma2 sliding-window attention and attention/final logit soft-capping are implemented (step 7).
+// Not implemented: MoE/MLA, per-layer inputs, Gemma3 local rope base.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -24,6 +26,8 @@ struct Config {
     int hidden = 0, heads = 0, kv_heads = 0, head_dim = 0, layers = 0, vocab = 0;
     double rope_theta = 10000.0, eps = 1e-6, norm_offset = 0.0, embed_scale = 1.0, attn_scale = 0.0;
     bool gelu = false;
+    int sliding_window = 0;                 // Gemma2/3: window for layers flagged sliding (0 = none)
+    double attn_softcap = 0.0, final_softcap = 0.0;  // tanh soft-caps (0 = off)
 };
 
 struct Linear {  // y[out] = W[out,in] * x[in]
@@ -61,6 +65,7 @@ struct DenseLinear : Linear {
 
 struct LayerWeights {
     std::unique_ptr<Linear> q, k, v, o, gate, up, down;
+    bool sliding = false;
     std::vector<float> input_ln, post_attn_ln, pre_ff_ln, post_ff_ln, q_norm, k_norm;  // empty = absent
 };
 
@@ -148,20 +153,23 @@ inline Matrix forward(const Model& m, const std::vector<int>& ids, KVCache& cach
             ck.insert(ck.end(), k.begin(), k.end());
             cv.insert(cv.end(), v.begin(), v.end());
             const int T = past + t + 1;  // causal: keys 0..past+t
+            const int s0 = (L.sliding && c.sliding_window > 0) ? std::max(0, T - c.sliding_window) : 0;  // HF: key s visible iff pos - s < window
             std::vector<float> sc(T);
             for (int hh = 0; hh < nh; ++hh) {
                 const int g = hh / rep;
                 const float* qh = &q[(size_t)hh * hd];
                 float mx = -INFINITY;
-                for (int s = 0; s < T; ++s) {
+                for (int s = s0; s < T; ++s) {
                     const float* kk = &ck[(size_t)s * kd + (size_t)g * hd];
                     float d = 0; for (int i = 0; i < hd; ++i) d += qh[i] * kk[i];
-                    sc[s] = d * scale; if (sc[s] > mx) mx = sc[s];
+                    d *= scale;
+                    if (c.attn_softcap > 0) d = (float)(std::tanh(d / c.attn_softcap) * c.attn_softcap);
+                    sc[s] = d; if (sc[s] > mx) mx = sc[s];
                 }
-                float sum = 0; for (int s = 0; s < T; ++s) { sc[s] = std::exp(sc[s] - mx); sum += sc[s]; }
+                float sum = 0; for (int s = s0; s < T; ++s) { sc[s] = std::exp(sc[s] - mx); sum += sc[s]; }
                 float* out = &ao[(size_t)hh * hd];
                 for (int i = 0; i < hd; ++i) out[i] = 0;
-                for (int s = 0; s < T; ++s) {
+                for (int s = s0; s < T; ++s) {
                     const float* vv = &cv[(size_t)s * kd + (size_t)g * hd];
                     float w = sc[s] / sum;
                     for (int i = 0; i < hd; ++i) out[i] += w * vv[i];
@@ -203,6 +211,7 @@ inline Matrix forward(const Model& m, const std::vector<int>& ids, KVCache& cach
             logits[(size_t)t * c.vocab + vv] = s;
         }
     }
+    if (c.final_softcap > 0) for (auto& x : logits) x = (float)(std::tanh(x / c.final_softcap) * c.final_softcap);
     if (dump) dump("logits", logits, n, c.vocab);
     return logits;
 }

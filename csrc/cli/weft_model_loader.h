@@ -1,6 +1,7 @@
 // Builds a weft_lf::Model straight from a .weft container, mirroring UniversalSubBitModel in weft/serve_any.py
 // (architecture from the HF config stored in the metadata, tied tensors, dense embeddings/norms, factored linears).
 #pragma once
+#include <iostream>
 #include <algorithm>
 #include <cctype>
 #include <regex>
@@ -67,6 +68,18 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
     k.gelu = act.find("gelu") != std::string::npos;
     double qpas = jnum(cfg, "query_pre_attn_scalar", 0); k.attn_scale = qpas ? std::pow(qpas, -0.5) : 0.0;
 
+    const bool gemma2 = name.find("gemma2") != std::string::npos;
+    const bool gemma_newer = name.find("gemma3") != std::string::npos || name.find("gemma4") != std::string::npos || name.find("gemma-3") != std::string::npos || name.find("gemma-4") != std::string::npos;
+    std::vector<bool> sliding_layers(L, false);
+    k.attn_softcap = jnum(cfg, "attn_logit_softcapping", 0.0); k.final_softcap = jnum(cfg, "final_logit_softcapping", 0.0);
+    if (gemma2 || cfg.get("layer_types")) {
+        k.sliding_window = (int)jnum(cfg, "sliding_window", 0.0);
+        if (const Json* lt = cfg.get("layer_types"); lt && lt->t == Json::Arr) {
+            for (int l = 0; l < L && l < (int)lt->a.size(); ++l) sliding_layers[l] = lt->a[l].s.find("sliding") != std::string::npos;
+        } else if (gemma2) for (int l = 0; l < L; ++l) sliding_layers[l] = (l % 2 == 0);  // HF Gemma2: even layers are sliding
+    }
+    if (gemma_newer)
+        std::cerr << "[WARN] " << name << ": Gemma3/4 features (local rope base, per-layer inputs, ...) are not implemented in the C++ path; output may be wrong\n";
     auto lin = [&](const std::string& n) -> std::unique_ptr<Linear> {
         auto s = find_sub(n); if (!s) throw std::runtime_error("missing factorized tensor " + n);
         return std::make_unique<SubbitLinear>(s); };
@@ -74,6 +87,7 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
     lm.model.layers.resize(L);
     for (int l = 0; l < L; ++l) {
         std::string p = "model.layers." + std::to_string(l) + "."; auto& Ly = lm.model.layers[l];
+        Ly.sliding = sliding_layers[l];
         Ly.q = lin(p + "self_attn.q_proj.weight"); Ly.k = lin(p + "self_attn.k_proj.weight"); Ly.v = lin(p + "self_attn.v_proj.weight");
         Ly.o = lin(p + "self_attn.o_proj.weight"); Ly.gate = lin(p + "mlp.gate_proj.weight"); Ly.up = lin(p + "mlp.up_proj.weight");
         Ly.down = lin(p + "mlp.down_proj.weight");

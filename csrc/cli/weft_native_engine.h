@@ -4,6 +4,11 @@
 // Text in/out needs a TextCodec (step 4); without one, text requests get a clear 501 instead of a fake answer.
 #pragma once
 #include <chrono>
+#include <functional>
+#include <random>
+#include <cmath>
+#include <cstring>
+#include <condition_variable>
 #include <mutex>
 #include <sstream>
 #include <sys/socket.h>
@@ -24,7 +29,14 @@ struct Engine {
     std::vector<int> eos;
     std::string model_path;
     std::unique_ptr<TextCodec> codec;  // null until step 4
-    std::mutex mu;
+    // Concurrency: forward() only reads the model; the KV cache is per request. A counting limit (WEFT_MAX_CONCURRENT,
+    // default 4, 1 = the old serialised behaviour) bounds simultaneous generations.
+    std::mutex mu; std::condition_variable cv; int active = 0; int max_active = 4;
+    struct Slot {
+        Engine& e;
+        explicit Slot(Engine& en) : e(en) { std::unique_lock<std::mutex> l(e.mu); e.cv.wait(l, [&] { return e.active < e.max_active; }); ++e.active; }
+        ~Slot() { { std::lock_guard<std::mutex> l(e.mu); --e.active; } e.cv.notify_one(); }
+    };
 
     void set_codec(std::unique_ptr<TextCodec> c) {  // tokenizer eos ids also stop generation
         codec = std::move(c);
@@ -32,6 +44,7 @@ struct Engine {
     }
     void load(const std::string& path) {
         model_path = path;
+        if (const char* mc = std::getenv("WEFT_MAX_CONCURRENT")) { int v = std::atoi(mc); if (v < 1 || v > 256) throw std::runtime_error("WEFT_MAX_CONCURRENT must be 1..256"); max_active = v; }
         lm = weft_lf::load_weft_model(path);
         if (const weft_lf::Json* e = lm.container->meta.get("eos_token_id")) {
             if (e->t == weft_lf::Json::Num) eos.push_back((int)e->n);
@@ -39,9 +52,13 @@ struct Engine {
         }
     }
 
-    // Greedy generation. Returns generated ids; finish = "stop" or "length".
-    std::vector<int> generate(const std::vector<int>& prompt, int max_new, bool use_eos, std::string& finish, double* prefill_s, double* decode_s) {
-        std::lock_guard<std::mutex> g(mu);
+    // Generation. temperature <= 0 is greedy (the default, identical to step 3). Otherwise softmax(logits/T), optional top_p
+    // nucleus cut, sampled with std::mt19937_64(seed). on_token(id) is called for each emitted token (not for the stop token).
+    // Returns generated ids; finish = "stop" or "length".
+    std::vector<int> generate(const std::vector<int>& prompt, int max_new, bool use_eos, std::string& finish, double* prefill_s, double* decode_s,
+                              double temperature = 0.0, double top_p = 1.0, unsigned long long seed = 0,
+                              const std::function<void(int)>& on_token = nullptr) {
+        Slot slot(*this);
         const weft_lf::Model& m = lm.model;
         if (prompt.empty()) throw std::runtime_error("empty prompt");
         weft_lf::KVCache cache; std::vector<int> out; finish = "length";
@@ -49,14 +66,28 @@ struct Engine {
         weft_lf::Matrix lg = weft_lf::forward(m, prompt, cache);
         auto t1 = std::chrono::steady_clock::now();
         const int V = m.cfg.vocab;
-        auto argmax = [&](const float* r) { int b = 0; for (int v = 1; v < V; ++v) if (r[v] > r[b]) b = v; return b; };
-        int tok = argmax(&lg[(size_t)(prompt.size() - 1) * V]);
+        std::mt19937_64 rng(seed);
+        auto pick = [&](const float* r) -> int {
+            if (temperature <= 0.0) { int b = 0; for (int v = 1; v < V; ++v) if (r[v] > r[b]) b = v; return b; }
+            std::vector<int> idx(V); for (int v = 0; v < V; ++v) idx[v] = v;
+            std::sort(idx.begin(), idx.end(), [&](int a, int b) { return r[a] > r[b] || (r[a] == r[b] && a < b); });
+            std::vector<double> pr(V); double mx = r[idx[0]], sum = 0;
+            for (int k = 0; k < V; ++k) { pr[k] = std::exp((r[idx[k]] - mx) / temperature); sum += pr[k]; }
+            int keep = V;
+            if (top_p < 1.0) { double c = 0; for (int k = 0; k < V; ++k) { c += pr[k] / sum; if (c >= top_p) { keep = k + 1; break; } } }
+            double tot = 0; for (int k = 0; k < keep; ++k) tot += pr[k];
+            double u = std::uniform_real_distribution<double>(0.0, 1.0)(rng) * tot, c = 0;
+            for (int k = 0; k < keep; ++k) { c += pr[k]; if (u <= c) return idx[k]; }
+            return idx[keep - 1];
+        };
+        int tok = pick(&lg[(size_t)(prompt.size() - 1) * V]);
         for (int i = 0; i < max_new; ++i) {
             if (use_eos && std::find(eos.begin(), eos.end(), tok) != eos.end()) { finish = "stop"; break; }
             out.push_back(tok);
+            if (on_token) on_token(tok);
             if (i + 1 == max_new) break;
             weft_lf::Matrix r = weft_lf::forward(m, {tok}, cache);
-            tok = argmax(r.data());
+            tok = pick(r.data());
         }
         auto t2 = std::chrono::steady_clock::now();
         if (prefill_s) *prefill_s = std::chrono::duration<double>(t1 - t0).count();
@@ -121,7 +152,43 @@ inline void handle(Engine& eng, int sock, const std::string& request) {
         int max_new = (int)weft_lf::jnum(j, "max_tokens", 16); if (max_new < 1) max_new = 1; if (max_new > 4096) max_new = 4096;
         bool ign = false; if (const weft_lf::Json* b = j.get("ignore_eos")) ign = b->b;
         std::string finish; double pf = 0, dc = 0;
-        std::vector<int> out = eng.generate(prompt, max_new, !ign, finish, &pf, &dc);
+        double temp = weft_lf::jnum(j, "temperature", 0.0), top_p = weft_lf::jnum(j, "top_p", 1.0);
+        if (temp < 0 || temp > 10) { reply(sock, 400, "Bad Request", "{\"error\":\"temperature must be in [0,10]\"}\n"); return; }
+        if (!(top_p > 0 && top_p <= 1.0)) { reply(sock, 400, "Bad Request", "{\"error\":\"top_p must be in (0,1]\"}\n"); return; }
+        unsigned long long seed = (unsigned long long)weft_lf::jnum(j, "seed", 0);
+        const bool is_chat0 = request.compare(0, 24, "POST /v1/chat/completion") == 0;
+        bool stream = false; if (const weft_lf::Json* sb = j.get("stream")) stream = sb->b;
+        if (stream) {
+            if (!eng.codec) { reply(sock, 400, "Bad Request", "{\"error\":\"stream needs a tokenizer (WEFT_TOKENIZER)\"}\n"); return; }
+            std::string hdr = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
+            send(sock, hdr.c_str(), hdr.size(), MSG_NOSIGNAL);
+            const char* obj = is_chat0 ? "chat.completion.chunk" : "text_completion";
+            auto chunk = [&](const std::string& text, const char* fin) {
+                std::string d = std::string("data: {\"object\":\"") + obj + "\",\"choices\":[{\"index\":0,";
+                if (is_chat0) d += "\"delta\":{\"content\":\"" + json_escape(text) + "\"},"; else d += "\"text\":\"" + json_escape(text) + "\",";
+                d += std::string("\"finish_reason\":") + (fin ? std::string("\"") + fin + "\"" : "null") + "}]}\n\n";
+                send(sock, d.c_str(), d.size(), MSG_NOSIGNAL);
+            };
+            std::vector<int> ids; size_t emitted = 0;
+            auto flush = [&](bool final_) {
+                std::string full = eng.codec->decode(ids);
+                size_t upto = full.size();
+                if (!final_) {  // hold back an incomplete UTF-8 tail or a replacement char that more bytes may complete
+                    size_t k = upto; int back = 0;
+                    while (k > emitted && back < 4 && ((unsigned char)full[k - 1] & 0xC0) == 0x80) { --k; ++back; }
+                    if (k > emitted && (unsigned char)full[k - 1] >= 0xC0) { int need = ((unsigned char)full[k - 1] >= 0xF0) ? 4 : ((unsigned char)full[k - 1] >= 0xE0) ? 3 : 2; if (upto - (k - 1) < (size_t)need) upto = k - 1; }
+                    else if (back > 0 && k == emitted) upto = emitted;
+                    if (upto >= 3 && full.compare(upto - 3, 3, "\xEF\xBF\xBD") == 0) upto -= 3;
+                }
+                if (upto > emitted) { chunk(full.substr(emitted, upto - emitted), nullptr); emitted = upto; }
+            };
+            std::vector<int> out = eng.generate(prompt, max_new, !ign, finish, &pf, &dc, temp, top_p, seed, [&](int t) { ids.push_back(t); flush(false); });
+            flush(true);
+            chunk("", finish.c_str());
+            const char* done = "data: [DONE]\n\n"; send(sock, done, strlen(done), MSG_NOSIGNAL);
+            return;
+        }
+        std::vector<int> out = eng.generate(prompt, max_new, !ign, finish, &pf, &dc, temp, top_p, seed);
         std::ostringstream o;
         const bool is_chat = request.compare(0, 24, "POST /v1/chat/completion") == 0;
         o << "{\"object\":\"" << (is_chat ? "chat.completion" : "text_completion") << "\",\"model\":\"" << json_escape(eng.model_path) << "\",\"choices\":[{\"index\":0,\"token_ids\":[";

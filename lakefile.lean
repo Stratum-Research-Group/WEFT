@@ -527,5 +527,12 @@ lean_lib «FormalSuite» where
     `«EigenstateThermalizationHypothesisInvariants»,
     `«ManyBodyLocalizationLBitsInvariants»,
     `«QuantumManyBodyScarsPXPInvariants»,
-    `«OperatorGrowthKrylovComplexityInvariants»
+    `«OperatorGrowthKrylovComplexityInvariants»,
+    `«AdvancedPhysicalBiologicalInvariants»,
+    `«AneuronicFusionMHDInvariants»,
+    `«ElectrodynamicLevitationInvariants»,
+    `«GlobalSolutionsThermodynamics»,
+    `«UniversalPhysicsBiologyInvariants»,
+    `«UniversalTomesInvariantsPhase2»,
+    `«UniversalTomesInvariantsPhase3»
   ]

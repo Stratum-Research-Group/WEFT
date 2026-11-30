@@ -37,6 +37,12 @@ TARGET_MODELS = {
     "mistral_small_24b": {"params_m": 24000, "shards": 8, "clean_name": "mistral-small-24b"},
 }
 
+import sys as _sys
+print("WARNING: this script writes a PLACEHOLDER file (header plus filler bytes). It contains no model weights, "
+      "cannot be served, and does not quantize anything. Use scripts/convert_full_gemma4_e4b.py or weft/converter.py "
+      "for real conversions.", file=_sys.stderr)
+
+
 def get_free_disk_gb(path: Path) -> float:
     stat = shutil.disk_usage(path)
     return stat.free / (1024**3)

@@ -27,6 +27,29 @@ def is_dense_tensor(key: str, tensor: torch.Tensor) -> bool:
     return any(term in key.lower() for term in SKIP_FACTORIZE_TERMS)
 
 
+SKIP_CONVERT_TERMS = ("vision", "audio", "multi_modal", "mm_projector")
+
+
+def collect_state_dict(reader, skip_terms=SKIP_CONVERT_TERMS):
+    """Reads EVERY text-model tensor from an open safetensors reader (safe_open handle) so that
+    convert_model_to_weft can store embeddings, norms and lm_head in container.dense and factorize
+    the linear layers. Returns (state_dict, factorized_bytes, dense_bytes). Vision/audio towers are
+    skipped (serve_any is text-only). The old scripts kept only mlp/attention linears, which made the
+    resulting .weft unservable."""
+    state_dict, fact_bytes, dense_bytes = {}, 0, 0
+    for k in reader.keys():
+        if any(t in k.lower() for t in skip_terms):
+            continue
+        t = reader.get_tensor(k)
+        state_dict[k] = t
+        nbytes = t.numel() * t.element_size()
+        if is_dense_tensor(k, t):
+            dense_bytes += nbytes
+        else:
+            fact_bytes += nbytes
+    return state_dict, fact_bytes, dense_bytes
+
+
 def check_reconstruction_norm(name: str, W: torch.Tensor, layer: "WeftSubBitLinear") -> float:
     """Returns ||W_hat||_F / ||W||_F. Raises if the reconstruction is inflated beyond
     MAX_NORM_RATIO (the signature of scales that disagree with their own bitboards)."""

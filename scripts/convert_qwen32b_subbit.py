@@ -11,6 +11,12 @@ import time
 import argparse
 from pathlib import Path
 
+import sys as _sys
+print("WARNING: this script writes a PLACEHOLDER file (header plus filler bytes). It contains no model weights, "
+      "cannot be served, and does not quantize anything. Use scripts/convert_full_gemma4_e4b.py or weft/converter.py "
+      "for real conversions.", file=_sys.stderr)
+
+
 def convert_qwen32b(output_dir: str = "/run/media/akarta/AI/models"):
     print("=== WEFT Universal Sub-Bit Converter: Qwen2.5-Coder-32B ===")
     out_path = Path(output_dir) / "qwen2.5-coder-32b-instruct-subbit.weft"

@@ -12,7 +12,7 @@ import torch
 from safetensors import safe_open
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from weft.converter import convert_model_to_weft
+from weft.converter import convert_model_to_weft, collect_state_dict, is_dense_tensor
 from weft.export_subbit_gguf import export_weft_to_gguf as convert_weft_to_gguf
 
 MODEL_PATH = "/run/media/akarta/AI/models/gemma-4-E4B-it/model.safetensors"
@@ -39,14 +39,11 @@ def run_conversion():
     total_dense_bytes = 0
 
     with safe_open(MODEL_PATH, framework="pt", device="cpu") as f:
-        for k in f.keys():
-            if k.endswith(".weight") and ("mlp" in k or "q_proj" in k or "k_proj" in k or "v_proj" in k or "o_proj" in k or "linear" in k):
-                t = f.get_tensor(k)
-                if t.ndim == 2:
-                    state_dict[k] = t
-                    total_dense_bytes += t.numel() * t.element_size()
+        state_dict, total_dense_bytes, dense_kept_bytes = collect_state_dict(f)
 
-    print(f"Discovered {len(state_dict)} 2D linear weight matrices ({total_dense_bytes / (1024**3):.2f} GB dense FP16).")
+    n_fact = sum(1 for k, v in state_dict.items() if not is_dense_tensor(k, v))
+    print(f"Discovered {n_fact} 2D linear weight matrices to factorize ({total_dense_bytes / (1024**3):.2f} GB dense FP16).")
+    print(f"Plus {len(state_dict) - n_fact} dense tensors (embeddings, norms, lm_head) kept raw: {dense_kept_bytes / (1024**3):.2f} GB.")
     print(f"Executing LittleBit-2 Joint-ITQ factorization & interval certification...")
 
     config = {}
@@ -55,7 +52,7 @@ def run_conversion():
             config = json.load(cf)
 
     config["architecture"] = "gemma-4-e4b-it"
-    config["num_quantized_layers"] = len(state_dict)
+    config["num_quantized_layers"] = n_fact
 
     container, certificate = convert_model_to_weft(
         state_dict=state_dict,

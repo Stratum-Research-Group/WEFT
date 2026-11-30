@@ -24,6 +24,7 @@
 #include "weft_adaptive_tree.h"
 #include "weft_sliding_attention.h"
 #include "../include/bpe_trie.h"
+#include "weft_py_proxy.h"
 #include "csrc/microkernel/weft_microkernel_specs.h"
 #include "csrc/avx512/vnni_gemv.h"
 #include "csrc/avx512/bf16_gemv.h"
@@ -742,7 +743,21 @@ int main(int argc, char* argv[]) {
                 (void)d_model; (void)loaded_adapters; (void)request;
                 // Interim honest behaviour (fix list item 1.4): the forward pass is not
                 // implemented in this server, so no text is generated and nothing is faked.
-                const std::string err_msg = "forward pass not implemented in weft-server; no text is generated";
+                // O11 option A: when WEFT_PY_WORKER=host:port is set, the verified Python forward pass
+                // (weft/serve_worker.py) generates the text. Otherwise stay honest and return 501.
+                const char* py_worker = std::getenv("WEFT_PY_WORKER");
+                if (py_worker != nullptr && py_worker[0] != '\0') {
+                    if (weft::proxy_to_python_worker(client_socket, request, py_worker)) {
+                        close(client_socket);
+                        return;
+                    }
+                    const std::string werr = std::string("{\"error\":\"python worker at ") + py_worker + " unreachable\"}\n";
+                    std::string wresp = "HTTP/1.1 502 Bad Gateway\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(werr.size()) + "\r\nConnection: close\r\n\r\n" + werr;
+                    send(client_socket, wresp.c_str(), wresp.size(), 0);
+                    close(client_socket);
+                    return;
+                }
+                const std::string err_msg = "forward pass not implemented in weft-server; no text is generated (set WEFT_PY_WORKER=host:port to use the Python worker)";
                 std::cerr << "[weft-server] " << err_msg << std::endl;
                 std::string body = std::string("{\"error\":\"") + err_msg + "\"}\n";
                 std::string resp = "HTTP/1.1 501 Not Implemented\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;

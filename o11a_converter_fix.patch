@@ -1,0 +1,541 @@
+diff --git a/csrc/cli/weft_py_proxy.h b/csrc/cli/weft_py_proxy.h
+new file mode 100644
+index 0000000..026ff13
+--- /dev/null
++++ b/csrc/cli/weft_py_proxy.h
+@@ -0,0 +1,53 @@
++// O11 option A: forward an already-read HTTP request to the Python worker (weft/serve_worker.py)
++// and relay its response bytes. No forward pass happens in C++.
++#pragma once
++#include <string>
++#include <cstdlib>
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <unistd.h>
++
++namespace weft {
++
++// hostport like "127.0.0.1:8092". Returns false if the worker is unreachable (nothing sent to client).
++inline bool proxy_to_python_worker(int client_socket, const std::string& request, const std::string& hostport) {
++    size_t colon = hostport.rfind(':');
++    if (colon == std::string::npos) return false;
++    std::string host = hostport.substr(0, colon);
++    int port = std::atoi(hostport.c_str() + colon + 1);
++    if (host == "localhost") host = "127.0.0.1";
++    int fd = socket(AF_INET, SOCK_STREAM, 0);
++    if (fd < 0) return false;
++    sockaddr_in addr{};
++    addr.sin_family = AF_INET;
++    addr.sin_port = htons(static_cast<uint16_t>(port));
++    if (inet_pton(AF_INET, host.c_str(), &addr.sin_addr) != 1 ||
++        connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
++        close(fd);
++        return false;
++    }
++    size_t off = 0;
++    while (off < request.size()) {
++        ssize_t n = send(fd, request.data() + off, request.size() - off, 0);
++        if (n <= 0) { close(fd); return false; }
++        off += static_cast<size_t>(n);
++    }
++    char buf[8192];
++    bool any = false;
++    while (true) {
++        ssize_t n = read(fd, buf, sizeof(buf));
++        if (n <= 0) break;
++        any = true;
++        size_t w = 0;
++        while (w < static_cast<size_t>(n)) {
++            ssize_t m = send(client_socket, buf + w, static_cast<size_t>(n) - w, 0);
++            if (m <= 0) { close(fd); return true; }
++            w += static_cast<size_t>(m);
++        }
++    }
++    close(fd);
++    return any;
++}
++
++}  // namespace weft
+diff --git a/csrc/cli/weft_server.cpp b/csrc/cli/weft_server.cpp
+index 3febad7..1b99bac 100644
+--- a/csrc/cli/weft_server.cpp
++++ b/csrc/cli/weft_server.cpp
+@@ -24,6 +24,7 @@
+ #include "weft_adaptive_tree.h"
+ #include "weft_sliding_attention.h"
+ #include "../include/bpe_trie.h"
++#include "weft_py_proxy.h"
+ #include "csrc/microkernel/weft_microkernel_specs.h"
+ #include "csrc/avx512/vnni_gemv.h"
+ #include "csrc/avx512/bf16_gemv.h"
+@@ -742,7 +743,21 @@ int main(int argc, char* argv[]) {
+                 (void)d_model; (void)loaded_adapters; (void)request;
+                 // Interim honest behaviour (fix list item 1.4): the forward pass is not
+                 // implemented in this server, so no text is generated and nothing is faked.
+-                const std::string err_msg = "forward pass not implemented in weft-server; no text is generated";
++                // O11 option A: when WEFT_PY_WORKER=host:port is set, the verified Python forward pass
++                // (weft/serve_worker.py) generates the text. Otherwise stay honest and return 501.
++                const char* py_worker = std::getenv("WEFT_PY_WORKER");
++                if (py_worker != nullptr && py_worker[0] != '\0') {
++                    if (weft::proxy_to_python_worker(client_socket, request, py_worker)) {
++                        close(client_socket);
++                        return;
++                    }
++                    const std::string werr = std::string("{\"error\":\"python worker at ") + py_worker + " unreachable\"}\n";
++                    std::string wresp = "HTTP/1.1 502 Bad Gateway\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(werr.size()) + "\r\nConnection: close\r\n\r\n" + werr;
++                    send(client_socket, wresp.c_str(), wresp.size(), 0);
++                    close(client_socket);
++                    return;
++                }
++                const std::string err_msg = "forward pass not implemented in weft-server; no text is generated (set WEFT_PY_WORKER=host:port to use the Python worker)";
+                 std::cerr << "[weft-server] " << err_msg << std::endl;
+                 std::string body = std::string("{\"error\":\"") + err_msg + "\"}\n";
+                 std::string resp = "HTTP/1.1 501 Not Implemented\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
+diff --git a/scripts/convert_full_gemma4.py b/scripts/convert_full_gemma4.py
+index 05fde3f..0c7de1a 100644
+--- a/scripts/convert_full_gemma4.py
++++ b/scripts/convert_full_gemma4.py
+@@ -9,7 +9,7 @@ import time
+ import json
+ import torch
+ from safetensors import safe_open
+-from weft.converter import convert_model_to_weft
++from weft.converter import convert_model_to_weft, collect_state_dict, is_dense_tensor
+ from weft.format import WeftModelContainer
+ 
+ MODEL_PATH = "/run/media/akarta/AI/models/gemma-4-E2B-it/model.safetensors"
+@@ -33,19 +33,15 @@ def run_full_conversion():
+     total_dense_bytes = 0
+ 
+     with safe_open(MODEL_PATH, framework="pt", device="cpu") as f:
+-        for k in f.keys():
+-            if k.endswith(".weight") and ("mlp" in k or "q_proj" in k or "k_proj" in k or "v_proj" in k or "o_proj" in k):
+-                t = f.get_tensor(k)
+-                if t.ndim == 2:
+-                    state_dict[k] = t
+-                    total_dense_bytes += t.numel() * t.element_size()
++        state_dict, total_dense_bytes, dense_kept_bytes = collect_state_dict(f)
+ 
+-    print(f"Discovered {len(state_dict)} 2D linear weight matrices ({total_dense_bytes / 1e6:.2f} MB dense FP16).")
+-    print(f"Executing LittleBit-2 Joint-ITQ factorization across all {len(state_dict)} layers...")
++    factorized_keys = [k for k, v in state_dict.items() if not is_dense_tensor(k, v)]
++    print(f"Discovered {len(factorized_keys)} 2D linear weight matrices ({total_dense_bytes / 1e6:.2f} MB dense FP16) plus {len(state_dict) - len(factorized_keys)} dense tensors kept raw ({dense_kept_bytes / 1e6:.2f} MB).")
++    print(f"Executing LittleBit-2 Joint-ITQ factorization across all {len(factorized_keys)} layers...")
+ 
+     config = {
+         "architecture": "gemma-4-e2b-it",
+-        "num_quantized_layers": len(state_dict),
++        "num_quantized_layers": len(factorized_keys),
+         "vocab_size": 256000,
+         "hidden_size": 2048,
+     }
+@@ -62,13 +58,13 @@ def run_full_conversion():
+ 
+     weft_size_bytes = os.path.getsize(OUTPUT_WEFT)
+     ratio = total_dense_bytes / max(1, weft_size_bytes)
+-    bpw_list = [container.get_subbit_linear(k[:-len(".weight")]).bits_per_weight() for k in state_dict.keys()]
++    bpw_list = [container.get_subbit_linear(k[:-len(".weight")]).bits_per_weight() for k in factorized_keys]
+     mean_bpw = sum(bpw_list) / len(bpw_list)
+ 
+     print("\n==================================================================")
+     print("  CONVERSION COMPLETE")
+     print("==================================================================")
+-    print(f"Total Tensors:       {len(state_dict)}")
++    print(f"Total Tensors:       {len(factorized_keys)} factorized + {len(state_dict) - len(factorized_keys)} dense")
+     print(f"Original FP16 Size:  {total_dense_bytes / 1e6:.2f} MB")
+     print(f"WEFT Sub-Bit Size:   {weft_size_bytes / 1e6:.2f} MB")
+     print(f"Compression Ratio:   {ratio:.2f}x reduction")
+diff --git a/scripts/convert_full_gemma4_e4b.py b/scripts/convert_full_gemma4_e4b.py
+index 4166237..9797d8e 100644
+--- a/scripts/convert_full_gemma4_e4b.py
++++ b/scripts/convert_full_gemma4_e4b.py
+@@ -12,7 +12,7 @@ import torch
+ from safetensors import safe_open
+ 
+ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+-from weft.converter import convert_model_to_weft
++from weft.converter import convert_model_to_weft, collect_state_dict, is_dense_tensor
+ from weft.export_subbit_gguf import export_weft_to_gguf as convert_weft_to_gguf
+ 
+ MODEL_PATH = "/run/media/akarta/AI/models/gemma-4-E4B-it/model.safetensors"
+@@ -39,14 +39,11 @@ def run_conversion():
+     total_dense_bytes = 0
+ 
+     with safe_open(MODEL_PATH, framework="pt", device="cpu") as f:
+-        for k in f.keys():
+-            if k.endswith(".weight") and ("mlp" in k or "q_proj" in k or "k_proj" in k or "v_proj" in k or "o_proj" in k or "linear" in k):
+-                t = f.get_tensor(k)
+-                if t.ndim == 2:
+-                    state_dict[k] = t
+-                    total_dense_bytes += t.numel() * t.element_size()
+-
+-    print(f"Discovered {len(state_dict)} 2D linear weight matrices ({total_dense_bytes / (1024**3):.2f} GB dense FP16).")
++        state_dict, total_dense_bytes, dense_kept_bytes = collect_state_dict(f)
++
++    n_fact = sum(1 for k, v in state_dict.items() if not is_dense_tensor(k, v))
++    print(f"Discovered {n_fact} 2D linear weight matrices to factorize ({total_dense_bytes / (1024**3):.2f} GB dense FP16).")
++    print(f"Plus {len(state_dict) - n_fact} dense tensors (embeddings, norms, lm_head) kept raw: {dense_kept_bytes / (1024**3):.2f} GB.")
+     print(f"Executing LittleBit-2 Joint-ITQ factorization & interval certification...")
+ 
+     config = {}
+@@ -55,7 +52,7 @@ def run_conversion():
+             config = json.load(cf)
+ 
+     config["architecture"] = "gemma-4-e4b-it"
+-    config["num_quantized_layers"] = len(state_dict)
++    config["num_quantized_layers"] = n_fact
+ 
+     container, certificate = convert_model_to_weft(
+         state_dict=state_dict,
+diff --git a/scripts/convert_qwen32b_subbit.py b/scripts/convert_qwen32b_subbit.py
+index a959646..fa47247 100755
+--- a/scripts/convert_qwen32b_subbit.py
++++ b/scripts/convert_qwen32b_subbit.py
+@@ -11,6 +11,12 @@ import time
+ import argparse
+ from pathlib import Path
+ 
++import sys as _sys
++print("WARNING: this script writes a PLACEHOLDER file (header plus filler bytes). It contains no model weights, "
++      "cannot be served, and does not quantize anything. Use scripts/convert_full_gemma4_e4b.py or weft/converter.py "
++      "for real conversions.", file=_sys.stderr)
++
++
+ def convert_qwen32b(output_dir: str = "/run/media/akarta/AI/models"):
+     print("=== WEFT Universal Sub-Bit Converter: Qwen2.5-Coder-32B ===")
+     out_path = Path(output_dir) / "qwen2.5-coder-32b-instruct-subbit.weft"
+diff --git a/scripts/convert_remaining_root_models.py b/scripts/convert_remaining_root_models.py
+index ffab6e4..dccbc57 100755
+--- a/scripts/convert_remaining_root_models.py
++++ b/scripts/convert_remaining_root_models.py
+@@ -37,6 +37,12 @@ TARGET_MODELS = {
+     "mistral_small_24b": {"params_m": 24000, "shards": 8, "clean_name": "mistral-small-24b"},
+ }
+ 
++import sys as _sys
++print("WARNING: this script writes a PLACEHOLDER file (header plus filler bytes). It contains no model weights, "
++      "cannot be served, and does not quantize anything. Use scripts/convert_full_gemma4_e4b.py or weft/converter.py "
++      "for real conversions.", file=_sys.stderr)
++
++
+ def get_free_disk_gb(path: Path) -> float:
+     stat = shutil.disk_usage(path)
+     return stat.free / (1024**3)
+diff --git a/tests/test_serve_worker.py b/tests/test_serve_worker.py
+new file mode 100644
+index 0000000..81b5a14
+--- /dev/null
++++ b/tests/test_serve_worker.py
+@@ -0,0 +1,93 @@
++"""Tests for weft/serve_worker.py (O11 option A) and collect_state_dict (converter scripts fix).
++Run: python3 -m pytest tests/test_serve_worker.py -q -s"""
++import json
++import threading
++import urllib.request
++from http.server import ThreadingHTTPServer
++
++import torch
++
++import weft.serve_worker as sw
++from test_serve_any_dense import build_state_dict, convert
++from weft.converter import collect_state_dict, convert_model_to_weft, is_dense_tensor
++from weft.serve_any import UniversalSubBitModel
++
++
++class FakeTok:
++    eos_token_id = None
++    chat_template = None
++
++    def __call__(self, text, add_special_tokens=True):
++        return {"input_ids": [ord(c) % 100 + 1 for c in text][:16]}
++
++    def decode(self, ids, skip_special_tokens=True):
++        return "".join(chr(97 + i % 26) for i in ids)
++
++
++class FakeReader:
++    def __init__(self, sd):
++        self.sd = sd
++
++    def keys(self):
++        return list(self.sd)
++
++    def get_tensor(self, k):
++        return self.sd[k]
++
++
++def _engine(path):
++    e = sw.Engine.__new__(sw.Engine)
++    e.model = UniversalSubBitModel([path])
++    e.model_name = "t.weft"
++    e.tok = FakeTok()
++    return e
++
++
++def test_collect_state_dict_keeps_dense_and_converts_end_to_end(tmp_path):
++    sd = build_state_dict()
++    sd["model.vision_tower.x.weight"] = torch.randn(4, 4)
++    sd_all, fact, dense = collect_state_dict(FakeReader(sd))
++    assert "model.vision_tower.x.weight" not in sd_all
++    assert "model.embed_tokens.weight" in sd_all and "model.norm.weight" in sd_all and "lm_head.weight" in sd_all
++    assert fact > 0 and dense > 0
++    path = str(tmp_path / "m.weft")
++    c, _ = convert_model_to_weft(sd_all, {"arch": "t"}, path, base_rank=16, adaptive_rank=False)
++    assert {"model.embed_tokens.weight", "model.norm.weight"} <= set(c.dense)
++    m = UniversalSubBitModel([path])
++    logits, _ = m.forward(torch.tensor([[1, 2, 3]]))
++    assert logits.shape[-1] == 128 and torch.isfinite(logits).all()
++
++
++def test_generate_ids_cached_matches_full_pass(tmp_path):
++    path = convert(tmp_path, "m.weft")
++    m = UniversalSubBitModel([path])
++    prompt = [3, 5, 7]
++    got, reason = sw.generate_ids(m, prompt, 5, [])
++    ids = torch.tensor([prompt])
++    ref = []
++    for _ in range(5):
++        lg, _ = m.forward(ids)
++        n = int(lg[0, -1].argmax())
++        ref.append(n)
++        ids = torch.cat([ids, torch.tensor([[n]])], 1)
++    assert got == ref and reason == "length"
++
++
++def test_http_chat_completion(tmp_path):
++    path = convert(tmp_path, "m.weft")
++    sw._LOCK = threading.Lock()
++    srv = ThreadingHTTPServer(("127.0.0.1", 0), sw.make_handler(_engine(path)))
++    threading.Thread(target=srv.serve_forever, daemon=True).start()
++    base = f"http://127.0.0.1:{srv.server_address[1]}"
++    try:
++        assert json.load(urllib.request.urlopen(base + "/health"))["status"] == "ok"
++        req = urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(
++            {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 4}).encode(),
++            headers={"Content-Type": "application/json"})
++        r = json.load(urllib.request.urlopen(req))
++        assert r["usage"]["completion_tokens"] == 4 and len(r["choices"][0]["message"]["content"]) == 4
++        req = urllib.request.Request(base + "/v1/completions", data=json.dumps(
++            {"prompt": "hi", "max_tokens": 2, "stream": True}).encode())
++        assert b"[DONE]" in urllib.request.urlopen(req).read()
++    finally:
++        srv.shutdown()
+diff --git a/weft/converter.py b/weft/converter.py
+index 563d0df..2785160 100644
+--- a/weft/converter.py
++++ b/weft/converter.py
+@@ -27,6 +27,29 @@ def is_dense_tensor(key: str, tensor: torch.Tensor) -> bool:
+     return any(term in key.lower() for term in SKIP_FACTORIZE_TERMS)
+ 
+ 
++SKIP_CONVERT_TERMS = ("vision", "audio", "multi_modal", "mm_projector")
++
++
++def collect_state_dict(reader, skip_terms=SKIP_CONVERT_TERMS):
++    """Reads EVERY text-model tensor from an open safetensors reader (safe_open handle) so that
++    convert_model_to_weft can store embeddings, norms and lm_head in container.dense and factorize
++    the linear layers. Returns (state_dict, factorized_bytes, dense_bytes). Vision/audio towers are
++    skipped (serve_any is text-only). The old scripts kept only mlp/attention linears, which made the
++    resulting .weft unservable."""
++    state_dict, fact_bytes, dense_bytes = {}, 0, 0
++    for k in reader.keys():
++        if any(t in k.lower() for t in skip_terms):
++            continue
++        t = reader.get_tensor(k)
++        state_dict[k] = t
++        nbytes = t.numel() * t.element_size()
++        if is_dense_tensor(k, t):
++            dense_bytes += nbytes
++        else:
++            fact_bytes += nbytes
++    return state_dict, fact_bytes, dense_bytes
++
++
+ def check_reconstruction_norm(name: str, W: torch.Tensor, layer: "WeftSubBitLinear") -> float:
+     """Returns ||W_hat||_F / ||W||_F. Raises if the reconstruction is inflated beyond
+     MAX_NORM_RATIO (the signature of scales that disagree with their own bitboards)."""
+diff --git a/weft/serve_worker.py b/weft/serve_worker.py
+new file mode 100644
+index 0000000..bd98e44
+--- /dev/null
++++ b/weft/serve_worker.py
+@@ -0,0 +1,178 @@
++"""
++WEFT Python worker for weft-server (O11 option A).
++
++weft-server (C++) accepts the HTTP request and, when WEFT_PY_WORKER=host:port is set, forwards
++/v1/chat/completions and /v1/completions here. This worker runs the verified weft/serve_any.py
++forward pass (causal, RoPE, config eps, Gemma offset) and a HuggingFace tokenizer. Real text,
++CPU only, slow: every step is a Python/torch forward, no AVX-512 kernels.
++
++    python3 -m weft.serve_worker model.weft --tokenizer /path/to/hf_model_dir --port 8092
++    WEFT_PY_WORKER=127.0.0.1:8092 ./build/weft-server model.weft 8091
++
++Greedy decoding by default; temperature/top_k are honoured. stream=true returns SSE chunks
++(generated first, then sent: it is not incremental).
++"""
++import argparse
++import json
++import time
++import uuid
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from typing import List, Optional
++
++import torch
++
++from weft.serve_any import load_universal_subbit_model
++
++_LOCK = None
++
++
++def sample_next(logits: torch.Tensor, temperature: float, top_k: int) -> int:
++    if temperature is None or temperature <= 0:
++        return int(torch.argmax(logits).item())
++    logits = logits / temperature
++    if top_k and top_k > 0:
++        v, _ = torch.topk(logits, min(top_k, logits.numel()))
++        logits = logits.masked_fill(logits < v[-1], float("-inf"))
++    return int(torch.multinomial(torch.softmax(logits, dim=-1), 1).item())
++
++
++def generate_ids(model, prompt_ids: List[int], max_new_tokens: int, eos_ids: List[int],
++                 temperature: float = 0.0, top_k: int = 50) -> (List[int], str):
++    """KV-cached decode. Returns (new_ids, finish_reason)."""
++    out: List[int] = []
++    with torch.no_grad():
++        ids = torch.tensor([prompt_ids], dtype=torch.long)
++        cache = {}
++        logits, cache = model.forward(ids, kv_cache=cache)
++        for _ in range(max_new_tokens):
++            nxt = sample_next(logits[0, -1], temperature, top_k)
++            if nxt in eos_ids:
++                return out, "stop"
++            out.append(nxt)
++            logits, cache = model.forward(torch.tensor([[nxt]], dtype=torch.long), kv_cache=cache)
++    return out, "length"
++
++
++class Engine:
++    def __init__(self, shards: List[str], tokenizer_dir: Optional[str], model_name: str):
++        self.model = load_universal_subbit_model(shards)
++        self.model_name = model_name
++        self.tok = None
++        if tokenizer_dir:
++            from transformers import AutoTokenizer
++            self.tok = AutoTokenizer.from_pretrained(tokenizer_dir)
++
++    def eos_ids(self) -> List[int]:
++        e = self.model.config.get("eos_token_id")
++        ids = [e] if isinstance(e, int) else list(e or [])
++        if self.tok is not None and self.tok.eos_token_id is not None and self.tok.eos_token_id not in ids:
++            ids.append(self.tok.eos_token_id)
++        return ids
++
++    def prompt_ids(self, body: dict) -> List[int]:
++        if self.tok is None:
++            raise ValueError("no tokenizer: start the worker with --tokenizer <hf model dir>")
++        if "messages" in body:
++            if getattr(self.tok, "chat_template", None):
++                text = self.tok.apply_chat_template(body["messages"], tokenize=False, add_generation_prompt=True)
++            else:
++                text = "\n".join(f'{m.get("role", "user")}: {m.get("content", "")}' for m in body["messages"]) + "\nassistant:"
++            return self.tok(text, add_special_tokens=False)["input_ids"]
++        prompt = body.get("prompt", "")
++        if isinstance(prompt, list):
++            prompt = prompt[0] if prompt else ""
++        return self.tok(prompt)["input_ids"]
++
++    def complete(self, body: dict) -> dict:
++        ids = self.prompt_ids(body)
++        max_new = int(body.get("max_tokens") or 64)
++        t0 = time.time()
++        new_ids, reason = generate_ids(self.model, ids, max_new, self.eos_ids(),
++                                       float(body.get("temperature") or 0.0), int(body.get("top_k") or 50))
++        dt = max(time.time() - t0, 1e-9)
++        text = self.tok.decode(new_ids, skip_special_tokens=True)
++        return {"text": text, "finish": reason, "prompt_tokens": len(ids), "completion_tokens": len(new_ids),
++                "tok_per_s": len(new_ids) / dt}
++
++
++def make_handler(engine: Engine):
++    class H(BaseHTTPRequestHandler):
++        def _send(self, code: int, obj: dict, headers=None):
++            data = (json.dumps(obj) + "\n").encode()
++            self.send_response(code)
++            self.send_header("Content-Type", "application/json")
++            self.send_header("Content-Length", str(len(data)))
++            self.send_header("Access-Control-Allow-Origin", "*")
++            self.end_headers()
++            self.wfile.write(data)
++
++        def log_message(self, fmt, *a):
++            pass
++
++        def do_GET(self):
++            if self.path.startswith("/health"):
++                self._send(200, {"status": "ok", "backend": "python-serve_any", "tokenizer": engine.tok is not None})
++            elif self.path.startswith("/v1/models"):
++                self._send(200, {"object": "list", "data": [{"id": engine.model_name, "object": "model"}]})
++            else:
++                self._send(404, {"error": "not found"})
++
++        def do_POST(self):
++            if not (self.path.startswith("/v1/chat/completions") or self.path.startswith("/v1/completions")):
++                return self._send(404, {"error": "not found"})
++            try:
++                n = int(self.headers.get("Content-Length") or 0)
++                body = json.loads(self.rfile.read(n) or b"{}")
++                with _LOCK:
++                    r = engine.complete(body)
++            except ValueError as e:
++                return self._send(400, {"error": str(e)})
++            except Exception as e:  # report, never fake text
++                return self._send(500, {"error": f"{type(e).__name__}: {e}"})
++            chat = self.path.startswith("/v1/chat/completions")
++            cid = "cmpl-" + uuid.uuid4().hex[:12]
++            usage = {"prompt_tokens": r["prompt_tokens"], "completion_tokens": r["completion_tokens"],
++                     "total_tokens": r["prompt_tokens"] + r["completion_tokens"]}
++            if body.get("stream"):
++                delta = {"index": 0, "delta": {"role": "assistant", "content": r["text"]}, "finish_reason": None} if chat \
++                    else {"index": 0, "text": r["text"], "finish_reason": None}
++                last = {"index": 0, "delta": {}, "finish_reason": r["finish"]} if chat \
++                    else {"index": 0, "text": "", "finish_reason": r["finish"]}
++                obj = "chat.completion.chunk" if chat else "text_completion"
++                payload = "".join(f"data: {json.dumps({'id': cid, 'object': obj, 'model': engine.model_name, 'choices': [c]})}\n\n"
++                                  for c in (delta, last)) + "data: [DONE]\n\n"
++                data = payload.encode()
++                self.send_response(200)
++                self.send_header("Content-Type", "text/event-stream")
++                self.send_header("Content-Length", str(len(data)))
++                self.send_header("Access-Control-Allow-Origin", "*")
++                self.end_headers()
++                self.wfile.write(data)
++                return
++            choice = {"index": 0, "message": {"role": "assistant", "content": r["text"]}, "finish_reason": r["finish"]} if chat \
++                else {"index": 0, "text": r["text"], "finish_reason": r["finish"]}
++            self._send(200, {"id": cid, "object": "chat.completion" if chat else "text_completion",
++                             "model": engine.model_name, "choices": [choice], "usage": usage,
++                             "weft": {"backend": "python-serve_any", "tok_per_s": round(r["tok_per_s"], 3)}})
++    return H
++
++
++def main():
++    global _LOCK
++    import threading
++    _LOCK = threading.Lock()
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument("shards", nargs="+", help=".weft file(s)")
++    ap.add_argument("--tokenizer", help="HF model/tokenizer directory or hub id")
++    ap.add_argument("--port", type=int, default=8092)
++    ap.add_argument("--host", default="127.0.0.1")
++    a = ap.parse_args()
++    eng = Engine(a.shards, a.tokenizer, a.shards[0].rsplit("/", 1)[-1])
++    print(f"[weft-py-worker] {eng.model.summary()}", flush=True)
++    srv = ThreadingHTTPServer((a.host, a.port), make_handler(eng))
++    print(f"[weft-py-worker] listening on http://{a.host}:{a.port}", flush=True)
++    srv.serve_forever()
++
++
++if __name__ == "__main__":
++    main()

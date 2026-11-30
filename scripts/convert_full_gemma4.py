@@ -9,7 +9,7 @@ import time
 import json
 import torch
 from safetensors import safe_open
-from weft.converter import convert_model_to_weft
+from weft.converter import convert_model_to_weft, collect_state_dict, is_dense_tensor
 from weft.format import WeftModelContainer
 
 MODEL_PATH = "/run/media/akarta/AI/models/gemma-4-E2B-it/model.safetensors"
@@ -33,19 +33,15 @@ def run_full_conversion():
     total_dense_bytes = 0
 
     with safe_open(MODEL_PATH, framework="pt", device="cpu") as f:
-        for k in f.keys():
-            if k.endswith(".weight") and ("mlp" in k or "q_proj" in k or "k_proj" in k or "v_proj" in k or "o_proj" in k):
-                t = f.get_tensor(k)
-                if t.ndim == 2:
-                    state_dict[k] = t
-                    total_dense_bytes += t.numel() * t.element_size()
+        state_dict, total_dense_bytes, dense_kept_bytes = collect_state_dict(f)
 
-    print(f"Discovered {len(state_dict)} 2D linear weight matrices ({total_dense_bytes / 1e6:.2f} MB dense FP16).")
-    print(f"Executing LittleBit-2 Joint-ITQ factorization across all {len(state_dict)} layers...")
+    factorized_keys = [k for k, v in state_dict.items() if not is_dense_tensor(k, v)]
+    print(f"Discovered {len(factorized_keys)} 2D linear weight matrices ({total_dense_bytes / 1e6:.2f} MB dense FP16) plus {len(state_dict) - len(factorized_keys)} dense tensors kept raw ({dense_kept_bytes / 1e6:.2f} MB).")
+    print(f"Executing LittleBit-2 Joint-ITQ factorization across all {len(factorized_keys)} layers...")
 
     config = {
         "architecture": "gemma-4-e2b-it",
-        "num_quantized_layers": len(state_dict),
+        "num_quantized_layers": len(factorized_keys),
         "vocab_size": 256000,
         "hidden_size": 2048,
     }
@@ -62,13 +58,13 @@ def run_full_conversion():
 
     weft_size_bytes = os.path.getsize(OUTPUT_WEFT)
     ratio = total_dense_bytes / max(1, weft_size_bytes)
-    bpw_list = [container.get_subbit_linear(k[:-len(".weight")]).bits_per_weight() for k in state_dict.keys()]
+    bpw_list = [container.get_subbit_linear(k[:-len(".weight")]).bits_per_weight() for k in factorized_keys]
     mean_bpw = sum(bpw_list) / len(bpw_list)
 
     print("\n==================================================================")
     print("  CONVERSION COMPLETE")
     print("==================================================================")
-    print(f"Total Tensors:       {len(state_dict)}")
+    print(f"Total Tensors:       {len(factorized_keys)} factorized + {len(state_dict) - len(factorized_keys)} dense")
     print(f"Original FP16 Size:  {total_dense_bytes / 1e6:.2f} MB")
     print(f"WEFT Sub-Bit Size:   {weft_size_bytes / 1e6:.2f} MB")
     print(f"Compression Ratio:   {ratio:.2f}x reduction")

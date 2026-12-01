@@ -183,3 +183,41 @@ def test_server_text_and_chat(tmp_path):
         assert code == 500 and "chat_template" in body["error"]  # this toy tokenizer has no recognised chat template: loud, not guessed
     finally:
         p.kill()
+
+
+_STEP9 = {"phi3": "microsoft/Phi-3-mini-4k-instruct", "mistral": "unsloth/mistral-7b-instruct-v0.3"}
+
+
+def _fetch(name):
+    cache = os.path.expanduser(f"~/.cache/weft_tok_tests/{name}"); os.makedirs(cache, exist_ok=True)
+    try:
+        for f in ("tokenizer.json", "tokenizer_config.json"):
+            p = os.path.join(cache, f)
+            if not os.path.exists(p):
+                urllib.request.urlretrieve(f"https://huggingface.co/{_STEP9[name]}/resolve/main/{f}", p)
+        return cache
+    except Exception:
+        return None
+
+
+@pytest.mark.parametrize("name", ["phi3", "mistral"])
+def test_step9_llama2_style_tokenizers_and_chat(name, tok_bin):
+    """Llama-2/SentencePiece-style BPE (Strip decoder, Metaspace/legacy:false, added-token rstrip) + Phi-3 and Mistral v0.3 chat templates,
+    including the token ids of the rendered chat. Needs network (cached after the first run); skips offline."""
+    d = _fetch(name)
+    if d is None:
+        pytest.skip("no network")
+    r = subprocess.run([sys.executable, "scripts/check_tokenizer_parity.py", d, "--bin", tok_bin], capture_output=True, text=True)
+    print(f"\n[{name}]\n" + r.stdout + r.stderr[-300:])
+    assert r.returncode == 0 and "chat ids: 5/5 match" in r.stdout, r.stdout + r.stderr
+
+
+def test_step9_mistral_rejects_tools_and_bad_roles(tok_bin):
+    d = _fetch("mistral")
+    if d is None:
+        pytest.skip("no network")
+    bad = [[{"role": "assistant", "content": "x"}], [{"role": "user", "content": "a"}, {"role": "user", "content": "b"}],
+           [{"role": "user", "content": "a"}, {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]}]]
+    for m in bad:
+        r = subprocess.run([tok_bin, "chat", d], input=json.dumps(m) + "\n", capture_output=True, text=True)
+        assert r.returncode != 0 and "FAIL" in r.stderr, (m, r.stdout, r.stderr)

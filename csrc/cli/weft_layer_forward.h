@@ -4,7 +4,8 @@
 // Linear weights sit behind the Linear interface so the sub-bit kernels can replace DenseLinear
 // in the next step once this loop is verified against the Python dumps.
 // Gemma2 sliding-window attention and attention/final logit soft-capping are implemented (step 7).
-// Not implemented: MoE/MLA, per-layer inputs, Gemma3 local rope base.
+// Gemma3 text (per-layer local/global rope base, linear rope scaling on global layers) is implemented in step 13.
+// Not implemented: MoE/MLA, per-layer inputs (Gemma3n/4).
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -40,6 +41,7 @@ struct Linear {  // y[out] = W[out,in] * x[in]
 struct DenseLinear : Linear {
     int n_in, n_out;
     std::vector<float> w;  // row-major [out,in]
+    std::vector<float> bias;  // optional [out] (Qwen2 q/k/v); empty = none
     DenseLinear(int o, int i, std::vector<float> data) : n_in(i), n_out(o), w(std::move(data)) {
         if ((int64_t)w.size() != (int64_t)o * i) throw std::runtime_error("DenseLinear size mismatch");
     }
@@ -58,7 +60,7 @@ struct DenseLinear : Linear {
             float s = 0.f;
 #endif
             for (; i < n_in; ++i) s += row[i] * x[i];
-            y[o] = s;
+            y[o] = s + (bias.empty() ? 0.f : bias[o]);
         }
     }
 };
@@ -66,6 +68,7 @@ struct DenseLinear : Linear {
 struct LayerWeights {
     std::unique_ptr<Linear> q, k, v, o, gate, up, down;
     bool sliding = false;
+    double rope_theta = 0.0, rope_pos_scale = 1.0;  // per-layer override (Gemma3 local/global rope); 0 = use Config::rope_theta
     std::vector<float> input_ln, post_attn_ln, pre_ff_ln, post_ff_ln, q_norm, k_norm;  // empty = absent
 };
 
@@ -97,7 +100,7 @@ inline void rms_norm_head(float* x, const std::vector<float>& w, const Config& c
     rms_norm(t.data(), w, c, x, n);
 }
 
-inline void rope(float* x, int heads, int hd, int pos, double theta) {
+inline void rope(float* x, int heads, int hd, double pos, double theta) {
     int half = hd / 2;
     for (int h = 0; h < heads; ++h) {
         float* p = x + (size_t)h * hd;
@@ -148,8 +151,9 @@ inline Matrix forward(const Model& m, const std::vector<int>& ids, KVCache& cach
             L.v->gemv(xn.data(), v.data());
             if (!L.q_norm.empty()) for (int hh = 0; hh < nh; ++hh) rms_norm_head(&q[(size_t)hh * hd], L.q_norm, c, hd);
             if (!L.k_norm.empty()) for (int hh = 0; hh < nkv; ++hh) rms_norm_head(&k[(size_t)hh * hd], L.k_norm, c, hd);
-            rope(q.data(), nh, hd, past + t, c.rope_theta);
-            rope(k.data(), nkv, hd, past + t, c.rope_theta);
+            const double th = L.rope_theta > 0 ? L.rope_theta : c.rope_theta, rpos = (past + t) * L.rope_pos_scale;
+            rope(q.data(), nh, hd, rpos, th);
+            rope(k.data(), nkv, hd, rpos, th);
             ck.insert(ck.end(), k.begin(), k.end());
             cv.insert(cv.end(), v.begin(), v.end());
             const int T = past + t + 1;  // causal: keys 0..past+t

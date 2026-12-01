@@ -184,42 +184,41 @@ struct SubbitLinear : Linear {
     int out() const override { return e->out; }
     void gemv(const float* x, float* y) const override {
         const int W = e->words, R = W * 32;
-        std::vector<float> xg(e->in), z(R), zp(R), zn(R);
+        // thread_local scratch: no heap allocation per call (was 4 vectors per gemv)
+        thread_local std::vector<float> xg, z, zp, zn;
+        xg.resize(e->in); z.resize(R); zp.resize(R); zn.resize(R);
         for (int o = 0; o < e->out; ++o) y[o] = e->bias.empty() ? 0.f : e->bias[o];
         for (const PathEntry& p : e->paths) {
             for (int i = 0; i < e->in; ++i) xg[i] = x[i] * p.g[i];
             std::fill(z.begin(), z.end(), 0.f);
             for (int i = 0; i < e->in; ++i) {
                 const uint32_t* vb = &p.v[(size_t)i * W]; const float a = xg[i];
-                for (int w = 0; w < W; ++w) {
 #if defined(__AVX512F__)
-                    const __m512 pos = _mm512_set1_ps(a), neg = _mm512_set1_ps(-a);
-                    for (int hf = 0; hf < 2; ++hf) {
-                        __mmask16 m = (__mmask16)((vb[w] >> (16 * hf)) & 0xFFFF);
-                        float* zc = &z[(size_t)w * 32 + 16 * hf];
-                        _mm512_storeu_ps(zc, _mm512_add_ps(_mm512_loadu_ps(zc), _mm512_mask_blend_ps(m, neg, pos)));
-                    }
-#else
-                    for (int b = 0; b < 32; ++b) z[(size_t)w * 32 + b] += ((vb[w] >> b) & 1u) ? a : -a;
-#endif
+                const __m512 pos = _mm512_set1_ps(a), neg = _mm512_set1_ps(-a);
+                for (int w = 0; w < W; ++w) {
+                    const uint32_t bits = vb[w]; float* zc = &z[(size_t)w * 32];
+                    _mm512_storeu_ps(zc, _mm512_add_ps(_mm512_loadu_ps(zc), _mm512_mask_blend_ps((__mmask16)(bits & 0xFFFF), neg, pos)));
+                    _mm512_storeu_ps(zc + 16, _mm512_add_ps(_mm512_loadu_ps(zc + 16), _mm512_mask_blend_ps((__mmask16)(bits >> 16), neg, pos)));
                 }
+#else
+                for (int w = 0; w < W; ++w) for (int b = 0; b < 32; ++b) z[(size_t)w * 32 + b] += ((vb[w] >> b) & 1u) ? a : -a;
+#endif
             }
             for (int r = 0; r < R; ++r) { float zl = r < e->rank ? z[r] * p.l[r] : 0.f; zp[r] = zl; zn[r] = -zl; }
             for (int o = 0; o < e->out; ++o) {
                 const uint32_t* ub = &p.u[(size_t)o * W];
                 float s = 0.f;
-                for (int w = 0; w < W; ++w) {
 #if defined(__AVX512F__)
-                    __m512 acc = _mm512_setzero_ps();
-                    for (int hf = 0; hf < 2; ++hf) {
-                        __mmask16 m = (__mmask16)((ub[w] >> (16 * hf)) & 0xFFFF);
-                        acc = _mm512_add_ps(acc, _mm512_mask_blend_ps(m, _mm512_loadu_ps(&zn[(size_t)w * 32 + 16 * hf]), _mm512_loadu_ps(&zp[(size_t)w * 32 + 16 * hf])));
-                    }
-                    s += _mm512_reduce_add_ps(acc);
-#else
-                    for (int b = 0; b < 32; ++b) s += ((ub[w] >> b) & 1u) ? zp[(size_t)w * 32 + b] : zn[(size_t)w * 32 + b];
-#endif
+                __m512 acc = _mm512_setzero_ps();  // one horizontal reduction per output row instead of one per 32 ranks
+                for (int w = 0; w < W; ++w) {
+                    const uint32_t bits = ub[w]; const float* pp = &zp[(size_t)w * 32]; const float* nn = &zn[(size_t)w * 32];
+                    acc = _mm512_add_ps(acc, _mm512_mask_blend_ps((__mmask16)(bits & 0xFFFF), _mm512_loadu_ps(nn), _mm512_loadu_ps(pp)));
+                    acc = _mm512_add_ps(acc, _mm512_mask_blend_ps((__mmask16)(bits >> 16), _mm512_loadu_ps(nn + 16), _mm512_loadu_ps(pp + 16)));
                 }
+                s = _mm512_reduce_add_ps(acc);
+#else
+                for (int w = 0; w < W; ++w) for (int b = 0; b < 32; ++b) s += ((ub[w] >> b) & 1u) ? zp[(size_t)w * 32 + b] : zn[(size_t)w * 32 + b];
+#endif
                 y[o] += s * p.h[o];
             }
         }

@@ -23,7 +23,13 @@ inline std::string chat_family(const Tokenizer& t) {
     if (c.find("<|im_start|>") != std::string::npos && c.find("You are Qwen, created by Alibaba Cloud") != std::string::npos) return "qwen25";
     if (c.find("<|start_header_id|>") != std::string::npos && c.find("Cutting Knowledge Date") != std::string::npos) return "llama3";
     if (c.find("<start_of_turn>") != std::string::npos && c.find("System role not supported") != std::string::npos) return "gemma2";
-    throw std::runtime_error("unsupported chat_template family (supported: Qwen2.5, Llama 3.x, Gemma 2): use a plain prompt or prompt_ids");
+    if (c.find("<start_of_turn>") != std::string::npos && c.find("first_user_prefix") != std::string::npos && c.find("<start_of_image>") != std::string::npos) return "gemma3";
+    // Phi-3: matched by exact equality with the phi-3-mini-4k-instruct template (any other Phi variant is not assumed identical).
+    static const std::string PHI3 = "{% for message in messages %}{% if message['role'] == 'system' %}{{'<|system|>\n' + message['content'] + '<|end|>\n'}}{% elif message['role'] == 'user' %}{{'<|user|>\n' + message['content'] + '<|end|>\n'}}{% elif message['role'] == 'assistant' %}{{'<|assistant|>\n' + message['content'] + '<|end|>\n'}}{% endif %}{% endfor %}{% if add_generation_prompt %}{{ '<|assistant|>\n' }}{% else %}{{ eos_token }}{% endif %}";
+    if (c == PHI3) return "phi3";
+    // Mistral v0.3 style ([AVAILABLE_TOOLS]/[TOOL_CALLS] template). Tools are not supported here; see render_chat.
+    if (c.find("[AVAILABLE_TOOLS]") != std::string::npos && c.find("[INST]") != std::string::npos && c.find("[TOOL_CALLS]") != std::string::npos) return "mistral3";
+    throw std::runtime_error("unsupported chat_template family (supported: Qwen2.5, Llama 3.x, Gemma 2/3, Phi-3-mini-4k, Mistral v0.3): use a plain prompt or prompt_ids");
 }
 
 inline std::string render_chat(const Tokenizer& t, const Json& messages, bool add_generation_prompt = true) {
@@ -50,6 +56,36 @@ inline std::string render_chat(const Tokenizer& t, const Json& messages, bool ad
         out += "<|start_header_id|>system<|end_header_id|>\n\nCutting Knowledge Date: December 2023\nToday Date: " + std::string(date) + "\n\n" + sys + "<|eot_id|>";
         for (; i < ms.size(); ++i) out += "<|start_header_id|>" + ms[i].role + "<|end_header_id|>\n\n" + trim_ws(ms[i].content) + "<|eot_id|>";
         if (add_generation_prompt) out += "<|start_header_id|>assistant<|end_header_id|>\n\n";
+    } else if (fam == "phi3") {
+        for (auto& m : ms) {
+            if (m.role != "system" && m.role != "user" && m.role != "assistant") continue;  // the template ignores other roles
+            out += "<|" + m.role + "|>\n" + m.content + "<|end|>\n";
+        }
+        out += add_generation_prompt ? "<|assistant|>\n" : t.eos_token;
+    } else if (fam == "mistral3") {
+        // plain chat only: tool calls/results and tools are rejected rather than guessed
+        for (auto& m : messages.a) if (m.has("tool_calls")) throw std::runtime_error("mistral template: tool_calls are not supported in the C++ path");
+        size_t i = 0; std::string sys; bool has_sys = false;
+        if (!ms.empty() && ms[0].role == "system") { sys = ms[0].content; has_sys = true; i = 1; }
+        for (size_t k = i; k < ms.size(); ++k) {
+            if (ms[k].role != "user" && ms[k].role != "assistant") throw std::runtime_error("mistral template: only user/assistant roles are supported here (got " + ms[k].role + ")");
+            if ((ms[k].role == "user") != ((k - i) % 2 == 0)) throw std::runtime_error("After the optional system message, conversation roles must alternate user/assistant/user/assistant/...");
+        }
+        out += t.bos_token;
+        for (size_t k = i; k < ms.size(); ++k) {
+            if (ms[k].role == "user") out += "[INST] " + ((k + 1 == ms.size() && has_sys) ? sys + "\n\n" : std::string()) + ms[k].content + "[/INST]";
+            else out += " " + trim_ws(ms[k].content) + t.eos_token;
+        }
+    } else if (fam == "gemma3") {  // system text is prepended to the first user turn; string content only
+        out += t.bos_token;
+        size_t i0 = (!ms.empty() && ms[0].role == "system") ? 1 : 0;
+        const std::string prefix = i0 ? ms[0].content + "\n\n" : std::string();
+        for (size_t i = i0; i < ms.size(); ++i) {
+            if ((ms[i].role == "user") != (((i - i0) % 2) == 0)) throw std::runtime_error("Conversation roles must alternate user/assistant/user/assistant/...");
+            if (ms[i].role != "user" && ms[i].role != "assistant") throw std::runtime_error("gemma3 template: only user/assistant roles are supported here (got " + ms[i].role + ")");
+            out += "<start_of_turn>" + std::string(ms[i].role == "assistant" ? "model" : "user") + "\n" + (i == i0 ? prefix : std::string()) + trim_ws(ms[i].content) + "<end_of_turn>\n";
+        }
+        if (add_generation_prompt) out += "<start_of_turn>model\n";
     } else {  // gemma2
         out += t.bos_token;
         for (size_t i = 0; i < ms.size(); ++i) {

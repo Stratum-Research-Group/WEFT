@@ -72,6 +72,7 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
     const bool gemma2 = name.find("gemma2") != std::string::npos;
     const bool gemma_newer = name.find("gemma3") != std::string::npos || name.find("gemma4") != std::string::npos || name.find("gemma-3") != std::string::npos || name.find("gemma-4") != std::string::npos;
     std::vector<bool> sliding_layers(L, false);
+    bool g3 = false; double g3_local_theta = 0, g3_global_theta = 0, g3_global_scale = 1.0;
     k.attn_softcap = jnum(cfg, "attn_logit_softcapping", 0.0); k.final_softcap = jnum(cfg, "final_logit_softcapping", 0.0);
     if (gemma2 || cfg.get("layer_types")) {
         k.sliding_window = (int)jnum(cfg, "sliding_window", 0.0);
@@ -79,9 +80,41 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
             for (int l = 0; l < L && l < (int)lt->a.size(); ++l) sliding_layers[l] = lt->a[l].s.find("sliding") != std::string::npos;
         } else if (gemma2) for (int l = 0; l < L; ++l) sliding_layers[l] = (l % 2 == 0);  // HF Gemma2: even layers are sliding
     }
-    if (gemma_newer) {
+    const bool mistral = name.find("mistral") != std::string::npos && name.find("mixtral") == std::string::npos;
+    if (mistral && jnum(cfg, "sliding_window", 0.0) > 0) {  // HF MistralModel: every layer uses the window
+        k.sliding_window = (int)jnum(cfg, "sliding_window", 0.0);
+        for (int l = 0; l < L; ++l) sliding_layers[l] = true;
+    }
+    if (name.find("qwen2") != std::string::npos || name.find("qwen3") != std::string::npos) if (const Json* u = cfg.get("use_sliding_window")) if (u->t == Json::Bool && u->b)
+        throw std::runtime_error("qwen2/qwen3 with use_sliding_window=true is not implemented in the C++ path (per-layer max_window_layers rule): refusing to load");
+    for (const char* moe : {"num_local_experts", "num_experts", "n_routed_experts", "kv_lora_rank"})
+        if (const Json* v = cfg.get(moe)) if (v->t == Json::Num && v->n > 0)
+            throw std::runtime_error(std::string("MoE/MLA model (config key ") + moe + ") is not supported by the C++ path: refusing to load");
+    // Gemma3 text-only checkpoints (Gemma3ForCausalLM / gemma3_text, e.g. gemma-3-1b-it). The multimodal wrapper, Gemma3n and Gemma4 stay refused.
+    const bool gemma3_text = (name.find("gemma3_text") != std::string::npos || name.find("gemma3forcausallm") != std::string::npos)
+        && name.find("conditionalgeneration") == std::string::npos && name.find("gemma3n") == std::string::npos;
+    if (gemma3_text) {
+        auto rp = [&](const char* kind, const char* key) -> const Json* { const Json* r = cfg.get("rope_parameters"); if (r && r->t == Json::Obj) if (const Json* kk = r->get(kind)) if (kk->t == Json::Obj) return kk->get(key); return nullptr; };
+        double gtheta = 1000000.0, ltheta = 10000.0, gscale = 1.0;
+        if (const Json* v = rp("full_attention", "rope_theta"); v && v->t == Json::Num) gtheta = v->n; else gtheta = jnum(cfg, "rope_theta", gtheta);
+        if (const Json* v = rp("sliding_attention", "rope_theta"); v && v->t == Json::Num) ltheta = v->n; else ltheta = jnum(cfg, "rope_local_base_freq", ltheta);
+        std::string gtype = "default"; double gfactor = 1.0;
+        if (const Json* t = rp("full_attention", "rope_type"); t && t->t == Json::Str) { gtype = t->s; if (const Json* f = rp("full_attention", "factor"); f && f->t == Json::Num) gfactor = f->n; }
+        else if (const Json* rs = cfg.get("rope_scaling"); rs && rs->t == Json::Obj) {
+            if (const Json* t2 = rs->get("rope_type")) gtype = t2->s; else if (const Json* t3 = rs->get("type")) gtype = t3->s;
+            if (const Json* f = rs->get("factor"); f && f->t == Json::Num) gfactor = f->n; }
+        if (gtype == "linear") gscale = 1.0 / gfactor;
+        else if (gtype != "default") throw std::runtime_error("gemma3 rope scaling type '" + gtype + "' is not implemented in the C++ path: refusing to load");
+        k.sliding_window = (int)jnum(cfg, "sliding_window", 0.0);
+        if (k.sliding_window <= 0) throw std::runtime_error("gemma3: sliding_window missing in config: refusing to load");
+        if (const Json* lt = cfg.get("layer_types"); lt && lt->t == Json::Arr) {
+            for (int l = 0; l < L && l < (int)lt->a.size(); ++l) sliding_layers[l] = lt->a[l].s.find("sliding") != std::string::npos;
+        } else { int pat = (int)jnum(cfg, "sliding_window_pattern", jnum(cfg, "_sliding_window_pattern", 6.0)); if (pat < 1) pat = 6;
+            for (int l = 0; l < L; ++l) sliding_layers[l] = ((l + 1) % pat) != 0; }
+        g3_local_theta = ltheta; g3_global_theta = gtheta; g3_global_scale = gscale; g3 = true;
+    } else if (gemma_newer) {
         const char* allow = std::getenv("WEFT_ALLOW_UNSUPPORTED");
-        const std::string msg = name + ": Gemma3/Gemma4 need features the C++ path does not implement (local rope base, per-layer inputs, ...), so its output would be wrong. "
+        const std::string msg = name + ": this Gemma3/Gemma3n/Gemma4 variant needs features the C++ path does not implement (multimodal wrapper tensor names, per-layer inputs, ...), so its output would be wrong. "
                                        "Refusing to load. Set WEFT_ALLOW_UNSUPPORTED=1 to load anyway for debugging (output is NOT valid).";
         if (!(allow && allow[0] == '1')) throw std::runtime_error(msg);
         std::cerr << "[WARN] " << msg << "\n";
@@ -94,6 +127,7 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
     for (int l = 0; l < L; ++l) {
         std::string p = "model.layers." + std::to_string(l) + "."; auto& Ly = lm.model.layers[l];
         Ly.sliding = sliding_layers[l];
+        if (g3) { Ly.rope_theta = sliding_layers[l] ? g3_local_theta : g3_global_theta; Ly.rope_pos_scale = sliding_layers[l] ? 1.0 : g3_global_scale; }
         Ly.q = lin(p + "self_attn.q_proj.weight"); Ly.k = lin(p + "self_attn.k_proj.weight"); Ly.v = lin(p + "self_attn.v_proj.weight");
         Ly.o = lin(p + "self_attn.o_proj.weight"); Ly.gate = lin(p + "mlp.gate_proj.weight"); Ly.up = lin(p + "mlp.up_proj.weight");
         Ly.down = lin(p + "mlp.down_proj.weight");

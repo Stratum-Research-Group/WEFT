@@ -101,7 +101,19 @@ struct Splitter {
     }
 };
 
-struct AddedToken { std::string content; int id; bool special, normalized; };
+struct AddedToken { std::string content; int id; bool special, normalized; bool lstrip = false, rstrip = false; };
+
+// Unicode White_Space (Rust char::is_whitespace), used by added-token lstrip/rstrip. Returns the byte length of the whitespace char at s[i], or 0.
+inline size_t ws_len_at(const std::string& s, size_t i) {
+    unsigned char c = s[i];
+    if (c == ' ' || (c >= 9 && c <= 13)) return 1;
+    if (c < 0x80) return 0;
+    size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2; if (i + n > s.size()) return 0;
+    uint32_t cp = c >= 0xF0 ? (c & 7) : c >= 0xE0 ? (c & 15) : (c & 31);
+    for (size_t k = 1; k < n; ++k) cp = (cp << 6) | ((unsigned char)s[i + k] & 63);
+    if (cp == 0x85 || cp == 0xA0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000) return n;
+    return 0;
+}
 
 struct Stage {  // one pre-tokenizer stage
     enum K { SplitRegex, SplitString, ByteLevel, Metaspace } k;
@@ -147,6 +159,7 @@ class Tokenizer {
         for (auto& kv : m.at("vocab").o) { int id = (int)kv.second.n; id_to_tok[id] = kv.first; tok_to_id[kv.first] = id; }
         for (auto& a : j.at("added_tokens").a) {
             AddedToken t{a.at("content").s, (int)a.at("id").n, a.at("special").b, a.has("normalized") && a.at("normalized").b};
+            t.lstrip = a.has("lstrip") && a.at("lstrip").b; t.rstrip = a.has("rstrip") && a.at("rstrip").b;
             added.push_back(t); id_to_tok[t.id] = t.content; if (!tok_to_id.count(t.content)) tok_to_id[t.content] = t.id; is_special[t.id] = t.special;
         }
         if (m.has("unk_token") && m.at("unk_token").t == Json::Str) { auto it = tok_to_id.find(m.at("unk_token").s); if (it != tok_to_id.end()) unk_id = it->second; }
@@ -163,14 +176,32 @@ class Tokenizer {
         if (!byte_level && !pre_has_metaspace() && !byte_fallback) throw std::runtime_error("unsupported: BPE without ByteLevel/Metaspace/byte_fallback");
         parse_post(j.at("post_processor"));
         { const Json& d = j.at("decoder"); std::string ds = dump_types(d);
-          if (ds.find("Strip") != std::string::npos || ds.find("WordPiece") != std::string::npos) throw std::runtime_error("unsupported decoder: " + ds); }
+          if (ds.find("WordPiece") != std::string::npos) throw std::runtime_error("unsupported decoder: " + ds);
+          parse_strip(d); }
         // tokenizer_config.json: chat template and special token strings
         try { std::string cfgraw = slurp(dir + "/tokenizer_config.json"); Json c = JsonParser(cfgraw.data(), cfgraw.size()).parse();
             if (const Json* ct = c.get("chat_template")) { if (ct->t == Json::Str) chat_template = ct->s; else if (ct->t == Json::Arr) for (auto& x : ct->a) if (x.has("name") && x.at("name").s == "default") chat_template = x.at("template").s; }
+            // transformers' LlamaTokenizer with legacy:false replaces the file's Prepend+Replace normalizer by Metaspace(prepend_scheme=first, split=false)
+            // (Phi-3). That is what transformers serves, and it differs from the raw file at leading whitespace and after special tokens.
+            if (const Json* lg = c.get("legacy"); lg && lg->t == Json::Bool && !lg->b && has_prepend && norm_prepend == "\xe2\x96\x81" && pre.empty() && norm_replace.size() == 1
+                && norm_replace[0].first == " " && norm_replace[0].second == "\xe2\x96\x81" && !byte_level) {
+                has_prepend = false; norm_replace.clear();
+                Stage ms; ms.k = Stage::Metaspace; ms.repl = "\xe2\x96\x81"; ms.scheme = "first"; ms.split = false; pre.push_back(ms);
+            }
             if (const Json* b = c.get("bos_token")) bos_token = tok_str(*b); if (const Json* e = c.get("eos_token")) eos_token = tok_str(*e);
         } catch (const std::exception&) { /* no config: text encode/decode still work */ }
     }
 
+    int strip_start = 0;  // decoder Strip{content:" ", start:n, stop:0}: drop up to n leading spaces from the decoded text (Llama-2/Mistral/Phi-3)
+    void parse_strip(const Json& d) {
+        if (d.t == Json::Obj) {
+            if (d.has("type") && d.at("type").s == "Strip") {
+                if (d.at("content").s != " " || (int)d.at("stop").n != 0) throw std::runtime_error("unsupported decoder: Strip other than leading single spaces");
+                strip_start += (int)d.at("start").n;
+            }
+            for (auto& kv : d.o) if (kv.second.t == Json::Arr || kv.second.t == Json::Obj) parse_strip(kv.second);
+        } else if (d.t == Json::Arr) for (auto& x : d.a) parse_strip(x);
+    }
     static std::string dump_types(const Json& j) { std::string r; if (j.t == Json::Obj) { if (j.has("type")) r += j.at("type").s + ";"; for (auto& kv : j.o) r += dump_types(kv.second); } else if (j.t == Json::Arr) for (auto& x : j.a) r += dump_types(x); return r; }
     bool pre_has_metaspace() const { for (auto& s : pre) if (s.k == Stage::Metaspace) return true; return false; }
 
@@ -304,7 +335,16 @@ class Tokenizer {
         while (i < s.size()) {
             const AddedToken* best = nullptr;
             for (auto& a : added) if (a.normalized == normalized_flag && !a.content.empty() && s.compare(i, a.content.size(), a.content) == 0 && (!best || a.content.size() > best->content.size())) best = &a;
-            if (best) { if (i > start) out.emplace_back(s.substr(start, i - start), -1); out.emplace_back(best->content, best->id); i += best->content.size(); start = i; }
+            if (best) {
+                std::string before = s.substr(start, i - start);
+                if (best->lstrip) {  // drop whitespace before the token (it belongs to the token)
+                    size_t e = 0, k = 0; while (k < before.size()) { size_t w = ws_len_at(before, k); if (w) { k += w; } else { k += (w = 1); while (k < before.size() && ((unsigned char)before[k] & 0xC0) == 0x80) ++k; e = k; } }
+                    before.resize(e);
+                }
+                if (!before.empty()) out.emplace_back(before, -1);
+                out.emplace_back(best->content, best->id); i += best->content.size();
+                if (best->rstrip) while (i < s.size()) { size_t w = ws_len_at(s, i); if (!w) break; i += w; }
+                start = i; }
             else ++i;
         }
         if (start < s.size()) out.emplace_back(s.substr(start), -1);
@@ -339,6 +379,7 @@ class Tokenizer {
             const std::string& tk = id_to_tok[id];
             if (tk.size() == 6 && tk[0] == '<' && tk[1] == '0' && tk[2] == 'x' && tk[5] == '>') { out += (char)strtol(tk.substr(3, 2).c_str(), nullptr, 16); continue; }
             size_t i = 0; while (i < tk.size()) { if (tk.compare(i, 3, "\xe2\x96\x81") == 0) { out += ' '; i += 3; } else out += tk[i++]; } }
+        { size_t k = 0; while ((int)k < strip_start && k < out.size() && out[k] == ' ') ++k; out.erase(0, k); }
         return out;
     }
 };

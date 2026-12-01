@@ -12,7 +12,9 @@ CORPUS = ["Hello, world!", "  leading and trailing  ", "line1\nline2\r\n\r\n  in
           "MiXeD CaSe wORds, punctuation!!! ?!... ...", "tabs\t\tand   multiple    spaces\n\n\nand blank lines", "x", " ", "\n", "ΑΒΓ αβγ привет мир", "a\u0301 combining"]
 CHATS = [[{"role": "user", "content": "Hi there"}],
          [{"role": "system", "content": " Be brief. "}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello!"}, {"role": "user", "content": "Bye"}],
-         [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello!"}, {"role": "user", "content": "What's 2+2?\n"}]]
+         [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello!"}, {"role": "user", "content": "What's 2+2?\n"}],
+         [{"role": "user", "content": " Hi "}, {"role": "assistant", "content": " Hello! "}, {"role": "user", "content": "caf\u00e9\n\n  indented"}],
+         [{"role": "system", "content": "S"}, {"role": "user", "content": "U"}]]
 
 
 def run(binp, mode, tok, lines, extra=()):
@@ -59,6 +61,15 @@ def main():
             if r != g:
                 cbad += 1; print("CHAT MISMATCH\n ref", repr(r), "\n cpp", repr(g))
         print(f"chat: {len(ok) - cbad}/{len(ok)} match (templates that HF rejects are skipped)"); bad += cbad
+        # token ids of the rendered chat, as the server tokenizes it (encode without extra special tokens)
+        ibad = 0; texts = [g for g in got]
+        cids = run(ns.bin, "encode", ns.tok, texts, extra=("--no-special",))
+        for (m, r), g, ci in zip(ok, got, cids):
+            ref_ids = hf.apply_chat_template(m, tokenize=True, add_generation_prompt=True)
+            ref_ids = ref_ids["input_ids"] if hasattr(ref_ids, "keys") else ref_ids
+            if list(ref_ids) != ci:
+                ibad += 1; print("CHAT IDS MISMATCH", repr(g)[:70], "ref", list(ref_ids)[:12], "cpp", ci[:12])
+        print(f"chat ids: {len(ok) - ibad}/{len(ok)} match"); bad += ibad
     print("RESULT:", "FAIL" if bad else "PASS")
     sys.exit(1 if bad else 0)
 

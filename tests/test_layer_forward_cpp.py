@@ -76,3 +76,28 @@ def test_corrupt_weft_fails_loudly(tmp_path):
     exe = _build(tmp_path, [])
     r = subprocess.run([exe, bundle, "--weft", str(bad)], capture_output=True, text=True)
     assert r.returncode != 0 and "checksum" in r.stderr
+
+
+def test_dense_bundle_handles_qkv_bias(tmp_path):
+    """Bias fix: the dense bundle exports the bias as its own tensor and DenseLinear applies it (Qwen2 q/k/v bias)."""
+    import torch, transformers
+    from weft.converter import convert_model_to_weft
+    from weft.serve_any import UniversalSubBitModel
+    torch.manual_seed(1)
+    cfg = transformers.Qwen2Config(vocab_size=128, hidden_size=64, intermediate_size=128, num_hidden_layers=2, num_attention_heads=4,
+                                   num_key_value_heads=2, max_position_embeddings=64, rms_norm_eps=1e-5, tie_word_embeddings=False)
+    hf = transformers.Qwen2ForCausalLM(cfg).eval()
+    with torch.no_grad():
+        for n, p in hf.named_parameters():
+            if "bias" in n: p.copy_(torch.randn_like(p))
+    path = str(tmp_path / "q2.weft")
+    convert_model_to_weft({k: v.detach().clone() for k, v in hf.state_dict().items()}, cfg.to_dict(), path, base_rank=32, adaptive_rank=False)
+    served = UniversalSubBitModel([path])
+    assert served.get_layer("model.layers.0.self_attn.q_proj.weight").bias is not None
+    bundle = str(tmp_path / "q2.wlb")
+    export(served, IDS, bundle)
+    assert "q_proj.bias" in open(bundle, "rb").read(4000).decode("latin1")
+    exe = _build(tmp_path, ["-march=native"])
+    r = subprocess.run([exe, bundle, "--tol", "1e-3"], capture_output=True, text=True)
+    print("\n" + r.stdout + r.stderr)
+    assert r.returncode == 0 and "RESULT: PASS" in r.stdout

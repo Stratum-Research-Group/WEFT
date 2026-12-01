@@ -58,7 +58,9 @@ int main(int argc, char** argv) {
         auto need = [&](const std::string& n) -> const Entry& {
             auto it = tens.find(n); if (it == tens.end()) throw std::runtime_error("bundle lacks tensor " + n); return it->second; };
         auto lin = [&](const std::string& n) { const Entry& e = need(n);
-            return std::make_unique<DenseLinear>(e.shape[0], e.shape[1], read(e)); };
+            auto d = std::make_unique<DenseLinear>(e.shape[0], e.shape[1], read(e));
+            auto b = tens.find(n + ".bias"); if (b != tens.end()) { d->bias = read(b->second); if ((int)d->bias.size() != d->n_out) throw std::runtime_error("bias size mismatch for " + n); }
+            return d; };
         auto opt = [&](const std::string& n) { auto it = tens.find(n); return it == tens.end() ? std::vector<float>() : read(it->second); };
         LoadedModel lmw;
         if (!weftPath.empty()) {

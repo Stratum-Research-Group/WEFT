@@ -42,8 +42,12 @@ def export(model: UniversalSubBitModel, ids, out_path, max_layers=None, weights=
         layer = model.get_layer(name)
         if layer is None:
             raise SystemExit(f"FAIL: missing factorized tensor {name}")
-        with torch.no_grad():
-            return layer(torch.eye(layer.in_features)).t()
+        with torch.no_grad():  # layer(x) includes the bias: subtract it, the bias is exported as its own tensor
+            return (layer(torch.eye(layer.in_features)) - layer(torch.zeros(1, layer.in_features))).t()
+
+    def lin_bias(name):
+        layer = model.get_layer(name)
+        return None if getattr(layer, "bias", None) is None else layer.bias
 
     emb = model.get_dense("model.embed_tokens.weight")
     if emb is None:
@@ -54,6 +58,9 @@ def export(model: UniversalSubBitModel, ids, out_path, max_layers=None, weights=
         p = f"model.layers.{l}."
         for n in LIN:
             add(tensors, f"layer.{l}.{n}", lin(p + n + ".weight"))
+            b = lin_bias(p + n + ".weight")
+            if b is not None:
+                add(tensors, f"layer.{l}.{n}.bias", b)
         for n in NORMS:
             w = model.get_dense(p + n + ".weight")
             if w is not None:

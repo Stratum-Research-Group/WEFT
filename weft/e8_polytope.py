@@ -469,7 +469,8 @@ def quantize_linear_e8_ldlq(
         x_in = x_in / sq_scales.unsqueeze(0)
     block_dim = choose_block_dim(n, max_block=32)
     signs_in = make_rademacher_signs(n, seed=seed, device=W.device)
-    w_rot = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim).clone()
+    w_rot_orig = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim)
+    w_rot = w_rot_orig.clone()
     x_rot = apply_incoherence_transform(x_in, signs_in, block_dim=block_dim)
 
     # Batched 64x64 block-diagonal Cholesky LDLQ error-feedback across all superblocks in parallel
@@ -572,6 +573,30 @@ def build_e8_240_codebook(device: Optional[torch.device] = None) -> torch.Tensor
     return cb
 
 
+_E8_1BPW_LIB = None
+
+
+def _try_load_e8_1bpw_avx512_lib():
+    global _E8_1BPW_LIB
+    if _E8_1BPW_LIB is not None:
+        return _E8_1BPW_LIB
+    import ctypes
+    from pathlib import Path
+
+    so_path = Path(__file__).resolve().parent.parent / "csrc" / "avx512" / "libe8_1bpw_avx512.so"
+    if not so_path.exists():
+        return None
+    lib = ctypes.CDLL(str(so_path))
+    lib.e8_1bpw_gemv_f32_export.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+    ]
+    _E8_1BPW_LIB = lib
+    return lib
+
+
 class E8Codebook1BPWLinear(nn.Module):
     """1.0-BPW E8 codebook linear layer storing 1 uint8 root index per 8 weights + uint8 superblock scales."""
 
@@ -630,10 +655,40 @@ class E8Codebook1BPWLinear(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if (
             not torch.is_grad_enabled()
-            and x.device.type == "cuda"
+            and x.device.type == "cpu"
             and x.ndim == 2
             and x.shape[0] == 1
             and self.num_shells == 1
+        ):
+            lib = _try_load_e8_1bpw_avx512_lib()
+            if lib is not None:
+                import ctypes
+
+                x_np = np.ascontiguousarray(x.detach().numpy(), dtype=np.float32)
+                r_np = np.ascontiguousarray(self.root_idx.detach().numpy(), dtype=np.uint8)
+                bs_np = np.ascontiguousarray(self.bs_u8.detach().numpy(), dtype=np.uint8)
+                ss_np = np.ascontiguousarray(self.super_scale.detach().numpy(), dtype=np.float32)
+                sh_np = np.ascontiguousarray(self.scale_h.detach().numpy(), dtype=np.float32)
+                sg_np = np.ascontiguousarray(self.scale_g.detach().numpy(), dtype=np.float32)
+                cb_np = np.ascontiguousarray(build_e8_240_codebook().numpy(), dtype=np.float32)
+                b_ptr = (
+                    np.ascontiguousarray(self.bias.detach().numpy(), dtype=np.float32).ctypes.data
+                    if self.bias is not None
+                    else 0
+                )
+                y_np = np.empty((1, self.out_features), dtype=np.float32)
+                lib.e8_1bpw_gemv_f32_export(
+                    x_np.ctypes.data, r_np.ctypes.data, bs_np.ctypes.data,
+                    ss_np.ctypes.data, sh_np.ctypes.data, sg_np.ctypes.data,
+                    cb_np.ctypes.data, b_ptr, y_np.ctypes.data,
+                    self.out_features, self.in_features, self.num_blocks, ss_np.shape[1],
+                )
+                return torch.from_numpy(y_np).to(dtype=x.dtype)
+        if (
+            not torch.is_grad_enabled()
+            and x.device.type == "cuda"
+            and x.ndim == 2
+            and x.shape[0] == 1
         ):
             y_triton = _try_triton_e8_1bpw_gemv(
                 x,
@@ -648,7 +703,25 @@ class E8Codebook1BPWLinear(nn.Module):
                 self.num_blocks,
             )
             if y_triton is not None:
-                return y_triton
+                for idx in range(len(self.extra_root_idx)):
+                    y_extra = _try_triton_e8_1bpw_gemv(
+                        x,
+                        getattr(self, self.extra_root_idx[idx]),
+                        getattr(self, self.extra_bs_u8[idx]),
+                        getattr(self, self.extra_super_scale[idx]),
+                        self.extra_scale_h[idx],
+                        self.scale_g,
+                        None,
+                        self.out_features,
+                        self.in_features,
+                        self.num_blocks,
+                    )
+                    if y_extra is None:
+                        y_triton = None
+                        break
+                    y_triton = y_triton + y_extra
+                if y_triton is not None:
+                    return y_triton
         w = self.reconstruct_weight().to(x.dtype)
         b = self.bias.to(x.dtype) if self.bias is not None else None
         return torch.nn.functional.linear(x, w, b)
@@ -782,7 +855,8 @@ def quantize_linear_e8_1bpw_ldlq(
 
     block_dim = choose_block_dim(n, max_block=32)
     signs_in = make_rademacher_signs(n, seed=seed, device=W.device)
-    w_rot = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim).clone()
+    w_rot_orig = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim)
+    w_rot = w_rot_orig.clone()
 
     if x_in is not None:
         x_rot = apply_incoherence_transform(x_in, signs_in, block_dim=block_dim)
@@ -818,6 +892,22 @@ def quantize_linear_e8_1bpw_ldlq(
             w_rot[:, :n_full] = w_sb.permute(1, 0, 2).reshape(m, n_full)
 
     base = quantize_linear_e8_1bpw(w_rot, bias=bias, hessian_diag=None, num_shells=num_shells)
+    if num_shells > 1:
+        cb = build_e8_240_codebook(device=W.device).float()
+        cb_norm = cb / cb.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+        pts0 = cb[base.root_idx.long()]
+        bs0 = dequantize_block_scales_u8(base.bs_u8, base.super_scale)
+        approx0 = (pts0 * bs0).reshape(m, base.padded_in)[:, :n] * base.scale_h.unsqueeze(1)
+        residual = w_rot_orig - approx0
+        for idx in range(len(base.extra_root_idx)):
+            idxs, bss, sss, hs, approxs = _fit_e8_1bpw_shell(
+                residual, n, base.padded_in, base.num_blocks, cb, cb_norm
+            )
+            getattr(base, base.extra_root_idx[idx]).copy_(idxs)
+            getattr(base, base.extra_bs_u8[idx]).copy_(bss)
+            getattr(base, base.extra_super_scale[idx]).copy_(sss)
+            base.extra_scale_h[idx].data.copy_(hs)
+            residual = residual - approxs
     return IncoherentE8_1BPWLinear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq_scales).to(W.device)
 
 

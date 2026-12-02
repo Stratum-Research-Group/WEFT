@@ -272,3 +272,59 @@ def test_triton_e8_2shell_and_1bpw_cuda():
         w1 = l1.reconstruct_weight().to(x.dtype)
         y1_ref = torch.nn.functional.linear(x, w1, b.to(x.dtype))
     torch.testing.assert_close(y1_triton, y1_ref, atol=1e-3, rtol=1e-3)
+
+    l1_2sh = quantize_linear_e8_1bpw(W, bias=b, num_shells=2).eval()
+    with torch.no_grad():
+        y12_triton = l1_2sh(x)
+        w12 = l1_2sh.reconstruct_weight().to(x.dtype)
+        y12_ref = torch.nn.functional.linear(x, w12, b.to(x.dtype))
+    torch.testing.assert_close(y12_triton, y12_ref, atol=1e-3, rtol=1e-3)
+
+
+def test_e8_u8_scales_and_int4_embed_roundtrip(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(41)
+    sd = {
+        "model.embed_tokens.weight": torch.randn(64, 64) * 0.1,
+        "0.weight": torch.randn(32, 64),
+        "0.bias": torch.randn(32),
+    }
+    x_cal = torch.randn(32, 64)
+    out_file = tmp_path / "e8_u8_i4embed.weft"
+    convert_model_to_weft(
+        sd,
+        {"arch": "test"},
+        str(out_file),
+        quant_mode="e8_ldlq",
+        calib_inputs={"0": x_cal},
+        pack_int4=True,
+        num_shells=2,
+        u8_scales=True,
+        quantize_embeddings_int4=True,
+        compress_entropy=True,
+    )
+    loaded = WeftModelContainer.load(str(out_file))
+    assert "super_scale" in loaded.e8_layers["0"]
+    assert loaded.dense["model.embed_tokens.weight"].dtype.name == "float16"
+    layer = loaded.get_e8_linear("0")
+    with torch.no_grad():
+        y = layer(x_cal)
+    assert y.shape == (32, 32)
+    assert torch.isfinite(y).all()
+
+
+def test_e8_1bpw_cpp_avx512_gemv():
+    from weft.e8_polytope import quantize_linear_e8_1bpw
+
+    torch.manual_seed(43)
+    W = torch.randn(32, 64)
+    b = torch.randn(32)
+    layer = quantize_linear_e8_1bpw(W, bias=b, num_shells=1).eval()
+    x = torch.randn(1, 64)
+    with torch.no_grad():
+        y_cpp = layer(x)
+        w_ref = layer.reconstruct_weight()
+        y_ref = torch.nn.functional.linear(x, w_ref, b)
+    torch.testing.assert_close(y_cpp, y_ref, atol=1e-3, rtol=1e-3)

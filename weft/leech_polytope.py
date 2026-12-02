@@ -97,28 +97,81 @@ def try_load_leech24_avx512_lib():
 class Leech24PolytopeLinear(nn.Module):
     """Linear operator quantized onto 24D Construction-B Golay/Leech blocks."""
 
-    def __init__(self, in_features: int, out_features: int, bias: bool = False):
+    def __init__(
+        self,
+        in_features: int,
+        out_features: int,
+        bias: bool = False,
+        num_shells: int = 1,
+        pack_int4: bool = False,
+    ):
         super().__init__()
+        if num_shells < 1:
+            raise ValueError("num_shells must be >= 1")
         self.in_features = in_features
         self.out_features = out_features
+        self.num_shells = num_shells
+        self.pack_int4 = pack_int4
         self.padded_in = ((in_features + 23) // 24) * 24
         self.num_blocks = self.padded_in // 24
 
-        self.register_buffer("leech_points", torch.zeros(out_features, self.num_blocks, 24, dtype=torch.float32))
+        self.register_buffer("leech_points", torch.zeros(out_features, self.num_blocks, 24, dtype=torch.float16))
+        self.register_buffer("packed_leech_points", None)
         self.block_scale = nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32))
         self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
         self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
+
+        self.extra_leech_points = []
+        self.extra_packed_leech_points = []
+        self.extra_block_scale = nn.ParameterList()
+        self.extra_scale_h = nn.ParameterList()
+        for s in range(1, num_shells):
+            buf_name = f"extra_leech_points_{s}"
+            pbuf_name = f"extra_packed_leech_points_{s}"
+            self.register_buffer(buf_name, torch.zeros(out_features, self.num_blocks, 24, dtype=torch.float16))
+            self.register_buffer(pbuf_name, None)
+            self.extra_leech_points.append(buf_name)
+            self.extra_packed_leech_points.append(pbuf_name)
+            self.extra_block_scale.append(nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32)))
+            self.extra_scale_h.append(nn.Parameter(torch.ones(out_features, dtype=torch.float32)))
+
         if bias:
             self.bias = nn.Parameter(torch.zeros(out_features, dtype=torch.float32))
         else:
             self.register_parameter("bias", None)
 
+    def _get_shell_points(self, idx: Optional[int] = None) -> torch.Tensor:
+        from weft.e8_polytope import _unpack_int4_nibbles_torch
+
+        q_shape = (self.out_features, self.num_blocks, 24)
+        if idx is None:
+            if self.leech_points is not None:
+                return self.leech_points
+            return _unpack_int4_nibbles_torch(self.packed_leech_points, q_shape)
+        eq = getattr(self, self.extra_leech_points[idx])
+        if eq is not None:
+            return eq
+        return _unpack_int4_nibbles_torch(getattr(self, self.extra_packed_leech_points[idx]), q_shape)
+
     def reconstruct_weight(self) -> torch.Tensor:
-        w = (self.leech_points * self.block_scale).reshape(self.out_features, self.padded_in)[:, : self.in_features]
-        return w * self.scale_h.unsqueeze(1) * self.scale_g.unsqueeze(0)
+        pts0 = self._get_shell_points(None)
+        w = (pts0 * self.block_scale).reshape(self.out_features, self.padded_in)[:, : self.in_features]
+        w = w * self.scale_h.unsqueeze(1)
+        for idx in range(len(self.extra_leech_points)):
+            eq = self._get_shell_points(idx)
+            eb = self.extra_block_scale[idx]
+            eh = self.extra_scale_h[idx]
+            w = w + (eq * eb).reshape(self.out_features, self.padded_in)[:, : self.in_features] * eh.unsqueeze(1)
+        return w * self.scale_g.unsqueeze(0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if not torch.is_grad_enabled() and x.device.type == "cpu" and x.ndim == 2 and x.shape[0] == 1:
+        if (
+            self.num_shells == 1
+            and not torch.is_grad_enabled()
+            and x.device.type == "cpu"
+            and x.ndim == 2
+            and x.shape[0] == 1
+        ):
             lib = try_load_leech24_avx512_lib()
             if lib is not None:
                 import ctypes
@@ -153,15 +206,87 @@ class Leech24PolytopeLinear(nn.Module):
         return torch.nn.functional.linear(x, w, b)
 
 
+class IncoherentLeech24Linear(nn.Module):
+    """Leech-24 polytope linear layer operating in Walsh-Hadamard incoherent coordinates."""
+
+    def __init__(
+        self,
+        base_l24: Leech24PolytopeLinear,
+        signs_in: torch.Tensor,
+        block_dim: int = 32,
+        smooth_scales: Optional[torch.Tensor] = None,
+    ):
+        super().__init__()
+        self.base_l24 = base_l24
+        self.block_dim = int(block_dim)
+        self.in_features = base_l24.in_features
+        self.out_features = base_l24.out_features
+        self.register_buffer("signs_in", signs_in.to(torch.float32))
+        if smooth_scales is not None:
+            self.register_buffer("smooth_scales", smooth_scales.to(torch.float32))
+        else:
+            self.register_buffer("smooth_scales", None)
+
+    def reconstruct_weight(self) -> torch.Tensor:
+        from weft.incoherence_rotation import invert_incoherence_transform
+
+        w_rot = self.base_l24.reconstruct_weight()
+        w = invert_incoherence_transform(w_rot, self.signs_in, block_dim=self.block_dim)
+        if self.smooth_scales is not None:
+            w = w / self.smooth_scales.to(device=w.device, dtype=w.dtype).unsqueeze(0)
+        return w
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        from weft.incoherence_rotation import apply_incoherence_transform
+
+        x_in = x
+        if self.smooth_scales is not None:
+            x_in = x_in / self.smooth_scales.to(device=x.device, dtype=x.dtype)
+        x_rot = apply_incoherence_transform(x_in, self.signs_in, block_dim=self.block_dim)
+        return self.base_l24(x_rot)
+
+
+@torch.no_grad()
+def _fit_leech24_shell(
+    target_metric: torch.Tensor,
+    in_features: int,
+    padded_in: int,
+    num_blocks: int,
+    lattice_gain: float,
+    pack_int4: bool,
+):
+    m = target_metric.shape[0]
+    if padded_in > in_features:
+        w_pad = torch.cat([target_metric, torch.zeros(m, padded_in - in_features, device=target_metric.device)], dim=1)
+    else:
+        w_pad = target_metric
+    blocks = w_pad.view(m, num_blocks, 24)
+    b_scale = blocks.norm(dim=-1, keepdim=True).clamp_min(1e-6) / (4.9 * lattice_gain)
+    q_blocks = nearest_golay_leech24(blocks / b_scale)
+    if pack_int4:
+        q_blocks = torch.clamp(torch.round(q_blocks * 2.0), -8.0, 7.0) * 0.5
+    w_raw = (q_blocks * b_scale).reshape(m, padded_in)[:, :in_features]
+    h_opt = (target_metric * w_raw).sum(dim=1) / (w_raw * w_raw).sum(dim=1).clamp_min(1e-12)
+    return q_blocks, b_scale, h_opt
+
+
 @torch.no_grad()
 def quantize_linear_leech24(
     W: torch.Tensor,
     bias: Optional[torch.Tensor] = None,
     hessian_diag: Optional[torch.Tensor] = None,
     lattice_gain: float = 2.0,
+    num_shells: int = 1,
+    pack_int4: bool = False,
 ) -> Leech24PolytopeLinear:
     m, n = W.shape
-    layer = Leech24PolytopeLinear(in_features=n, out_features=m, bias=bias is not None).to(W.device)
+    layer = Leech24PolytopeLinear(
+        in_features=n,
+        out_features=m,
+        bias=bias is not None,
+        num_shells=num_shells,
+        pack_int4=pack_int4,
+    ).to(W.device)
     wf = W.float()
 
     if hessian_diag is not None:
@@ -171,21 +296,54 @@ def quantize_linear_leech24(
         sal = torch.ones(n, device=W.device, dtype=torch.float32)
 
     w_metric = wf * sal.unsqueeze(0)
-    if layer.padded_in > n:
-        w_pad = torch.cat([w_metric, torch.zeros(m, layer.padded_in - n, device=W.device)], dim=1)
-    else:
-        w_pad = w_metric
-
-    blocks = w_pad.view(m, layer.num_blocks, 24)
-    b_scale = blocks.norm(dim=-1, keepdim=True).clamp_min(1e-6) / (4.9 * lattice_gain)
-    q_blocks = nearest_golay_leech24(blocks / b_scale)
-    layer.leech_points.copy_(q_blocks)
-    layer.block_scale.copy_(b_scale)
     layer.scale_g.data.copy_(1.0 / sal)
 
-    w_raw = (q_blocks * b_scale).reshape(m, layer.padded_in)[:, :n] * layer.scale_g.data.unsqueeze(0)
-    h_opt = (wf * w_raw).sum(dim=1) / (w_raw * w_raw).sum(dim=1).clamp_min(1e-12)
-    layer.scale_h.data.copy_(h_opt)
+    q0, bs0, h0 = _fit_leech24_shell(w_metric, n, layer.padded_in, layer.num_blocks, lattice_gain, pack_int4)
+    layer.leech_points.copy_(q0.to(torch.float16))
+    layer.block_scale.data.copy_(bs0)
+    layer.scale_h.data.copy_(h0)
+
+    approx = (q0 * bs0).reshape(m, layer.padded_in)[:, :n] * h0.unsqueeze(1)
+    residual = w_metric - approx
+    for idx, buf_name in enumerate(layer.extra_leech_points):
+        qs, bss, hs = _fit_leech24_shell(residual, n, layer.padded_in, layer.num_blocks, lattice_gain, pack_int4)
+        getattr(layer, buf_name).copy_(qs.to(torch.float16))
+        layer.extra_block_scale[idx].data.copy_(bss)
+        layer.extra_scale_h[idx].data.copy_(hs)
+        residual = residual - (qs * bss).reshape(m, layer.padded_in)[:, :n] * hs.unsqueeze(1)
+
     if bias is not None and layer.bias is not None:
         layer.bias.data.copy_(bias.float().to(W.device))
     return layer
+
+
+@torch.no_grad()
+def quantize_linear_leech24_incoherent(
+    W: torch.Tensor,
+    bias: Optional[torch.Tensor] = None,
+    hessian_diag: Optional[torch.Tensor] = None,
+    lattice_gain: float = 2.0,
+    seed: int = 0,
+    num_shells: int = 1,
+    pack_int4: bool = False,
+    smooth_scales: Optional[torch.Tensor] = None,
+) -> IncoherentLeech24Linear:
+    from weft.incoherence_rotation import apply_incoherence_transform, choose_block_dim, make_rademacher_signs
+
+    m, n = W.shape
+    w_in = W.float()
+    if smooth_scales is not None:
+        sq = smooth_scales.to(device=W.device, dtype=torch.float32)
+        w_in = w_in * sq.unsqueeze(0)
+    else:
+        sq = None
+    block_dim = choose_block_dim(n, max_block=32)
+    signs_in = make_rademacher_signs(n, seed=seed, device=W.device)
+    w_rot = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim)
+    h_rot = None
+    if hessian_diag is not None:
+        h_rot = torch.full((n,), float(hessian_diag.float().abs().mean()), device=W.device, dtype=torch.float32)
+    base_l24 = quantize_linear_leech24(
+        w_rot, bias=bias, hessian_diag=h_rot, lattice_gain=lattice_gain, num_shells=num_shells, pack_int4=pack_int4
+    )
+    return IncoherentLeech24Linear(base_l24, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq)

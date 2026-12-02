@@ -154,8 +154,9 @@ def refit_polytope_scales_adamw(
     X_calib: torch.Tensor,
     steps: int = 20,
     lr: float = 1e-2,
+    anchor_reg: float = 1e-2,
 ) -> torch.nn.Module:
-    """20-step scale-only (block_scale, scale_h, scale_g) AdamW calibration against X_calib @ W_orig^T."""
+    """20-step scale-only (block_scale, scale_h, scale_g) AdamW calibration with scale-anchor L2 reg."""
     if X_calib.numel() == 0:
         return layer
     x = X_calib.to(device=W_orig.device, dtype=torch.float32)
@@ -164,16 +165,23 @@ def refit_polytope_scales_adamw(
         bias = getattr(layer, "bias", None)
         if bias is None and hasattr(layer, "base_e8"):
             bias = getattr(layer.base_e8, "bias", None)
+        if bias is None and hasattr(layer, "base_l24"):
+            bias = getattr(layer.base_l24, "bias", None)
         if bias is not None:
             y_ref = y_ref + bias.to(device=x.device, dtype=torch.float32)
+        y_scale = float(y_ref.pow(2).mean().clamp_min(1e-6))
     params = [p for n, p in layer.named_parameters() if "scale" in n and p.requires_grad]
     if not params:
         return layer
+    init_vals = [p.detach().clone() for p in params]
     opt = torch.optim.AdamW(params, lr=lr)
     with torch.enable_grad():
         for _ in range(steps):
             opt.zero_grad()
             loss = torch.nn.functional.mse_loss(layer(x).float(), y_ref)
+            if anchor_reg > 0.0:
+                reg = sum((p - p0).pow(2).mean() for p, p0 in zip(params, init_vals))
+                loss = loss + (anchor_reg * y_scale) * reg
             loss.backward()
             opt.step()
     return layer
@@ -203,3 +211,33 @@ def procrustes_align_activations(H_quant: torch.Tensor, H_ref: torch.Tensor):
     denom = (aligned * aligned).sum().clamp_min(1e-8)
     alpha = (aligned * hr).sum() / denom
     return R, float(alpha.item())
+
+
+def build_default_calib_texts() -> list[str]:
+    """Returns a diverse offline multi-domain calibration corpus (math, code, science, prose)."""
+    return [
+        "Question: What is 15 + 27? Answer: 15 + 27 = 42.",
+        "Solve step by step: What is 17 * 24 + 13? First 17 * 24 = 408, then 408 + 13 = 421.",
+        "If a train travels at 80 km/h for 2.5 hours, the distance covered is 80 * 2.5 = 200 km.",
+        "The quadratic formula states that ax^2 + bx + c = 0 has roots (-b +/- sqrt(b^2 - 4ac)) / (2a).",
+        "def fibonacci(n):\n    if n <= 1:\n        return n\n    return fibonacci(n - 1) + fibonacci(n - 2)\n",
+        "def binary_search(arr, target):\n    lo, hi = 0, len(arr) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n",
+        "import numpy as np\ndef softmax(x):\n    e = np.exp(x - np.max(x, axis=-1, keepdims=True))\n    return e / np.sum(e, axis=-1, keepdims=True)\n",
+        "class LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.data = {}\n",
+        "In linear algebra, an orthogonal matrix Q satisfies Q^T Q = I and preserves Euclidean norms.",
+        "The Riemann hypothesis states that every nontrivial zero of the zeta function has real part 1/2.",
+        "In 24 dimensions, the Leech lattice achieves the densest possible sphere packing.",
+        "The E8 root lattice has 240 minimal vectors of squared norm 2 in 8-dimensional Euclidean space.",
+        "The capital of France is Paris, a major European city and a global center for art, fashion, and culture.",
+        "Why is the sky blue? Sunlight reaches Earth and scatters in all directions by gases in the atmosphere.",
+        "Water boils at 100 degrees Celsius at standard atmospheric pressure of 1 atm.",
+        "Photosynthesis converts carbon dioxide and water into glucose and oxygen using sunlight.",
+        "Machine learning models optimize parameters via stochastic gradient descent and backpropagation.",
+        "Attention mechanisms compute scaled dot-products between queries, keys, and values.",
+        "A binary tree has at most two children per node, typically referred to as left and right.",
+        "The speed of light in vacuum is approximately 299,792,458 meters per second.",
+        "Newton's second law states that force equals mass times acceleration, F = m * a.",
+        "HTTP status code 404 indicates that the requested resource could not be found on the server.",
+        "In probability theory, Bayes' theorem relates conditional and marginal probabilities of events.",
+        "SQL joins combine rows from two or more tables based on a related column between them.",
+    ]

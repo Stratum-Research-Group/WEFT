@@ -55,9 +55,10 @@ class UniversalSubBitModel(nn.Module):
     Supports complete multi-layer sequential execution, KV-cache decoding,
     and speculative proposal/verification.
     """
-    def __init__(self, shards: List[str]):
+    def __init__(self, shards: List[str], packed_runtime: bool = False):
         super().__init__()
         self.shard_paths = shards
+        self.packed_runtime = packed_runtime
         self.layers: nn.ModuleDict = nn.ModuleDict()
         self.layer_metadata: Dict[str, Dict[str, Any]] = {}
         # Dense fp16 tensors stored raw in the container (embeddings, lm_head, norms, 1D weights).
@@ -113,7 +114,7 @@ class UniversalSubBitModel(nn.Module):
                     self.hidden_size = max(self.hidden_size, layer.in_features)
 
             for tensor_name in container.e8_layers.keys():
-                layer = container.get_e8_linear(tensor_name)
+                layer = container.get_e8_linear(tensor_name, packed_runtime=self.packed_runtime)
                 sanitized_name = tensor_name.replace(".", "_")
                 self.layers[sanitized_name] = layer
                 self.layer_metadata[tensor_name] = {

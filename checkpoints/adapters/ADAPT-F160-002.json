@@ -4,7 +4,7 @@
   "domain": "Analytic Number Theory",
   "conjecture_id": "F160-002",
   "rank": 1,
-  "norm_delta": 0.252685546875,
-  "created_at": 1796228493.4095147,
+  "norm_delta": 0.25,
+  "created_at": 1796231979.852256,
   "lean_verified": true
 }

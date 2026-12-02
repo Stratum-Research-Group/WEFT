@@ -80,3 +80,133 @@ def test_refit_polytope_scales_adamw_preserves_norm_with_large_bias():
     with torch.no_grad():
         ratio = float(torch.norm(q_refit.reconstruct_weight().float()) / torch.norm(W.float()))
     assert 0.5 <= ratio <= 1.5
+
+
+def test_e8_packed_runtime_exact_match(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(11)
+    model = torch.nn.Sequential(torch.nn.Linear(32, 16))
+    x_cal = torch.randn(32, 32)
+    out_file = tmp_path / "e8_packed_rt.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(out_file),
+        quant_mode="e8_ldlq",
+        calib_inputs={"0": x_cal},
+        pack_int4=True,
+        num_shells=2,
+    )
+    loaded = WeftModelContainer.load(str(out_file))
+    unpacked = loaded.get_e8_linear("0", packed_runtime=False)
+    packed = loaded.get_e8_linear("0", packed_runtime=True)
+    assert packed.base_e8.e8_points is None
+    assert packed.base_e8.packed_e8_points is not None
+    with torch.no_grad():
+        torch.testing.assert_close(packed(x_cal), unpacked(x_cal), atol=1e-4, rtol=1e-4)
+
+
+def test_incoherent_leech24_multishell_roundtrip(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(13)
+    model = torch.nn.Sequential(torch.nn.Linear(48, 16))
+    x_cal = torch.randn(32, 48)
+    out_file = tmp_path / "l24_inc_2sh.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(out_file),
+        quant_mode="leech24_incoherent",
+        calib_inputs={"0": x_cal},
+        pack_int4=True,
+        num_shells=2,
+        use_smoothquant=True,
+    )
+    loaded = WeftModelContainer.load(str(out_file))
+    assert loaded.e8_layers["0"]["kind"] == "leech24_incoherent"
+    layer = loaded.get_e8_linear("0")
+    with torch.no_grad():
+        y = layer(x_cal)
+    assert y.shape == (32, 16)
+    assert torch.isfinite(y).all()
+
+
+def test_e8_1bpw_codebook_and_superblock_scales():
+    from weft.e8_polytope import dequantize_block_scales_u8, quantize_block_scales_u8, quantize_linear_e8_1bpw
+
+    torch.manual_seed(17)
+    W = torch.randn(16, 64)
+    X = torch.randn(12, 64)
+    layer = quantize_linear_e8_1bpw(W)
+    with torch.no_grad():
+        y_ref = X @ W.t()
+        y = layer(X)
+        cos = torch.nn.functional.cosine_similarity(y.flatten(), y_ref.flatten(), dim=0).item()
+    assert y.shape == (12, 16)
+    assert torch.isfinite(y).all()
+    assert cos > 0.85
+
+    bs = torch.rand(8, 16, 1) * 0.5 + 0.01
+    bs_u8, ss = quantize_block_scales_u8(bs)
+    bs_rec = dequantize_block_scales_u8(bs_u8, ss)
+    torch.testing.assert_close(bs_rec, bs, atol=5e-3, rtol=1e-2)
+
+
+def test_e8_zlib_compression_roundtrip(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(19)
+    model = torch.nn.Sequential(torch.nn.Linear(64, 32))
+    x_cal = torch.randn(32, 64)
+    p_raw = tmp_path / "raw.weft"
+    p_cmp = tmp_path / "cmp.weft"
+    c_raw, _ = convert_model_to_weft(model.state_dict(), {"arch": "test"}, str(p_raw), quant_mode="e8_incoherent", pack_int4=True, num_shells=2)
+    c_raw.save(str(p_cmp), compress_entropy=True)
+    assert p_cmp.stat().st_size <= p_raw.stat().st_size
+    loaded = WeftModelContainer.load(str(p_cmp))
+    l_raw = c_raw.get_e8_linear("0")
+    l_cmp = loaded.get_e8_linear("0")
+    with torch.no_grad():
+        torch.testing.assert_close(l_cmp(x_cal), l_raw(x_cal))
+
+
+def test_leech24_packed_runtime_exact_match(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(23)
+    model = torch.nn.Sequential(torch.nn.Linear(48, 16))
+    x_cal = torch.randn(16, 48)
+    out_file = tmp_path / "l24_prt.weft"
+    convert_model_to_weft(model.state_dict(), {"arch": "test"}, str(out_file), quant_mode="leech24_incoherent", pack_int4=True, num_shells=2)
+    loaded = WeftModelContainer.load(str(out_file))
+    unpacked = loaded.get_e8_linear("0", packed_runtime=False)
+    packed = loaded.get_e8_linear("0", packed_runtime=True)
+    assert packed.base_l24.leech_points is None
+    assert packed.base_l24.packed_leech_points is not None
+    with torch.no_grad():
+        torch.testing.assert_close(packed(x_cal), unpacked(x_cal), atol=1e-4, rtol=1e-4)
+
+
+def test_triton_e8_packed_gemv_cuda():
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.e8_polytope import quantize_linear_e8
+
+    torch.manual_seed(29)
+    W = torch.randn(32, 64, device="cuda")
+    b = torch.randn(32, device="cuda")
+    layer = quantize_linear_e8(W, bias=b, pack_int4=True, num_shells=1).eval()
+    x = torch.randn(1, 64, device="cuda")
+    with torch.no_grad():
+        y_ref = layer(x)
+        layer.pack_to_int4_buffers()
+        y_triton = layer(x)
+    torch.testing.assert_close(y_triton, y_ref, atol=1e-3, rtol=1e-3)

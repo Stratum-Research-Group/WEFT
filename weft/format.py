@@ -226,15 +226,17 @@ class WeftModelContainer:
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
 
-    def get_e8_linear(self, name: str):
+    def get_e8_linear(self, name: str, packed_runtime: bool = False):
         """Instantiates and populates an E8PolytopeLinear (or IncoherentE8Linear) module from container storage."""
         from weft.e8_polytope import E8PolytopeLinear, unpack_int4_nibbles
 
         d = self.e8_layers[name]
         if d.get("kind") == "e8_incoherent":
-            return self.get_incoherent_e8_linear(name)
+            return self.get_incoherent_e8_linear(name, packed_runtime=packed_runtime)
         if d.get("kind") == "leech24_polytope":
-            return self.get_leech24_linear(name)
+            return self.get_leech24_linear(name, packed_runtime=packed_runtime)
+        if d.get("kind") == "leech24_incoherent":
+            return self.get_incoherent_leech24_linear(name, packed_runtime=packed_runtime)
         packed = bool(d.get("packed_int4", False))
         num_shells = int(d.get("num_shells", 1))
         q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 8)))
@@ -245,17 +247,26 @@ class WeftModelContainer:
             num_shells=num_shells,
             pack_int4=packed,
         )
-        q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
-        layer.e8_points.copy_(torch.from_numpy((q0.astype(np.float32) * 0.5).astype(np.float16)))
         layer.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
         layer.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
         layer.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
 
-        for idx, sh in enumerate(d.get("extra_shells", [])):
-            qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
-            getattr(layer, layer.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
-            layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
-            layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        if packed and packed_runtime:
+            layer.register_buffer("packed_e8_points", torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
+            layer.register_buffer("e8_points", None)
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                layer.register_buffer(layer.extra_packed_e8_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
+                layer.register_buffer(layer.extra_e8_points[idx], None)
+                layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        else:
+            q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
+            layer.e8_points.copy_(torch.from_numpy((q0.astype(np.float32) * 0.5).astype(np.float16)))
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
+                getattr(layer, layer.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
+                layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
 
         if d["bias"] is not None and layer.bias is not None:
             layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
@@ -270,7 +281,7 @@ class WeftModelContainer:
         if getattr(layer, "smooth_scales", None) is not None:
             self.e8_layers[name]["smooth_scales"] = layer.smooth_scales.detach().cpu().numpy().astype(np.float16)
 
-    def get_incoherent_e8_linear(self, name: str):
+    def get_incoherent_e8_linear(self, name: str, packed_runtime: bool = False):
         """Instantiates and populates an IncoherentE8Linear module from container storage."""
         from weft.e8_polytope import E8PolytopeLinear, IncoherentE8Linear, unpack_int4_nibbles
 
@@ -285,16 +296,25 @@ class WeftModelContainer:
             num_shells=num_shells,
             pack_int4=packed,
         )
-        q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
-        base.e8_points.copy_(torch.from_numpy((q0.astype(np.float32) * 0.5).astype(np.float16)))
         base.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
         base.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
         base.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
-        for idx, sh in enumerate(d.get("extra_shells", [])):
-            qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
-            getattr(base, base.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
-            base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
-            base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        if packed and packed_runtime:
+            base.register_buffer("packed_e8_points", torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
+            base.register_buffer("e8_points", None)
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                base.register_buffer(base.extra_packed_e8_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
+                base.register_buffer(base.extra_e8_points[idx], None)
+                base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        else:
+            q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
+            base.e8_points.copy_(torch.from_numpy((q0.astype(np.float32) * 0.5).astype(np.float16)))
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
+                getattr(base, base.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
+                base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         if d["bias"] is not None and base.bias is not None:
             base.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
 
@@ -315,46 +335,142 @@ class WeftModelContainer:
         else:
             q_buf = q0.numpy().astype(np.float16)
 
+        extra_shells = []
+        for idx, buf_name in enumerate(getattr(layer, "extra_leech_points", [])):
+            qs = getattr(layer, buf_name).detach().cpu()
+            if use_pack:
+                qs = clamp_e8_int4_doubled(qs)
+                qs_buf = pack_int4_nibbles(np.rint(qs.numpy() * 2.0).astype(np.int8))
+            else:
+                qs_buf = qs.numpy().astype(np.float16)
+            extra_shells.append(
+                {
+                    "q_data": qs_buf,
+                    "block_scale": layer.extra_block_scale[idx].detach().cpu().numpy().astype(np.float16),
+                    "scale_h": layer.extra_scale_h[idx].detach().cpu().numpy().astype(np.float16),
+                }
+            )
+
         self.e8_layers[name] = {
             "kind": "leech24_polytope",
             "in_features": int(layer.in_features),
             "out_features": int(layer.out_features),
             "num_blocks": int(layer.num_blocks),
-            "num_shells": 1,
+            "num_shells": int(getattr(layer, "num_shells", 1 + len(extra_shells))),
             "packed_int4": use_pack,
             "q_shape": [int(layer.out_features), int(layer.num_blocks), 24],
             "q_int8": q_buf,
             "block_scale": layer.block_scale.detach().cpu().numpy().astype(np.float16),
             "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
             "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
-            "extra_shells": [],
+            "extra_shells": extra_shells,
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
 
-    def get_leech24_linear(self, name: str):
-        """Instantiates and populates a Leech24PolytopeLinear module from container storage."""
+    def get_leech24_linear(self, name: str, packed_runtime: bool = False):
+        """Instantiates and populates a Leech24PolytopeLinear (or IncoherentLeech24Linear) module."""
         from weft.e8_polytope import unpack_int4_nibbles
         from weft.leech_polytope import Leech24PolytopeLinear
 
         d = self.e8_layers[name]
+        if d.get("kind") == "leech24_incoherent":
+            return self.get_incoherent_leech24_linear(name, packed_runtime=packed_runtime)
         packed = bool(d.get("packed_int4", False))
+        num_shells = int(d.get("num_shells", 1))
         q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 24)))
         layer = Leech24PolytopeLinear(
             in_features=d["in_features"],
             out_features=d["out_features"],
             bias=d["bias"] is not None,
+            num_shells=num_shells,
+            pack_int4=packed,
         )
-        if packed:
-            q0 = unpack_int4_nibbles(d["q_int8"], q_shape).astype(np.float32) * 0.5
-        else:
-            q0 = d["q_int8"].astype(np.float32)
-        layer.leech_points.copy_(torch.from_numpy(q0))
         layer.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
         layer.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
         layer.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+        if packed and packed_runtime:
+            layer.register_buffer("packed_leech_points", torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
+            layer.register_buffer("leech_points", None)
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                layer.register_buffer(layer.extra_packed_leech_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
+                layer.register_buffer(layer.extra_leech_points[idx], None)
+                layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        else:
+            if packed:
+                q0 = (unpack_int4_nibbles(d["q_int8"], q_shape).astype(np.float32) * 0.5).astype(np.float16)
+            else:
+                q0 = d["q_int8"].astype(np.float16)
+            layer.leech_points.copy_(torch.from_numpy(q0))
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                if packed:
+                    qs = (unpack_int4_nibbles(sh["q_data"], q_shape).astype(np.float32) * 0.5).astype(np.float16)
+                else:
+                    qs = sh["q_data"].astype(np.float16)
+                getattr(layer, layer.extra_leech_points[idx]).copy_(torch.from_numpy(qs))
+                layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         if d["bias"] is not None and layer.bias is not None:
             layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
         return layer
+
+    def add_incoherent_leech24_linear(self, name: str, layer: Any, pack_int4: bool = False) -> None:
+        """Stores an IncoherentLeech24Linear module (base_l24 + Rademacher signs + block_dim)."""
+        self.add_leech24_linear(name, layer.base_l24, pack_int4=pack_int4)
+        self.e8_layers[name]["kind"] = "leech24_incoherent"
+        self.e8_layers[name]["signs_in"] = layer.signs_in.detach().cpu().numpy().astype(np.int8)
+        self.e8_layers[name]["block_dim"] = int(layer.block_dim)
+        if getattr(layer, "smooth_scales", None) is not None:
+            self.e8_layers[name]["smooth_scales"] = layer.smooth_scales.detach().cpu().numpy().astype(np.float16)
+
+    def get_incoherent_leech24_linear(self, name: str, packed_runtime: bool = False):
+        """Instantiates and populates an IncoherentLeech24Linear module from container storage."""
+        from weft.e8_polytope import unpack_int4_nibbles
+        from weft.leech_polytope import IncoherentLeech24Linear, Leech24PolytopeLinear
+
+        d = self.e8_layers[name]
+        packed = bool(d.get("packed_int4", False))
+        num_shells = int(d.get("num_shells", 1))
+        q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 24)))
+        base = Leech24PolytopeLinear(
+            in_features=d["in_features"],
+            out_features=d["out_features"],
+            bias=d["bias"] is not None,
+            num_shells=num_shells,
+            pack_int4=packed,
+        )
+        base.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
+        base.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
+        base.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+        if packed and packed_runtime:
+            base.register_buffer("packed_leech_points", torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
+            base.register_buffer("leech_points", None)
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                base.register_buffer(base.extra_packed_leech_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
+                base.register_buffer(base.extra_leech_points[idx], None)
+                base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        else:
+            if packed:
+                q0 = (unpack_int4_nibbles(d["q_int8"], q_shape).astype(np.float32) * 0.5).astype(np.float16)
+            else:
+                q0 = d["q_int8"].astype(np.float16)
+            base.leech_points.copy_(torch.from_numpy(q0))
+            for idx, sh in enumerate(d.get("extra_shells", [])):
+                if packed:
+                    qs = (unpack_int4_nibbles(sh["q_data"], q_shape).astype(np.float32) * 0.5).astype(np.float16)
+                else:
+                    qs = sh["q_data"].astype(np.float16)
+                getattr(base, base.extra_leech_points[idx]).copy_(torch.from_numpy(qs))
+                base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        if d["bias"] is not None and base.bias is not None:
+            base.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
+
+        signs_in = torch.from_numpy(d["signs_in"].astype(np.float32))
+        block_dim = int(d["block_dim"])
+        smooth_scales = torch.from_numpy(d["smooth_scales"].astype(np.float32)) if "smooth_scales" in d else None
+        return IncoherentLeech24Linear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=smooth_scales)
 
     def add_dense_tensor(self, name: str, tensor) -> None:
         """Stores a tensor un-factorized as raw float16 (used for embeddings, lm_head, norms)."""
@@ -513,11 +629,25 @@ class WeftModelContainer:
             for key in buf_keys:
                 arr = np.ascontiguousarray(edata[key])
                 raw_bytes = arr.tobytes()
+                if compress_entropy:
+                    comp_bytes = zlib.compress(raw_bytes, level=6)
+                    if len(comp_bytes) < len(raw_bytes):
+                        offset = body_stream.tell()
+                        body_stream.write(comp_bytes)
+                        e_entry["buffers"][key] = {
+                            "offset": offset,
+                            "length": len(comp_bytes),
+                            "compressed": True,
+                            "dtype": str(arr.dtype),
+                            "shape": list(arr.shape),
+                        }
+                        continue
                 offset = body_stream.tell()
                 body_stream.write(raw_bytes)
                 e_entry["buffers"][key] = {
                     "offset": offset,
                     "length": len(raw_bytes),
+                    "compressed": False,
                     "dtype": str(arr.dtype),
                     "shape": list(arr.shape),
                 }
@@ -526,11 +656,25 @@ class WeftModelContainer:
                 for skey in ["q_data", "block_scale", "scale_h"]:
                     arr = np.ascontiguousarray(sh[skey])
                     raw_bytes = arr.tobytes()
+                    if compress_entropy:
+                        comp_bytes = zlib.compress(raw_bytes, level=6)
+                        if len(comp_bytes) < len(raw_bytes):
+                            offset = body_stream.tell()
+                            body_stream.write(comp_bytes)
+                            sh_info[skey] = {
+                                "offset": offset,
+                                "length": len(comp_bytes),
+                                "compressed": True,
+                                "dtype": str(arr.dtype),
+                                "shape": list(arr.shape),
+                            }
+                            continue
                     offset = body_stream.tell()
                     body_stream.write(raw_bytes)
                     sh_info[skey] = {
                         "offset": offset,
                         "length": len(raw_bytes),
+                        "compressed": False,
                         "dtype": str(arr.dtype),
                         "shape": list(arr.shape),
                     }
@@ -627,16 +771,20 @@ class WeftModelContainer:
                 chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
                 container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
                 continue
-            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope"):
+            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent"):
                 bufs = {}
                 for key, info in entry["buffers"].items():
                     chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
+                    if info.get("compressed"):
+                        chunk = zlib.decompress(chunk)
                     bufs[key] = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
                 extra_shells = []
                 for sh in entry.get("extra_shells", []):
                     sh_bufs = {}
                     for skey, info in sh.items():
                         chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
+                        if info.get("compressed"):
+                            chunk = zlib.decompress(chunk)
                         sh_bufs[skey] = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
                     extra_shells.append(sh_bufs)
                 bias_data = None

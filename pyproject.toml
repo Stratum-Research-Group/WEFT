@@ -54,6 +54,9 @@ testpaths = ["tests"]
 python_files = ["test_*.py", "verify_*.py"]
 pythonpath = ["."]
 norecursedirs = ["tests/old"]
+markers = [
+    "slow: marks tests that invoke external Lean/Lake compilers or full HF model downloads",
+]
 
 [dependency-groups]
 dev = [

@@ -85,6 +85,15 @@ def unpack_int4_nibbles(packed_u8: np.ndarray, orig_shape: tuple[int, ...]) -> n
     return out.reshape(orig_shape)
 
 
+def _unpack_int4_nibbles_torch(packed_u8: torch.Tensor, orig_shape: tuple[int, ...]) -> torch.Tensor:
+    """Fast PyTorch GPU/CPU two's-complement int4 nibble unpacker returning float16 * 0.5."""
+    p = packed_u8.reshape(-1)
+    lo = ((p & 0x0F).to(torch.int8) << 4) >> 4
+    hi = (((p >> 4) & 0x0F).to(torch.int8) << 4) >> 4
+    pairs = torch.stack([lo, hi], dim=-1).reshape(orig_shape)
+    return pairs.to(torch.float16) * 0.5
+
+
 class E8PolytopeLinear(nn.Module):
     """Linear layer whose weights are quantized to block-8D E8 lattice points (single or multi-shell)."""
 
@@ -112,18 +121,23 @@ class E8PolytopeLinear(nn.Module):
             "e8_points",
             torch.zeros(out_features, self.num_blocks, 8, dtype=torch.float16),
         )
+        self.register_buffer("packed_e8_points", None)
         self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
         self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
         self.block_scale = nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32))
 
         # Optional additional residual shells (shell >= 1)
         self.extra_e8_points = []
+        self.extra_packed_e8_points = []
         self.extra_block_scale = nn.ParameterList()
         self.extra_scale_h = nn.ParameterList()
         for s in range(1, num_shells):
             buf_name = f"extra_e8_points_{s}"
+            pbuf_name = f"extra_packed_e8_points_{s}"
             self.register_buffer(buf_name, torch.zeros(out_features, self.num_blocks, 8, dtype=torch.float16))
+            self.register_buffer(pbuf_name, None)
             self.extra_e8_points.append(buf_name)
+            self.extra_packed_e8_points.append(pbuf_name)
             self.extra_block_scale.append(nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32)))
             self.extra_scale_h.append(nn.Parameter(torch.ones(out_features, dtype=torch.float32)))
 
@@ -132,11 +146,40 @@ class E8PolytopeLinear(nn.Module):
         else:
             self.register_parameter("bias", None)
 
-    def reconstruct_weight(self) -> torch.Tensor:
-        q_scaled = (self.e8_points * self.block_scale).reshape(self.out_features, self.padded_in)
-        w = q_scaled[:, : self.in_features] * self.scale_h.unsqueeze(1)
+    def pack_to_int4_buffers(self) -> None:
+        """Packs e8_points into uint8 nibble buffers and frees unpacked float16 buffers."""
+        if self.e8_points is not None:
+            pts_i8 = torch.clamp(torch.round(self.e8_points.float() * 2.0), -8.0, 7.0).to(torch.int8).reshape(-1)
+            lo = pts_i8[0::2].to(torch.uint8) & 0x0F
+            hi = (pts_i8[1::2].to(torch.uint8) & 0x0F) << 4
+            self.register_buffer("packed_e8_points", (lo | hi).to(torch.uint8))
+            self.register_buffer("e8_points", None)
         for idx, buf_name in enumerate(self.extra_e8_points):
             eq = getattr(self, buf_name)
+            if eq is not None:
+                pts_i8 = torch.clamp(torch.round(eq.float() * 2.0), -8.0, 7.0).to(torch.int8).reshape(-1)
+                lo = pts_i8[0::2].to(torch.uint8) & 0x0F
+                hi = (pts_i8[1::2].to(torch.uint8) & 0x0F) << 4
+                self.register_buffer(self.extra_packed_e8_points[idx], (lo | hi).to(torch.uint8))
+                self.register_buffer(buf_name, None)
+
+    def _get_shell_points(self, idx: Optional[int] = None) -> torch.Tensor:
+        q_shape = (self.out_features, self.num_blocks, 8)
+        if idx is None:
+            if self.e8_points is not None:
+                return self.e8_points
+            return _unpack_int4_nibbles_torch(self.packed_e8_points, q_shape)
+        eq = getattr(self, self.extra_e8_points[idx])
+        if eq is not None:
+            return eq
+        return _unpack_int4_nibbles_torch(getattr(self, self.extra_packed_e8_points[idx]), q_shape)
+
+    def reconstruct_weight(self) -> torch.Tensor:
+        pts0 = self._get_shell_points(None)
+        q_scaled = (pts0 * self.block_scale).reshape(self.out_features, self.padded_in)
+        w = q_scaled[:, : self.in_features] * self.scale_h.unsqueeze(1)
+        for idx in range(len(self.extra_e8_points)):
+            eq = self._get_shell_points(idx)
             eb = self.extra_block_scale[idx]
             eh = self.extra_scale_h[idx]
             w = w + (eq * eb).reshape(self.out_features, self.padded_in)[:, : self.in_features] * eh.unsqueeze(1)
@@ -154,6 +197,27 @@ class E8PolytopeLinear(nn.Module):
         return total_bits / float(nominal)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (
+            not torch.is_grad_enabled()
+            and x.device.type == "cuda"
+            and x.ndim == 2
+            and x.shape[0] == 1
+            and self.num_shells == 1
+            and self.packed_e8_points is not None
+        ):
+            y_triton = _try_triton_e8_packed_gemv(
+                x,
+                self.packed_e8_points,
+                self.block_scale,
+                self.scale_h,
+                self.scale_g,
+                self.bias,
+                self.out_features,
+                self.in_features,
+                self.num_blocks,
+            )
+            if y_triton is not None:
+                return y_triton
         w = self.reconstruct_weight().to(x.dtype)
         b = self.bias.to(x.dtype) if self.bias is not None else None
         return torch.nn.functional.linear(x, w, b)
@@ -419,3 +483,235 @@ def quantize_linear_e8_ldlq(
 
     base = quantize_linear_e8(w_rot, bias=bias, hessian_diag=None, lattice_gain=lattice_gain, pack_int4=pack_int4, num_shells=num_shells)
     return IncoherentE8Linear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq_scales).to(W.device)
+
+
+def quantize_block_scales_u8(block_scale: torch.Tensor, group_size: int = 8) -> tuple[torch.Tensor, torch.Tensor]:
+    """Compresses float16/32 (out, num_blocks, 1) block_scale to uint8 + float16 per-row/group super_scale."""
+    bs = block_scale.float().squeeze(-1)  # (out, num_blocks)
+    m, nb = bs.shape
+    pad = (group_size - (nb % group_size)) % group_size
+    if pad > 0:
+        bs_p = torch.cat([bs, torch.zeros(m, pad, device=bs.device, dtype=bs.dtype)], dim=1)
+    else:
+        bs_p = bs
+    ng = bs_p.shape[1] // group_size
+    grp = bs_p.view(m, ng, group_size)
+    super_s = grp.amax(dim=-1, keepdim=True).clamp_min(1e-8)
+    bs_u8 = torch.clamp(torch.round((grp / super_s) * 255.0), 0.0, 255.0).to(torch.uint8).reshape(m, ng * group_size)[:, :nb]
+    return bs_u8.unsqueeze(-1), super_s.squeeze(-1).to(torch.float16)
+
+
+def dequantize_block_scales_u8(bs_u8: torch.Tensor, super_scale: torch.Tensor, group_size: int = 8) -> torch.Tensor:
+    """Reconstructs (out, num_blocks, 1) float32 block_scale from uint8 + float16 super_scale."""
+    bs = bs_u8.float().squeeze(-1)
+    m, nb = bs.shape
+    ng = super_scale.shape[1]
+    pad = ng * group_size - nb
+    if pad > 0:
+        bs = torch.cat([bs, torch.zeros(m, pad, device=bs.device, dtype=bs.dtype)], dim=1)
+    rec = (bs.view(m, ng, group_size) / 255.0) * super_scale.float().unsqueeze(-1)
+    return rec.reshape(m, ng * group_size)[:, :nb].unsqueeze(-1)
+
+
+_E8_240_CACHE: dict[str, torch.Tensor] = {}
+
+
+def build_e8_240_codebook(device: Optional[torch.device] = None) -> torch.Tensor:
+    """Returns (256, 8) float16 codebook: 240 minimal E8 roots (norm^2=2) + 16 zero/axis entries (1.0 BPW)."""
+    key = str(device) if device is not None else "cpu"
+    if key in _E8_240_CACHE:
+        return _E8_240_CACHE[key]
+    roots = []
+    # 112 roots: (+/-1, +/-1, 0^6)
+    for i in range(8):
+        for j in range(i + 1, 8):
+            for s1 in (-1.0, 1.0):
+                for s2 in (-1.0, 1.0):
+                    v = [0.0] * 8
+                    v[i] = s1
+                    v[j] = s2
+                    roots.append(v)
+    # 128 roots: (+/-0.5)^8 with even number of minus signs
+    for mask in range(256):
+        neg = bin(mask).count("1")
+        if neg % 2 == 0:
+            roots.append([-0.5 if (mask >> b) & 1 else 0.5 for b in range(8)])
+    assert len(roots) == 240
+    # Pad to 256 with zero + 15 small axis-aligned vectors
+    roots.append([0.0] * 8)
+    for b in range(8):
+        v = [0.0] * 8
+        v[b] = 1.0
+        roots.append(v)
+    for b in range(7):
+        v = [0.0] * 8
+        v[b] = -1.0
+        roots.append(v)
+    cb = torch.tensor(roots, dtype=torch.float16, device=device)
+    _E8_240_CACHE[key] = cb
+    return cb
+
+
+class E8Codebook1BPWLinear(nn.Module):
+    """1.0-BPW E8 codebook linear layer storing 1 uint8 root index per 8 weights + uint8 superblock scales."""
+
+    def __init__(self, in_features: int, out_features: int, bias: bool = False):
+        super().__init__()
+        self.in_features = in_features
+        self.out_features = out_features
+        self.padded_in = ((in_features + 7) // 8) * 8
+        self.num_blocks = self.padded_in // 8
+        ng = (self.num_blocks + 7) // 8
+        self.register_buffer("root_idx", torch.zeros(out_features, self.num_blocks, dtype=torch.uint8))
+        self.register_buffer("bs_u8", torch.zeros(out_features, self.num_blocks, 1, dtype=torch.uint8))
+        self.register_buffer("super_scale", torch.ones(out_features, ng, dtype=torch.float16))
+        self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
+        self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
+        if bias:
+            self.bias = nn.Parameter(torch.zeros(out_features, dtype=torch.float32))
+        else:
+            self.register_parameter("bias", None)
+
+    def reconstruct_weight(self) -> torch.Tensor:
+        cb = build_e8_240_codebook(device=self.root_idx.device).float()
+        pts = cb[self.root_idx.long()]  # (out, num_blocks, 8)
+        bs = dequantize_block_scales_u8(self.bs_u8, self.super_scale)
+        w = (pts * bs).reshape(self.out_features, self.padded_in)[:, : self.in_features]
+        return w * self.scale_h.unsqueeze(1) * self.scale_g.unsqueeze(0)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (
+            not torch.is_grad_enabled()
+            and x.device.type == "cuda"
+            and x.ndim == 2
+            and x.shape[0] == 1
+            and self.num_shells == 1
+            and self.packed_e8_points is not None
+        ):
+            y_triton = _try_triton_e8_packed_gemv(
+                x,
+                self.packed_e8_points,
+                self.block_scale,
+                self.scale_h,
+                self.scale_g,
+                self.bias,
+                self.out_features,
+                self.in_features,
+                self.num_blocks,
+            )
+            if y_triton is not None:
+                return y_triton
+        w = self.reconstruct_weight().to(x.dtype)
+        b = self.bias.to(x.dtype) if self.bias is not None else None
+        return torch.nn.functional.linear(x, w, b)
+
+
+@torch.no_grad()
+def quantize_linear_e8_1bpw(
+    W: torch.Tensor,
+    bias: Optional[torch.Tensor] = None,
+    hessian_diag: Optional[torch.Tensor] = None,
+) -> E8Codebook1BPWLinear:
+    """Quantizes W to 1.0-BPW 240-root E8 codebook + uint8 superblock scales (~2.0 BPW total)."""
+    m, n = W.shape
+    layer = E8Codebook1BPWLinear(in_features=n, out_features=m, bias=bias is not None).to(W.device)
+    wf = W.float()
+    if hessian_diag is not None:
+        sal = torch.sqrt(torch.abs(hessian_diag).clamp_min(1e-8)).to(W.device)
+        sal = sal / sal.mean().clamp_min(1e-8)
+    else:
+        sal = torch.ones(n, device=W.device, dtype=torch.float32)
+    w_metric = wf * sal.unsqueeze(0)
+    layer.scale_g.data.copy_(1.0 / sal)
+    if layer.padded_in > n:
+        w_pad = torch.cat([w_metric, torch.zeros(m, layer.padded_in - n, device=W.device)], dim=1)
+    else:
+        w_pad = w_metric
+    blocks = w_pad.view(m, layer.num_blocks, 8)
+    cb = build_e8_240_codebook(device=W.device).float()  # (256, 8)
+    cb_norm = cb / cb.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+    # Match each 8D block to the closest E8 root direction (cosine similarity)
+    normed = blocks.reshape(-1, 8)
+    idx = (normed @ cb_norm.t()).argmax(dim=-1).to(torch.uint8).reshape(m, layer.num_blocks)
+    pts = cb[idx.long()]
+    # Optimal least-squares block scale before uint8 superblock quantization
+    b_scale = ((blocks * pts).sum(dim=-1, keepdim=True) / (pts * pts).sum(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_min(1e-6)
+    bs_u8, super_s = quantize_block_scales_u8(b_scale)
+    b_scale_q = dequantize_block_scales_u8(bs_u8, super_s).clamp_min(1e-6)
+    layer.root_idx.copy_(idx)
+    layer.bs_u8.copy_(bs_u8)
+    layer.super_scale.copy_(super_s)
+    w_raw = (pts * b_scale_q).reshape(m, layer.padded_in)[:, :n] * layer.scale_g.data.unsqueeze(0)
+    h_opt = (wf * w_raw).sum(dim=1) / (w_raw * w_raw).sum(dim=1).clamp_min(1e-12)
+    layer.scale_h.data.copy_(h_opt)
+    if bias is not None and layer.bias is not None:
+        layer.bias.data.copy_(bias.float().to(W.device))
+    return layer
+
+
+def _try_triton_e8_packed_gemv(
+    x: torch.Tensor,
+    packed_u8: torch.Tensor,
+    block_scale: torch.Tensor,
+    scale_h: torch.Tensor,
+    scale_g: torch.Tensor,
+    bias: Optional[torch.Tensor],
+    out_features: int,
+    in_features: int,
+    num_blocks: int,
+) -> Optional[torch.Tensor]:
+    """Fused Triton int4-nibble E8 GEMV kernel for CUDA batch=1 inference (no temporary W tensor)."""
+    try:
+        import triton
+        import triton.language as tl
+    except Exception:
+        return None
+    if not hasattr(_try_triton_e8_packed_gemv, "_kernel"):
+        @triton.jit
+        def _e8_packed_gemv_kernel(
+            x_ptr, p_ptr, bs_ptr, sh_ptr, sg_ptr, out_ptr,
+            M, K_in, num_blocks,
+            BLOCK_K: tl.constexpr,
+        ):
+            row = tl.program_id(0)
+            if row >= M:
+                return
+            acc = 0.0
+            for blk in range(0, num_blocks):
+                bs = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32)
+                p_base = row * (num_blocks * 4) + blk * 4
+                k_base = blk * 8
+                for b_idx in range(4):
+                    byte_val = tl.load(p_ptr + p_base + b_idx).to(tl.int32)
+                    lo = ((byte_val & 0x0F) << 28) >> 28
+                    hi = (((byte_val >> 4) & 0x0F) << 28) >> 28
+                    k0 = k_base + 2 * b_idx
+                    k1 = k0 + 1
+                    if k0 < K_in:
+                        xv0 = tl.load(x_ptr + k0).to(tl.float32) * tl.load(sg_ptr + k0).to(tl.float32)
+                        acc += xv0 * (lo.to(tl.float32) * 0.5 * bs)
+                    if k1 < K_in:
+                        xv1 = tl.load(x_ptr + k1).to(tl.float32) * tl.load(sg_ptr + k1).to(tl.float32)
+                        acc += xv1 * (hi.to(tl.float32) * 0.5 * bs)
+            acc = acc * tl.load(sh_ptr + row).to(tl.float32)
+            tl.store(out_ptr + row, acc)
+
+        _try_triton_e8_packed_gemv._kernel = _e8_packed_gemv_kernel
+
+    y = torch.empty((1, out_features), device=x.device, dtype=torch.float32)
+    grid = (out_features,)
+    _try_triton_e8_packed_gemv._kernel[grid](
+        x.reshape(-1).contiguous(),
+        packed_u8.contiguous(),
+        block_scale.reshape(out_features, num_blocks).contiguous(),
+        scale_h.contiguous(),
+        scale_g.contiguous(),
+        y.reshape(-1),
+        out_features,
+        in_features,
+        num_blocks,
+        BLOCK_K=8,
+    )
+    if bias is not None:
+        y = y + bias.float().unsqueeze(0)
+    return y.to(x.dtype)

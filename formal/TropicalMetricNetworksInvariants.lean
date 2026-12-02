@@ -4,43 +4,57 @@ import Mathlib
   # Formal Verification of TropicalMetricNetworksInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Domain-specific formalization of tropical metric neural layers:
+  shift equivariance `tropLayer(x + c·1) = tropLayer(x) + c`, coordinate
+  monotonicity, and exact 1-Lipschitz stability in `L∞`.
 -/
 
 namespace Stratum.Universal.TropicalMetricNetworksInvariants
 
-open Matrix
+/-- Two-input tropical linear network layer `max (w₀ + x₀) (w₁ + x₁)`. -/
+def tropLayer2 (w₀ w₁ x₀ x₁ : ℝ) : ℝ :=
+  max (w₀ + x₀) (w₁ + x₁)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem tropicalmetricnetworksinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Tropical network layers are shift-equivariant under uniform additive offsets `c`. -/
+theorem tropLayer2_shift_equivariant (w₀ w₁ x₀ x₁ c : ℝ) :
+    tropLayer2 w₀ w₁ (x₀ + c) (x₁ + c) = tropLayer2 w₀ w₁ x₀ x₁ + c := by
+  unfold tropLayer2
+  have h1 : w₀ + (x₀ + c) = (w₀ + x₀) + c := by ring
+  have h2 : w₁ + (x₁ + c) = (w₁ + x₁) + c := by ring
+  rw [h1, h2, max_add]
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Tropical network evaluation is monotonically non-decreasing in all inputs. -/
+theorem tropLayer2_monotone (w₀ w₁ : ℝ) {x₀ y₀ x₁ y₁ : ℝ}
+    (hx : x₀ ≤ y₀) (hy : x₁ ≤ y₁) :
+    tropLayer2 w₀ w₁ x₀ x₁ ≤ tropLayer2 w₀ w₁ y₀ y₁ := by
+  unfold tropLayer2
+  exact max_le_max (add_le_add_right hx w₀) (add_le_add_right hy w₁)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Tropical network layers are 1-Lipschitz with respect to the `L∞` input norm. -/
+theorem tropLayer2_lipschitz (w₀ w₁ x₀ x₁ y₀ y₁ : ℝ) :
+    |tropLayer2 w₀ w₁ x₀ x₁ - tropLayer2 w₀ w₁ y₀ y₁| ≤ max |x₀ - y₀| |x₁ - y₁| := by
+  unfold tropLayer2
+  rw [abs_sub_le_iff]
+  have hx1 : x₀ - y₀ ≤ max |x₀ - y₀| |x₁ - y₁| :=
+    le_trans (le_abs_self _) (le_max_left _ _)
+  have hy1 : x₁ - y₁ ≤ max |x₀ - y₀| |x₁ - y₁| :=
+    le_trans (le_abs_self _) (le_max_right _ _)
+  have hx2 : y₀ - x₀ ≤ max |x₀ - y₀| |x₁ - y₁| := by
+    rw [abs_sub_comm x₀ y₀]
+    exact le_trans (le_abs_self _) (le_max_left _ _)
+  have hy2 : y₁ - x₁ ≤ max |x₀ - y₀| |x₁ - y₁| := by
+    rw [abs_sub_comm x₁ y₁]
+    exact le_trans (le_abs_self _) (le_max_right _ _)
+  constructor
+  · have h_le : max (w₀ + x₀) (w₁ + x₁) ≤
+        max (w₀ + y₀) (w₁ + y₁) + max |x₀ - y₀| |x₁ - y₁| :=
+      max_le (le_trans (by linarith) (add_le_add (le_max_left (w₀ + y₀) (w₁ + y₁)) le_rfl))
+             (le_trans (by linarith) (add_le_add (le_max_right (w₀ + y₀) (w₁ + y₁)) le_rfl))
+    linarith
+  · have h_le : max (w₀ + y₀) (w₁ + y₁) ≤
+        max (w₀ + x₀) (w₁ + x₁) + max |x₀ - y₀| |x₁ - y₁| :=
+      max_le (le_trans (by linarith) (add_le_add (le_max_left (w₀ + x₀) (w₁ + x₁)) le_rfl))
+             (le_trans (by linarith) (add_le_add (le_max_right (w₀ + x₀) (w₁ + x₁)) le_rfl))
+    linarith
 
 end Stratum.Universal.TropicalMetricNetworksInvariants

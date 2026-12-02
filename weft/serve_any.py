@@ -76,11 +76,15 @@ class UniversalSubBitModel(nn.Module):
         for shard_path in self.shard_paths:
             if not os.path.exists(shard_path):
                 raise FileNotFoundError(f"Sub-bit shard file not found: {shard_path}")
-            container = WeftModelContainer.load(shard_path)
+            container = WeftModelContainer.load(shard_path, keep_packed_embeddings=self.packed_runtime)
             if not self.config:
                 self.config = dict(container.metadata)
             for dense_name, arr in container.dense.items():
-                self.dense[dense_name] = torch.from_numpy(np.asarray(arr)).float()
+                np_arr = np.asarray(arr)
+                if np_arr.dtype in (np.int8, np.uint8, np.int64):
+                    self.dense[dense_name] = torch.from_numpy(np_arr)
+                else:
+                    self.dense[dense_name] = torch.from_numpy(np_arr).float()
                 self.dense_shards[dense_name] = os.path.basename(shard_path)
             # Tied tensors (e.g. lm_head aliased to embed_tokens) are recorded in metadata,
             # not stored twice; materialize the alias so lookups find it.
@@ -260,7 +264,23 @@ class UniversalSubBitModel(nn.Module):
         dense_embed = self.get_dense("model.embed_tokens.weight")
         embed = self.get_layer("model.embed_tokens.weight")
         if dense_embed is not None:
-            h = dense_embed.to(device)[input_ids] * a["embed_scale"]
+            i4_scale = self.get_dense("model.embed_tokens.weight.__i4scale__")
+            i8_scale = self.get_dense("model.embed_tokens.weight.__i8scale__")
+            if i4_scale is not None:
+                i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
+                cols = int(i4_shape[1].item())
+                packed_rows = dense_embed.view(-1, cols // 2)[input_ids.cpu()]
+                lo = ((packed_rows & 0x0F).to(torch.int8) << 4) >> 4
+                hi = (((packed_rows >> 4) & 0x0F).to(torch.int8) << 4) >> 4
+                q_rows = torch.stack([lo, hi], dim=-1).reshape(*input_ids.shape, cols).to(device=device, dtype=torch.float32)
+                s_rows = i4_scale.to(device=device, dtype=torch.float32)[input_ids]
+                h = (q_rows * s_rows) * a["embed_scale"]
+            elif i8_scale is not None:
+                q_rows = dense_embed.to(device=device, dtype=torch.float32)[input_ids]
+                s_rows = i8_scale.to(device=device, dtype=torch.float32)[input_ids]
+                h = (q_rows * s_rows) * a["embed_scale"]
+            else:
+                h = dense_embed.to(device)[input_ids] * a["embed_scale"]
         elif embed is not None:
             # FIX 11: Genuine weight-row gather from reconstructed embedding matrix (never two-hot synthetic)
             h = embed.reconstruct_weight().to(device)[input_ids] * a["embed_scale"]

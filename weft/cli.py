@@ -107,6 +107,9 @@ def convert_checkpoint(
     num_shells: int = 1,
     pack_int4: bool = False,
     quantize_embeddings: bool = False,
+    quantize_embeddings_int4: bool = False,
+    u8_scales: bool = False,
+    sensitivity_allocate: bool = False,
 ):
     if not os.path.exists(input_path):
         print(f"Error: Input checkpoint not found: {input_path}")
@@ -133,6 +136,9 @@ def convert_checkpoint(
         num_shells=num_shells,
         pack_int4=pack_int4,
         quantize_embeddings=quantize_embeddings,
+        quantize_embeddings_int4=quantize_embeddings_int4,
+        u8_scales=u8_scales,
+        sensitivity_allocate=sensitivity_allocate,
     )
     duration = time.time() - t0
     print(f"Conversion complete in {duration:.2f}s. Saved to {output_path}.")
@@ -267,6 +273,9 @@ def main():
     convert_parser.add_argument("--num-shells", type=int, default=1, help="Number of polytope shells")
     convert_parser.add_argument("--pack-int4", action="store_true", help="Pack 4-bit nibbles for E8/Leech24")
     convert_parser.add_argument("--quantize-embeddings", action="store_true", help="Row-quantize embeddings to int8")
+    convert_parser.add_argument("--quantize-embeddings-int4", action="store_true", help="Row-quantize embeddings to packed int4")
+    convert_parser.add_argument("--u8-scales", action="store_true", help="Compress block_scale to uint8 + fp16 superblock scale")
+    convert_parser.add_argument("--sensitivity-allocate", action="store_true", help="Allocate extra shells to sensitive layers")
 
     # Bench
     bench_parser = subparsers.add_parser("bench", help="Benchmark .weft model inference")
@@ -309,6 +318,9 @@ def main():
             num_shells=args.num_shells,
             pack_int4=args.pack_int4,
             quantize_embeddings=args.quantize_embeddings,
+            quantize_embeddings_int4=args.quantize_embeddings_int4,
+            u8_scales=args.u8_scales,
+            sensitivity_allocate=args.sensitivity_allocate,
         )
     elif args.command == "bench":
         benchmark_model(args.model_path)

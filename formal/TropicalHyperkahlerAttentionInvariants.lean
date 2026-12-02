@@ -4,43 +4,60 @@ import Mathlib
   # Formal Verification of TropicalHyperkahlerAttentionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Domain-specific formalization of hyperkähler `(I, J, K)` complex structures
+  on `ℝ⁴`: `I² = -1`, `J² = -1`, the quaternionic hyperkähler relation
+  `I ∘ J ∘ K = -1`, and isometric preservation of the 4D hyperkähler metric.
 -/
 
 namespace Stratum.Universal.TropicalHyperkahlerAttentionInvariants
 
-open Matrix
+/-- 4D hyperkähler fiber vector `(x₀, x₁, x₂, x₃)`. -/
+@[ext]
+structure HVec4 where
+  x₀ : ℝ
+  x₁ : ℝ
+  x₂ : ℝ
+  x₃ : ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem tropicalhyperkahlerattentioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- First hyperkähler complex structure `I` (left multiplication by `i`). -/
+def hkI (v : HVec4) : HVec4 :=
+  ⟨-v.x₁, v.x₀, -v.x₃, v.x₂⟩
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Second hyperkähler complex structure `J` (left multiplication by `j`). -/
+def hkJ (v : HVec4) : HVec4 :=
+  ⟨-v.x₂, v.x₃, v.x₀, -v.x₁⟩
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Third hyperkähler complex structure `K` (left multiplication by `k`). -/
+def hkK (v : HVec4) : HVec4 :=
+  ⟨-v.x₃, -v.x₂, v.x₁, v.x₀⟩
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Squared Euclidean hyperkähler metric `x₀² + x₁² + x₂² + x₃²`. -/
+def hkNormSq (v : HVec4) : ℝ :=
+  v.x₀ ^ 2 + v.x₁ ^ 2 + v.x₂ ^ 2 + v.x₃ ^ 2
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- `I² = -1` on `HVec4`. -/
+theorem hkI_sq_neg_id (v : HVec4) :
+    hkI (hkI v) = ⟨-v.x₀, -v.x₁, -v.x₂, -v.x₃⟩ := by
+  unfold hkI
+  simp
+
+/-- `J² = -1` on `HVec4`. -/
+theorem hkJ_sq_neg_id (v : HVec4) :
+    hkJ (hkJ v) = ⟨-v.x₀, -v.x₁, -v.x₂, -v.x₃⟩ := by
+  unfold hkJ
+  simp
+
+/-- Fundamental hyperkähler quaternion relation `I ∘ J ∘ K = -1`. -/
+theorem hkIJK_eq_neg_id (v : HVec4) :
+    hkI (hkJ (hkK v)) = ⟨-v.x₀, -v.x₁, -v.x₂, -v.x₃⟩ := by
+  unfold hkI hkJ hkK
+  simp
+
+/-- The hyperkähler complex structure `I` is an exact metric isometry. -/
+theorem hkI_isometry (v : HVec4) :
+    hkNormSq (hkI v) = hkNormSq v := by
+  unfold hkNormSq hkI
+  dsimp only
+  ring
 
 end Stratum.Universal.TropicalHyperkahlerAttentionInvariants

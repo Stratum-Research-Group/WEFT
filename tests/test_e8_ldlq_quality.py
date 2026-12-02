@@ -328,3 +328,66 @@ def test_e8_1bpw_cpp_avx512_gemv():
         w_ref = layer.reconstruct_weight()
         y_ref = torch.nn.functional.linear(x, w_ref, b)
     torch.testing.assert_close(y_cpp, y_ref, atol=1e-3, rtol=1e-3)
+
+    layer2 = quantize_linear_e8_1bpw(W, bias=b, num_shells=2).eval()
+    with torch.no_grad():
+        y2_cpp = layer2(x)
+        w2_ref = layer2.reconstruct_weight()
+        y2_ref = torch.nn.functional.linear(x, w2_ref, b)
+    torch.testing.assert_close(y2_cpp, y2_ref, atol=1e-3, rtol=1e-3)
+
+
+def test_leech24_u8_scales_roundtrip(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(47)
+    model = torch.nn.Sequential(torch.nn.Linear(48, 16))
+    x = torch.randn(16, 48)
+    out_file = tmp_path / "l24_u8.weft"
+    convert_model_to_weft(model.state_dict(), {"arch": "test"}, str(out_file), quant_mode="leech24_incoherent", pack_int4=True, num_shells=2, u8_scales=True)
+    loaded = WeftModelContainer.load(str(out_file))
+    assert "super_scale" in loaded.e8_layers["0"]
+    layer = loaded.get_e8_linear("0", packed_runtime=True)
+    with torch.no_grad():
+        y = layer(x)
+    assert y.shape == (16, 16)
+    assert torch.isfinite(y).all()
+
+
+def test_triton_batched_gemm_cuda():
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.e8_polytope import quantize_linear_e8, quantize_linear_e8_1bpw
+
+    torch.manual_seed(53)
+    W = torch.randn(32, 64, device="cuda")
+    b = torch.randn(32, device="cuda")
+    x = torch.randn(4, 64, device="cuda")
+    l_e8 = quantize_linear_e8(W, bias=b, pack_int4=True, num_shells=2).eval()
+    with torch.no_grad():
+        y_ref = l_e8(x)
+        l_e8.pack_to_int4_buffers()
+        y_tri = l_e8(x)
+    torch.testing.assert_close(y_tri, y_ref, atol=1e-3, rtol=1e-3)
+
+    l_1b = quantize_linear_e8_1bpw(W, bias=b, num_shells=2).eval()
+    with torch.no_grad():
+        y1_tri = l_1b(x)
+        y1_ref = torch.nn.functional.linear(x, l_1b.reconstruct_weight().to(x.dtype), b.to(x.dtype))
+    torch.testing.assert_close(y1_tri, y1_ref, atol=1e-3, rtol=1e-3)
+
+
+def test_keep_packed_embeddings_roundtrip(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(59)
+    sd = {"model.embed_tokens.weight": torch.randn(32, 16) * 0.1}
+    p = tmp_path / "emb_i4.weft"
+    convert_model_to_weft(sd, {"arch": "test"}, str(p), quantize_embeddings_int4=True)
+    c_packed = WeftModelContainer.load(str(p), keep_packed_embeddings=True)
+    assert "model.embed_tokens.weight.__i4scale__" in c_packed.dense
+    assert c_packed.dense["model.embed_tokens.weight"].dtype.name == "uint8"

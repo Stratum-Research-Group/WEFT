@@ -540,7 +540,7 @@ def convert_model_to_weft(
                 if x_cal is not None and x_cal.shape[0] >= 64:
                     l24_layer = refit_polytope_scales_adamw(l24_layer, w_dev, x_cal.to(target_dev), steps=20)
                 check_reconstruction_norm(layer_name, w_dev, l24_layer)
-                container.add_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4)
+                container.add_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4, u8_scales=u8_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, l24_layer
                     torch.cuda.empty_cache()
@@ -568,7 +568,7 @@ def convert_model_to_weft(
                 if x_cal is not None and x_cal.shape[0] >= 64:
                     l24_layer = refit_polytope_scales_adamw(l24_layer, w_dev, x_cal.to(target_dev), steps=20)
                 check_reconstruction_norm(layer_name, w_dev, l24_layer)
-                container.add_incoherent_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4)
+                container.add_incoherent_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4, u8_scales=u8_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, l24_layer
                     torch.cuda.empty_cache()

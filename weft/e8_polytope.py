@@ -201,7 +201,7 @@ class E8PolytopeLinear(nn.Module):
             not torch.is_grad_enabled()
             and x.device.type == "cuda"
             and x.ndim == 2
-            and x.shape[0] == 1
+            and x.shape[0] >= 1
             and self.packed_e8_points is not None
         ):
             y_triton = _try_triton_e8_packed_gemv(
@@ -658,12 +658,9 @@ class E8Codebook1BPWLinear(nn.Module):
             and x.device.type == "cpu"
             and x.ndim == 2
             and x.shape[0] == 1
-            and self.num_shells == 1
         ):
             lib = _try_load_e8_1bpw_avx512_lib()
             if lib is not None:
-                import ctypes
-
                 x_np = np.ascontiguousarray(x.detach().numpy(), dtype=np.float32)
                 r_np = np.ascontiguousarray(self.root_idx.detach().numpy(), dtype=np.uint8)
                 bs_np = np.ascontiguousarray(self.bs_u8.detach().numpy(), dtype=np.uint8)
@@ -683,12 +680,25 @@ class E8Codebook1BPWLinear(nn.Module):
                     cb_np.ctypes.data, b_ptr, y_np.ctypes.data,
                     self.out_features, self.in_features, self.num_blocks, ss_np.shape[1],
                 )
+                for idx in range(len(self.extra_root_idx)):
+                    er_np = np.ascontiguousarray(getattr(self, self.extra_root_idx[idx]).detach().numpy(), dtype=np.uint8)
+                    ebs_np = np.ascontiguousarray(getattr(self, self.extra_bs_u8[idx]).detach().numpy(), dtype=np.uint8)
+                    ess_np = np.ascontiguousarray(getattr(self, self.extra_super_scale[idx]).detach().numpy(), dtype=np.float32)
+                    esh_np = np.ascontiguousarray(self.extra_scale_h[idx].detach().numpy(), dtype=np.float32)
+                    y_ex = np.empty((1, self.out_features), dtype=np.float32)
+                    lib.e8_1bpw_gemv_f32_export(
+                        x_np.ctypes.data, er_np.ctypes.data, ebs_np.ctypes.data,
+                        ess_np.ctypes.data, esh_np.ctypes.data, sg_np.ctypes.data,
+                        cb_np.ctypes.data, 0, y_ex.ctypes.data,
+                        self.out_features, self.in_features, self.num_blocks, ess_np.shape[1],
+                    )
+                    y_np += y_ex
                 return torch.from_numpy(y_np).to(dtype=x.dtype)
         if (
             not torch.is_grad_enabled()
             and x.device.type == "cuda"
             and x.ndim == 2
-            and x.shape[0] == 1
+            and x.shape[0] >= 1
         ):
             y_triton = _try_triton_e8_1bpw_gemv(
                 x,
@@ -933,11 +943,13 @@ def _try_triton_e8_1bpw_gemv(
         @triton.jit
         def _e8_1bpw_gemv_kernel(
             x_ptr, r_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, cb_ptr, out_ptr,
-            M, K_in, num_blocks, ng,
+            B, M, K_in, num_blocks, ng,
         ):
-            row = tl.program_id(0)
-            if row >= M:
+            b_id = tl.program_id(0)
+            row = tl.program_id(1)
+            if b_id >= B or row >= M:
                 return
+            x_off = b_id * K_in
             acc = 0.0
             for blk in range(0, num_blocks):
                 r_id = tl.load(r_ptr + row * num_blocks + blk).to(tl.int32)
@@ -948,26 +960,28 @@ def _try_triton_e8_1bpw_gemv(
                 for c in range(8):
                     k = k_base + c
                     if k < K_in:
-                        xv = tl.load(x_ptr + k).to(tl.float32) * tl.load(sg_ptr + k).to(tl.float32)
+                        xv = tl.load(x_ptr + x_off + k).to(tl.float32) * tl.load(sg_ptr + k).to(tl.float32)
                         cw = tl.load(cb_ptr + r_id * 8 + c).to(tl.float32)
                         acc += xv * (cw * scale)
             acc = acc * tl.load(sh_ptr + row).to(tl.float32)
-            tl.store(out_ptr + row, acc)
+            tl.store(out_ptr + b_id * M + row, acc)
 
         _try_triton_e8_1bpw_gemv._kernel = _e8_1bpw_gemv_kernel
 
     cb = build_e8_240_codebook(device=x.device).contiguous()
+    batch = int(x.shape[0])
     ng = super_scale.shape[1]
-    y = torch.empty((1, out_features), device=x.device, dtype=torch.float32)
-    _try_triton_e8_1bpw_gemv._kernel[(out_features,)](
-        x.reshape(-1).contiguous(),
+    y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
+    _try_triton_e8_1bpw_gemv._kernel[(batch, out_features)](
+        x.contiguous(),
         root_idx.contiguous(),
         bs_u8.reshape(out_features, num_blocks).contiguous(),
         super_scale.contiguous(),
         scale_h.contiguous(),
         scale_g.contiguous(),
         cb,
-        y.reshape(-1),
+        y,
+        batch,
         out_features,
         in_features,
         num_blocks,
@@ -999,12 +1013,14 @@ def _try_triton_e8_packed_gemv(
         @triton.jit
         def _e8_packed_gemv_kernel(
             x_ptr, p_ptr, bs_ptr, sh_ptr, sg_ptr, out_ptr,
-            M, K_in, num_blocks,
+            B, M, K_in, num_blocks,
             BLOCK_K: tl.constexpr,
         ):
-            row = tl.program_id(0)
-            if row >= M:
+            b_id = tl.program_id(0)
+            row = tl.program_id(1)
+            if b_id >= B or row >= M:
                 return
+            x_off = b_id * K_in
             acc = 0.0
             for blk in range(0, num_blocks):
                 bs = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32)
@@ -1017,25 +1033,27 @@ def _try_triton_e8_packed_gemv(
                     k0 = k_base + 2 * b_idx
                     k1 = k0 + 1
                     if k0 < K_in:
-                        xv0 = tl.load(x_ptr + k0).to(tl.float32) * tl.load(sg_ptr + k0).to(tl.float32)
+                        xv0 = tl.load(x_ptr + x_off + k0).to(tl.float32) * tl.load(sg_ptr + k0).to(tl.float32)
                         acc += xv0 * (lo.to(tl.float32) * 0.5 * bs)
                     if k1 < K_in:
-                        xv1 = tl.load(x_ptr + k1).to(tl.float32) * tl.load(sg_ptr + k1).to(tl.float32)
+                        xv1 = tl.load(x_ptr + x_off + k1).to(tl.float32) * tl.load(sg_ptr + k1).to(tl.float32)
                         acc += xv1 * (hi.to(tl.float32) * 0.5 * bs)
             acc = acc * tl.load(sh_ptr + row).to(tl.float32)
-            tl.store(out_ptr + row, acc)
+            tl.store(out_ptr + b_id * M + row, acc)
 
         _try_triton_e8_packed_gemv._kernel = _e8_packed_gemv_kernel
 
-    y = torch.empty((1, out_features), device=x.device, dtype=torch.float32)
-    grid = (out_features,)
+    batch = int(x.shape[0])
+    y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
+    grid = (batch, out_features)
     _try_triton_e8_packed_gemv._kernel[grid](
-        x.reshape(-1).contiguous(),
+        x.contiguous(),
         packed_u8.contiguous(),
         block_scale.reshape(out_features, num_blocks).contiguous(),
         scale_h.contiguous(),
         scale_g.contiguous(),
-        y.reshape(-1),
+        y,
+        batch,
         out_features,
         in_features,
         num_blocks,

@@ -138,6 +138,69 @@ struct Container {
                 size_t o = (size_t)e.at("offset").n; d.len = (size_t)e.at("length").n;
                 d.ptr = need(payload, plen, o, d.len, name.c_str()); dense[name] = d; continue;
             }
+            if (e.has("kind") && e.at("kind").s == "e8_1bpw") {
+                auto ee = std::make_shared<E8Entry>();
+                ee->in = (int)e.at("in_features").n;
+                ee->out = (int)e.at("out_features").n;
+                ee->num_blocks = (int)e.at("num_blocks").n;
+                std::vector<int8_t> cb_i8(256 * 8, 0);
+                int r_idx = 0;
+                for (int i = 0; i < 8; ++i)
+                    for (int j = i + 1; j < 8; ++j)
+                        for (int s1 : {-2, 2})
+                            for (int s2 : {-2, 2}) { cb_i8[r_idx * 8 + i] = (int8_t)s1; cb_i8[r_idx * 8 + j] = (int8_t)s2; ++r_idx; }
+                for (int mask = 0; mask < 256; ++mask) {
+                    int neg = 0; for (int b = 0; b < 8; ++b) neg += (mask >> b) & 1;
+                    if (neg % 2 == 0) {
+                        for (int b = 0; b < 8; ++b) cb_i8[r_idx * 8 + b] = ((mask >> b) & 1) ? -1 : 1;
+                        ++r_idx;
+                    }
+                }
+                ++r_idx; // zero
+                for (int b = 0; b < 8; ++b) cb_i8[r_idx++ * 8 + b] = 2;
+                for (int b = 0; b < 7; ++b) cb_i8[r_idx++ * 8 + b] = -2;
+                auto rd_f16 = [&](const Json& info, size_t cnt) -> std::vector<float> {
+                    size_t o = (size_t)info.at("offset").n, len = (size_t)info.at("length").n;
+                    const uint8_t* p = need(payload, plen, o, len, "e8_1bpw f16");
+                    std::vector<float> out(cnt);
+                    for (size_t i = 0; i < cnt; ++i) { uint16_t h; memcpy(&h, p + 2 * i, 2); out[i] = half_to_float(h); }
+                    return out;
+                };
+                auto rd_1bpw_shell = [&](const Json& q_info, const Json& bs_info, const Json& ss_info, const Json& sh_info) -> E8Shell {
+                    E8Shell sh;
+                    size_t nb_tot = (size_t)ee->out * ee->num_blocks;
+                    int ng = (ee->num_blocks + 7) / 8;
+                    const uint8_t* qp = need(payload, plen, (size_t)q_info.at("offset").n, (size_t)q_info.at("length").n, "1bpw q");
+                    const uint8_t* bp = need(payload, plen, (size_t)bs_info.at("offset").n, (size_t)bs_info.at("length").n, "1bpw bs");
+                    std::vector<float> ss = rd_f16(ss_info, (size_t)ee->out * ng);
+                    sh.q_int8.resize(nb_tot * 8);
+                    sh.block_scale.resize(nb_tot);
+                    for (int r = 0; r < ee->out; ++r) {
+                        for (int b = 0; b < ee->num_blocks; ++b) {
+                            size_t idx = (size_t)r * ee->num_blocks + b;
+                            uint8_t rid = qp[idx];
+                            memcpy(&sh.q_int8[idx * 8], &cb_i8[(size_t)rid * 8], 8);
+                            sh.block_scale[idx] = ((float)bp[idx] / 255.0f) * ss[(size_t)r * ng + (b / 8)];
+                        }
+                    }
+                    sh.scale_h = rd_f16(sh_info, (size_t)ee->out);
+                    return sh;
+                };
+                const Json& bufs = e.at("buffers");
+                ee->shells.push_back(rd_1bpw_shell(bufs.at("q_int8"), bufs.at("block_scale"), bufs.at("super_scale"), bufs.at("scale_h")));
+                ee->scale_g = rd_f16(bufs.at("scale_g"), (size_t)ee->in);
+                if (const Json* es = e.get("extra_shells"); es && es->t == Json::Arr) {
+                    for (const Json& sh : es->a) {
+                        ee->shells.push_back(rd_1bpw_shell(sh.at("q_data"), sh.at("block_scale"), sh.at("super_scale"), sh.at("scale_h")));
+                    }
+                }
+                if (e.has("has_bias") && e.at("has_bias").b) {
+                    const Json& bi = e.at("bias_info");
+                    ee->bias = rd_f16(bi, (size_t)ee->out);
+                }
+                e8[name] = std::move(ee);
+                continue;
+            }
             if (e.has("kind") && e.at("kind").s == "e8_polytope") {
                 auto ee = std::make_shared<E8Entry>();
                 ee->in = (int)e.at("in_features").n;

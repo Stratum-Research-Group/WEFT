@@ -6,7 +6,7 @@
 ### Universal Sub-Bit Foundation Intelligence, Machine-Checked Mathematics & Motor Systems Neurobiology
 
 **Stratum Research Group & Synaptek Labs**  
-*Lead Author: Nicholas Charles Mynhardt | Senior Co-Author: Kevin W. McCairn, Ph.D.*  
+*Lead Author: Nicholas Charles Mynhardt   
 **Milestone Release v340.50.0 — Certified Phase IV Architecture**
 
 [![Lean 4 Formal Math](https://img.shields.io/badge/Lean_4-427_Verified_Theorems_(0_Axioms)-brightgreen.svg)](formal/)

@@ -125,19 +125,29 @@ class E8PolytopeLinear(nn.Module):
         self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
         self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
         self.block_scale = nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32))
+        self.register_buffer("bs_u8", None)
+        self.register_buffer("super_scale", None)
 
         # Optional additional residual shells (shell >= 1)
         self.extra_e8_points = []
         self.extra_packed_e8_points = []
+        self.extra_bs_u8 = []
+        self.extra_super_scale = []
         self.extra_block_scale = nn.ParameterList()
         self.extra_scale_h = nn.ParameterList()
         for s in range(1, num_shells):
             buf_name = f"extra_e8_points_{s}"
             pbuf_name = f"extra_packed_e8_points_{s}"
+            bs_name = f"extra_bs_u8_{s}"
+            ss_name = f"extra_super_scale_{s}"
             self.register_buffer(buf_name, torch.zeros(out_features, self.num_blocks, 8, dtype=torch.float16))
             self.register_buffer(pbuf_name, None)
+            self.register_buffer(bs_name, None)
+            self.register_buffer(ss_name, None)
             self.extra_e8_points.append(buf_name)
             self.extra_packed_e8_points.append(pbuf_name)
+            self.extra_bs_u8.append(bs_name)
+            self.extra_super_scale.append(ss_name)
             self.extra_block_scale.append(nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32)))
             self.extra_scale_h.append(nn.Parameter(torch.ones(out_features, dtype=torch.float32)))
 
@@ -174,13 +184,25 @@ class E8PolytopeLinear(nn.Module):
             return eq
         return _unpack_int4_nibbles_torch(getattr(self, self.extra_packed_e8_points[idx]), q_shape)
 
+    def _get_shell_block_scale(self, idx: Optional[int] = None) -> torch.Tensor:
+        if idx is None:
+            if self.bs_u8 is not None and self.super_scale is not None:
+                return dequantize_block_scales_u8(self.bs_u8, self.super_scale)
+            return self.block_scale
+        ebs = getattr(self, self.extra_bs_u8[idx])
+        ess = getattr(self, self.extra_super_scale[idx])
+        if ebs is not None and ess is not None:
+            return dequantize_block_scales_u8(ebs, ess)
+        return self.extra_block_scale[idx]
+
     def reconstruct_weight(self) -> torch.Tensor:
         pts0 = self._get_shell_points(None)
-        q_scaled = (pts0 * self.block_scale).reshape(self.out_features, self.padded_in)
+        bs0 = self._get_shell_block_scale(None)
+        q_scaled = (pts0 * bs0).reshape(self.out_features, self.padded_in)
         w = q_scaled[:, : self.in_features] * self.scale_h.unsqueeze(1)
         for idx in range(len(self.extra_e8_points)):
             eq = self._get_shell_points(idx)
-            eb = self.extra_block_scale[idx]
+            eb = self._get_shell_block_scale(idx)
             eh = self.extra_scale_h[idx]
             w = w + (eq * eb).reshape(self.out_features, self.padded_in)[:, : self.in_features] * eh.unsqueeze(1)
         return w * self.scale_g.unsqueeze(0)
@@ -207,7 +229,7 @@ class E8PolytopeLinear(nn.Module):
             y_triton = _try_triton_e8_packed_gemv(
                 x,
                 self.packed_e8_points,
-                self.block_scale,
+                self._get_shell_block_scale(None),
                 self.scale_h,
                 self.scale_g,
                 self.bias,
@@ -224,7 +246,7 @@ class E8PolytopeLinear(nn.Module):
                     y_extra = _try_triton_e8_packed_gemv(
                         x,
                         ep,
-                        self.extra_block_scale[idx],
+                        self._get_shell_block_scale(idx),
                         self.extra_scale_h[idx],
                         self.scale_g,
                         None,
@@ -939,18 +961,20 @@ def _try_triton_e8_1bpw_gemv(
         import triton.language as tl
     except Exception:
         return None
-    if not hasattr(_try_triton_e8_1bpw_gemv, "_kernel"):
+    if not hasattr(_try_triton_e8_1bpw_gemv, "_kernel_tiled"):
         @triton.jit
-        def _e8_1bpw_gemv_kernel(
+        def _e8_1bpw_gemm_tiled_kernel(
             x_ptr, r_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, cb_ptr, out_ptr,
             B, M, K_in, num_blocks, ng,
+            BLOCK_B: tl.constexpr,
         ):
-            b_id = tl.program_id(0)
+            b_blk = tl.program_id(0)
             row = tl.program_id(1)
-            if b_id >= B or row >= M:
+            if row >= M:
                 return
-            x_off = b_id * K_in
-            acc = 0.0
+            b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+            b_mask = b_offs < B
+            acc = tl.zeros((BLOCK_B,), dtype=tl.float32)
             for blk in range(0, num_blocks):
                 r_id = tl.load(r_ptr + row * num_blocks + blk).to(tl.int32)
                 bs_val = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32) / 255.0
@@ -960,19 +984,22 @@ def _try_triton_e8_1bpw_gemv(
                 for c in range(8):
                     k = k_base + c
                     if k < K_in:
-                        xv = tl.load(x_ptr + x_off + k).to(tl.float32) * tl.load(sg_ptr + k).to(tl.float32)
+                        xv = tl.load(x_ptr + b_offs * K_in + k, mask=b_mask, other=0.0).to(tl.float32)
+                        sg_v = tl.load(sg_ptr + k).to(tl.float32)
                         cw = tl.load(cb_ptr + r_id * 8 + c).to(tl.float32)
-                        acc += xv * (cw * scale)
+                        acc += (xv * sg_v) * (cw * scale)
             acc = acc * tl.load(sh_ptr + row).to(tl.float32)
-            tl.store(out_ptr + b_id * M + row, acc)
+            tl.store(out_ptr + b_offs * M + row, acc, mask=b_mask)
 
-        _try_triton_e8_1bpw_gemv._kernel = _e8_1bpw_gemv_kernel
+        _try_triton_e8_1bpw_gemv._kernel_tiled = _e8_1bpw_gemm_tiled_kernel
 
     cb = build_e8_240_codebook(device=x.device).contiguous()
     batch = int(x.shape[0])
     ng = super_scale.shape[1]
+    BLOCK_B = 16
     y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
-    _try_triton_e8_1bpw_gemv._kernel[(batch, out_features)](
+    grid = (triton.cdiv(batch, BLOCK_B), out_features)
+    _try_triton_e8_1bpw_gemv._kernel_tiled[grid](
         x.contiguous(),
         root_idx.contiguous(),
         bs_u8.reshape(out_features, num_blocks).contiguous(),
@@ -986,6 +1013,7 @@ def _try_triton_e8_1bpw_gemv(
         in_features,
         num_blocks,
         ng,
+        BLOCK_B=BLOCK_B,
     )
     if bias is not None:
         y = y + bias.float().unsqueeze(0)
@@ -1009,19 +1037,20 @@ def _try_triton_e8_packed_gemv(
         import triton.language as tl
     except Exception:
         return None
-    if not hasattr(_try_triton_e8_packed_gemv, "_kernel"):
+    if not hasattr(_try_triton_e8_packed_gemv, "_kernel_tiled"):
         @triton.jit
-        def _e8_packed_gemv_kernel(
+        def _e8_packed_gemm_tiled_kernel(
             x_ptr, p_ptr, bs_ptr, sh_ptr, sg_ptr, out_ptr,
             B, M, K_in, num_blocks,
-            BLOCK_K: tl.constexpr,
+            BLOCK_B: tl.constexpr,
         ):
-            b_id = tl.program_id(0)
+            b_blk = tl.program_id(0)
             row = tl.program_id(1)
-            if b_id >= B or row >= M:
+            if row >= M:
                 return
-            x_off = b_id * K_in
-            acc = 0.0
+            b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+            b_mask = b_offs < B
+            acc = tl.zeros((BLOCK_B,), dtype=tl.float32)
             for blk in range(0, num_blocks):
                 bs = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32)
                 p_base = row * (num_blocks * 4) + blk * 4
@@ -1033,20 +1062,23 @@ def _try_triton_e8_packed_gemv(
                     k0 = k_base + 2 * b_idx
                     k1 = k0 + 1
                     if k0 < K_in:
-                        xv0 = tl.load(x_ptr + x_off + k0).to(tl.float32) * tl.load(sg_ptr + k0).to(tl.float32)
-                        acc += xv0 * (lo.to(tl.float32) * 0.5 * bs)
+                        xv0 = tl.load(x_ptr + b_offs * K_in + k0, mask=b_mask, other=0.0).to(tl.float32)
+                        sg0 = tl.load(sg_ptr + k0).to(tl.float32)
+                        acc += (xv0 * sg0) * (lo.to(tl.float32) * 0.5 * bs)
                     if k1 < K_in:
-                        xv1 = tl.load(x_ptr + x_off + k1).to(tl.float32) * tl.load(sg_ptr + k1).to(tl.float32)
-                        acc += xv1 * (hi.to(tl.float32) * 0.5 * bs)
+                        xv1 = tl.load(x_ptr + b_offs * K_in + k1, mask=b_mask, other=0.0).to(tl.float32)
+                        sg1 = tl.load(sg_ptr + k1).to(tl.float32)
+                        acc += (xv1 * sg1) * (hi.to(tl.float32) * 0.5 * bs)
             acc = acc * tl.load(sh_ptr + row).to(tl.float32)
-            tl.store(out_ptr + b_id * M + row, acc)
+            tl.store(out_ptr + b_offs * M + row, acc, mask=b_mask)
 
-        _try_triton_e8_packed_gemv._kernel = _e8_packed_gemv_kernel
+        _try_triton_e8_packed_gemv._kernel_tiled = _e8_packed_gemm_tiled_kernel
 
     batch = int(x.shape[0])
+    BLOCK_B = 16
     y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
-    grid = (batch, out_features)
-    _try_triton_e8_packed_gemv._kernel[grid](
+    grid = (triton.cdiv(batch, BLOCK_B), out_features)
+    _try_triton_e8_packed_gemv._kernel_tiled[grid](
         x.contiguous(),
         packed_u8.contiguous(),
         block_scale.reshape(out_features, num_blocks).contiguous(),
@@ -1057,7 +1089,7 @@ def _try_triton_e8_packed_gemv(
         out_features,
         in_features,
         num_blocks,
-        BLOCK_K=8,
+        BLOCK_B=BLOCK_B,
     )
     if bias is not None:
         y = y + bias.float().unsqueeze(0)

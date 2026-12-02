@@ -118,20 +118,30 @@ class Leech24PolytopeLinear(nn.Module):
         self.register_buffer("leech_points", torch.zeros(out_features, self.num_blocks, 24, dtype=torch.float16))
         self.register_buffer("packed_leech_points", None)
         self.block_scale = nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32))
+        self.register_buffer("bs_u8", None)
+        self.register_buffer("super_scale", None)
         self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
         self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
 
         self.extra_leech_points = []
         self.extra_packed_leech_points = []
+        self.extra_bs_u8 = []
+        self.extra_super_scale = []
         self.extra_block_scale = nn.ParameterList()
         self.extra_scale_h = nn.ParameterList()
         for s in range(1, num_shells):
             buf_name = f"extra_leech_points_{s}"
             pbuf_name = f"extra_packed_leech_points_{s}"
+            bs_name = f"extra_bs_u8_{s}"
+            ss_name = f"extra_super_scale_{s}"
             self.register_buffer(buf_name, torch.zeros(out_features, self.num_blocks, 24, dtype=torch.float16))
             self.register_buffer(pbuf_name, None)
+            self.register_buffer(bs_name, None)
+            self.register_buffer(ss_name, None)
             self.extra_leech_points.append(buf_name)
             self.extra_packed_leech_points.append(pbuf_name)
+            self.extra_bs_u8.append(bs_name)
+            self.extra_super_scale.append(ss_name)
             self.extra_block_scale.append(nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32)))
             self.extra_scale_h.append(nn.Parameter(torch.ones(out_features, dtype=torch.float32)))
 
@@ -153,13 +163,27 @@ class Leech24PolytopeLinear(nn.Module):
             return eq
         return _unpack_int4_nibbles_torch(getattr(self, self.extra_packed_leech_points[idx]), q_shape)
 
+    def _get_shell_block_scale(self, idx: Optional[int] = None) -> torch.Tensor:
+        from weft.e8_polytope import dequantize_block_scales_u8
+
+        if idx is None:
+            if self.bs_u8 is not None and self.super_scale is not None:
+                return dequantize_block_scales_u8(self.bs_u8, self.super_scale)
+            return self.block_scale
+        ebs = getattr(self, self.extra_bs_u8[idx])
+        ess = getattr(self, self.extra_super_scale[idx])
+        if ebs is not None and ess is not None:
+            return dequantize_block_scales_u8(ebs, ess)
+        return self.extra_block_scale[idx]
+
     def reconstruct_weight(self) -> torch.Tensor:
         pts0 = self._get_shell_points(None)
-        w = (pts0 * self.block_scale).reshape(self.out_features, self.padded_in)[:, : self.in_features]
+        bs0 = self._get_shell_block_scale(None)
+        w = (pts0 * bs0).reshape(self.out_features, self.padded_in)[:, : self.in_features]
         w = w * self.scale_h.unsqueeze(1)
         for idx in range(len(self.extra_leech_points)):
             eq = self._get_shell_points(idx)
-            eb = self.extra_block_scale[idx]
+            eb = self._get_shell_block_scale(idx)
             eh = self.extra_scale_h[idx]
             w = w + (eq * eb).reshape(self.out_features, self.padded_in)[:, : self.in_features] * eh.unsqueeze(1)
         return w * self.scale_g.unsqueeze(0)

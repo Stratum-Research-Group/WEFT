@@ -424,6 +424,16 @@ def convert_model_to_weft(
                     del w_dev, b_dev, h_dev, e8_layer
                     torch.cuda.empty_cache()
                 continue
+            elif quant_mode == "e8_1bpw":
+                from weft.e8_polytope import quantize_linear_e8_1bpw
+
+                e8_layer = quantize_linear_e8_1bpw(w_dev, bias=b_dev, hessian_diag=h_dev)
+                check_reconstruction_norm(layer_name, w_dev, e8_layer)
+                container.add_e8_1bpw_linear(layer_name, e8_layer)
+                if target_dev.type == "cuda":
+                    del w_dev, b_dev, h_dev, e8_layer
+                    torch.cuda.empty_cache()
+                continue
             elif quant_mode == "leech24":
                 from weft.calibration import refit_polytope_scales_adamw
                 from weft.leech_polytope import quantize_linear_leech24

@@ -239,6 +239,8 @@ class WeftModelContainer:
             return self.get_incoherent_leech24_linear(name, packed_runtime=packed_runtime)
         if d.get("kind") == "e8_1bpw":
             return self.get_e8_1bpw_linear(name)
+        if d.get("kind") == "e8_1bpw_incoherent":
+            return self.get_incoherent_e8_1bpw_linear(name)
         packed = bool(d.get("packed_int4", False))
         num_shells = int(d.get("num_shells", 1))
         q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 8)))
@@ -379,6 +381,8 @@ class WeftModelContainer:
             return self.get_incoherent_leech24_linear(name, packed_runtime=packed_runtime)
         if d.get("kind") == "e8_1bpw":
             return self.get_e8_1bpw_linear(name)
+        if d.get("kind") == "e8_1bpw_incoherent":
+            return self.get_incoherent_e8_1bpw_linear(name)
         packed = bool(d.get("packed_int4", False))
         num_shells = int(d.get("num_shells", 1))
         q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 24)))
@@ -477,13 +481,23 @@ class WeftModelContainer:
         return IncoherentLeech24Linear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=smooth_scales)
 
     def add_e8_1bpw_linear(self, name: str, layer: Any) -> None:
-        """Stores an E8Codebook1BPWLinear module (~2.0 BPW total) in container storage."""
+        """Stores an E8Codebook1BPWLinear module (~2.0 BPW per shell) in container storage."""
+        extra_shells = []
+        for idx in range(len(getattr(layer, "extra_root_idx", []))):
+            extra_shells.append(
+                {
+                    "q_data": getattr(layer, layer.extra_root_idx[idx]).detach().cpu().numpy().astype(np.uint8),
+                    "block_scale": getattr(layer, layer.extra_bs_u8[idx]).detach().cpu().numpy().astype(np.uint8),
+                    "super_scale": getattr(layer, layer.extra_super_scale[idx]).detach().cpu().numpy().astype(np.float16),
+                    "scale_h": layer.extra_scale_h[idx].detach().cpu().numpy().astype(np.float16),
+                }
+            )
         self.e8_layers[name] = {
             "kind": "e8_1bpw",
             "in_features": int(layer.in_features),
             "out_features": int(layer.out_features),
             "num_blocks": int(layer.num_blocks),
-            "num_shells": 1,
+            "num_shells": int(getattr(layer, "num_shells", 1 + len(extra_shells))),
             "packed_int4": False,
             "q_shape": [int(layer.out_features), int(layer.num_blocks)],
             "q_int8": layer.root_idx.detach().cpu().numpy().astype(np.uint8),
@@ -491,36 +505,90 @@ class WeftModelContainer:
             "super_scale": layer.super_scale.detach().cpu().numpy().astype(np.float16),
             "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
             "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
-            "extra_shells": [],
+            "extra_shells": extra_shells,
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
 
     def get_e8_1bpw_linear(self, name: str):
-        """Instantiates and populates an E8Codebook1BPWLinear module from container storage."""
+        """Instantiates and populates an E8Codebook1BPWLinear (or IncoherentE8_1BPWLinear) module."""
         from weft.e8_polytope import E8Codebook1BPWLinear
 
         d = self.e8_layers[name]
+        if d.get("kind") == "e8_1bpw_incoherent":
+            return self.get_incoherent_e8_1bpw_linear(name)
+        num_shells = int(d.get("num_shells", 1))
         layer = E8Codebook1BPWLinear(
             in_features=d["in_features"],
             out_features=d["out_features"],
             bias=d["bias"] is not None,
+            num_shells=num_shells,
         )
         layer.root_idx.copy_(torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
         layer.bs_u8.copy_(torch.from_numpy(np.ascontiguousarray(d["block_scale"])))
         layer.super_scale.copy_(torch.from_numpy(np.ascontiguousarray(d["super_scale"])))
         layer.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
         layer.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+        for idx, sh in enumerate(d.get("extra_shells", [])):
+            getattr(layer, layer.extra_root_idx[idx]).copy_(torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
+            getattr(layer, layer.extra_bs_u8[idx]).copy_(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])))
+            getattr(layer, layer.extra_super_scale[idx]).copy_(torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
+            layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         if d["bias"] is not None and layer.bias is not None:
             layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
         return layer
 
-    def add_dense_tensor(self, name: str, tensor) -> None:
-        """Stores a tensor un-factorized as raw float16 (used for embeddings, lm_head, norms)."""
+    def add_incoherent_e8_1bpw_linear(self, name: str, layer: Any) -> None:
+        """Stores an IncoherentE8_1BPWLinear module in container storage."""
+        self.add_e8_1bpw_linear(name, layer.base_1bpw)
+        self.e8_layers[name]["kind"] = "e8_1bpw_incoherent"
+        self.e8_layers[name]["signs_in"] = layer.signs_in.detach().cpu().numpy().astype(np.int8)
+        self.e8_layers[name]["block_dim"] = int(layer.block_dim)
+        if getattr(layer, "smooth_scales", None) is not None:
+            self.e8_layers[name]["smooth_scales"] = layer.smooth_scales.detach().cpu().numpy().astype(np.float16)
+
+    def get_incoherent_e8_1bpw_linear(self, name: str):
+        """Instantiates and populates an IncoherentE8_1BPWLinear module from container storage."""
+        from weft.e8_polytope import E8Codebook1BPWLinear, IncoherentE8_1BPWLinear
+
+        d = self.e8_layers[name]
+        num_shells = int(d.get("num_shells", 1))
+        base = E8Codebook1BPWLinear(
+            in_features=d["in_features"],
+            out_features=d["out_features"],
+            bias=d["bias"] is not None,
+            num_shells=num_shells,
+        )
+        base.root_idx.copy_(torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
+        base.bs_u8.copy_(torch.from_numpy(np.ascontiguousarray(d["block_scale"])))
+        base.super_scale.copy_(torch.from_numpy(np.ascontiguousarray(d["super_scale"])))
+        base.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
+        base.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+        for idx, sh in enumerate(d.get("extra_shells", [])):
+            getattr(base, base.extra_root_idx[idx]).copy_(torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
+            getattr(base, base.extra_bs_u8[idx]).copy_(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])))
+            getattr(base, base.extra_super_scale[idx]).copy_(torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
+            base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        if d["bias"] is not None and base.bias is not None:
+            base.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
+        signs_in = torch.from_numpy(d["signs_in"].astype(np.float32))
+        block_dim = int(d["block_dim"])
+        smooth_scales = torch.from_numpy(d["smooth_scales"].astype(np.float32)) if "smooth_scales" in d else None
+        return IncoherentE8_1BPWLinear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=smooth_scales)
+
+    def add_dense_tensor(self, name: str, tensor, quantize_int8: bool = False) -> None:
+        """Stores a tensor un-factorized as float16, or row-wise int8 + float16 scales."""
         if isinstance(tensor, torch.Tensor):
             arr = tensor.detach().cpu().float().numpy()
         else:
             arr = np.asarray(tensor, dtype=np.float32)
-        self.dense[name] = arr.astype(np.float16)
+        if quantize_int8 and arr.ndim == 2:
+            row_max = np.maximum(np.max(np.abs(arr), axis=1, keepdims=True), 1e-8)
+            scale = (row_max / 127.0).astype(np.float16)
+            q = np.clip(np.rint(arr / scale.astype(np.float32)), -127, 127).astype(np.int8)
+            self.dense[name] = q
+            self.dense[f"{name}.__i8scale__"] = scale
+        else:
+            self.dense[name] = arr.astype(np.float16)
 
     def add_subbit_linear(self, name: str, layer: WeftSubBitLinear):
         """
@@ -697,7 +765,9 @@ class WeftModelContainer:
                 }
             for sh in edata.get("extra_shells", []):
                 sh_info = {}
-                for skey in ["q_data", "block_scale", "scale_h"]:
+                for skey in ["q_data", "block_scale", "scale_h", "super_scale"]:
+                    if skey not in sh:
+                        continue
                     arr = np.ascontiguousarray(sh[skey])
                     raw_bytes = arr.tobytes()
                     if compress_entropy:
@@ -815,7 +885,7 @@ class WeftModelContainer:
                 chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
                 container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
                 continue
-            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw"):
+            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
                 bufs = {}
                 for key, info in entry["buffers"].items():
                     chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
@@ -883,5 +953,12 @@ class WeftModelContainer:
                 "paths": paths_data,
                 "bias": bias_data,
             }
+
+        scale_keys = [k for k in container.dense if k.endswith(".__i8scale__")]
+        for sk in scale_keys:
+            base_k = sk[: -len(".__i8scale__")]
+            scale = container.dense.pop(sk)
+            if base_k in container.dense:
+                container.dense[base_k] = (container.dense[base_k].astype(np.float32) * scale.astype(np.float32)).astype(np.float16)
 
         return container

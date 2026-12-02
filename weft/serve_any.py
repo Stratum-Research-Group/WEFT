@@ -408,5 +408,5 @@ class UniversalSubBitModel(nn.Module):
         }
 
 
-def load_universal_subbit_model(shard_paths: List[str]) -> UniversalSubBitModel:
-    return UniversalSubBitModel(shard_paths)
+def load_universal_subbit_model(shard_paths: List[str], packed_runtime: bool = False) -> UniversalSubBitModel:
+    return UniversalSubBitModel(shard_paths, packed_runtime=packed_runtime)

@@ -202,7 +202,6 @@ class E8PolytopeLinear(nn.Module):
             and x.device.type == "cuda"
             and x.ndim == 2
             and x.shape[0] == 1
-            and self.num_shells == 1
             and self.packed_e8_points is not None
         ):
             y_triton = _try_triton_e8_packed_gemv(
@@ -217,7 +216,28 @@ class E8PolytopeLinear(nn.Module):
                 self.num_blocks,
             )
             if y_triton is not None:
-                return y_triton
+                for idx in range(len(self.extra_packed_e8_points)):
+                    ep = getattr(self, self.extra_packed_e8_points[idx])
+                    if ep is None:
+                        y_triton = None
+                        break
+                    y_extra = _try_triton_e8_packed_gemv(
+                        x,
+                        ep,
+                        self.extra_block_scale[idx],
+                        self.extra_scale_h[idx],
+                        self.scale_g,
+                        None,
+                        self.out_features,
+                        self.in_features,
+                        self.num_blocks,
+                    )
+                    if y_extra is None:
+                        y_triton = None
+                        break
+                    y_triton = y_triton + y_extra
+                if y_triton is not None:
+                    return y_triton
         w = self.reconstruct_weight().to(x.dtype)
         b = self.bias.to(x.dtype) if self.bias is not None else None
         return torch.nn.functional.linear(x, w, b)
@@ -555,10 +575,13 @@ def build_e8_240_codebook(device: Optional[torch.device] = None) -> torch.Tensor
 class E8Codebook1BPWLinear(nn.Module):
     """1.0-BPW E8 codebook linear layer storing 1 uint8 root index per 8 weights + uint8 superblock scales."""
 
-    def __init__(self, in_features: int, out_features: int, bias: bool = False):
+    def __init__(self, in_features: int, out_features: int, bias: bool = False, num_shells: int = 1):
         super().__init__()
+        if num_shells < 1:
+            raise ValueError("num_shells must be >= 1")
         self.in_features = in_features
         self.out_features = out_features
+        self.num_shells = num_shells
         self.padded_in = ((in_features + 7) // 8) * 8
         self.num_blocks = self.padded_in // 8
         ng = (self.num_blocks + 7) // 8
@@ -567,6 +590,23 @@ class E8Codebook1BPWLinear(nn.Module):
         self.register_buffer("super_scale", torch.ones(out_features, ng, dtype=torch.float16))
         self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
         self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
+
+        self.extra_root_idx = []
+        self.extra_bs_u8 = []
+        self.extra_super_scale = []
+        self.extra_scale_h = nn.ParameterList()
+        for s in range(1, num_shells):
+            r_name = f"extra_root_idx_{s}"
+            b_name = f"extra_bs_u8_{s}"
+            ss_name = f"extra_super_scale_{s}"
+            self.register_buffer(r_name, torch.zeros(out_features, self.num_blocks, dtype=torch.uint8))
+            self.register_buffer(b_name, torch.zeros(out_features, self.num_blocks, 1, dtype=torch.uint8))
+            self.register_buffer(ss_name, torch.ones(out_features, ng, dtype=torch.float16))
+            self.extra_root_idx.append(r_name)
+            self.extra_bs_u8.append(b_name)
+            self.extra_super_scale.append(ss_name)
+            self.extra_scale_h.append(nn.Parameter(torch.ones(out_features, dtype=torch.float32)))
+
         if bias:
             self.bias = nn.Parameter(torch.zeros(out_features, dtype=torch.float32))
         else:
@@ -576,8 +616,16 @@ class E8Codebook1BPWLinear(nn.Module):
         cb = build_e8_240_codebook(device=self.root_idx.device).float()
         pts = cb[self.root_idx.long()]  # (out, num_blocks, 8)
         bs = dequantize_block_scales_u8(self.bs_u8, self.super_scale)
-        w = (pts * bs).reshape(self.out_features, self.padded_in)[:, : self.in_features]
-        return w * self.scale_h.unsqueeze(1) * self.scale_g.unsqueeze(0)
+        w = (pts * bs).reshape(self.out_features, self.padded_in)[:, : self.in_features] * self.scale_h.unsqueeze(1)
+        for idx in range(len(self.extra_root_idx)):
+            e_pts = cb[getattr(self, self.extra_root_idx[idx]).long()]
+            e_bs = dequantize_block_scales_u8(
+                getattr(self, self.extra_bs_u8[idx]),
+                getattr(self, self.extra_super_scale[idx]),
+            )
+            e_h = self.extra_scale_h[idx]
+            w = w + (e_pts * e_bs).reshape(self.out_features, self.padded_in)[:, : self.in_features] * e_h.unsqueeze(1)
+        return w * self.scale_g.unsqueeze(0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if (
@@ -586,12 +634,12 @@ class E8Codebook1BPWLinear(nn.Module):
             and x.ndim == 2
             and x.shape[0] == 1
             and self.num_shells == 1
-            and self.packed_e8_points is not None
         ):
-            y_triton = _try_triton_e8_packed_gemv(
+            y_triton = _try_triton_e8_1bpw_gemv(
                 x,
-                self.packed_e8_points,
-                self.block_scale,
+                self.root_idx,
+                self.bs_u8,
+                self.super_scale,
                 self.scale_h,
                 self.scale_g,
                 self.bias,
@@ -606,15 +654,74 @@ class E8Codebook1BPWLinear(nn.Module):
         return torch.nn.functional.linear(x, w, b)
 
 
+class IncoherentE8_1BPWLinear(nn.Module):
+    """1.0-BPW E8 codebook linear layer operating in Walsh-Hadamard incoherent coordinates."""
+
+    def __init__(
+        self,
+        base_1bpw: E8Codebook1BPWLinear,
+        signs_in: torch.Tensor,
+        block_dim: int = 32,
+        smooth_scales: Optional[torch.Tensor] = None,
+    ):
+        super().__init__()
+        self.base_1bpw = base_1bpw
+        self.block_dim = int(block_dim)
+        self.in_features = base_1bpw.in_features
+        self.out_features = base_1bpw.out_features
+        self.register_buffer("signs_in", signs_in.to(torch.float32))
+        if smooth_scales is not None:
+            self.register_buffer("smooth_scales", smooth_scales.to(torch.float32))
+        else:
+            self.register_buffer("smooth_scales", None)
+
+    def reconstruct_weight(self) -> torch.Tensor:
+        from weft.incoherence_rotation import invert_incoherence_transform
+
+        w_rot = self.base_1bpw.reconstruct_weight()
+        w = invert_incoherence_transform(w_rot, self.signs_in, block_dim=self.block_dim)
+        if self.smooth_scales is not None:
+            w = w / self.smooth_scales.to(device=w.device, dtype=w.dtype).unsqueeze(0)
+        return w
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        from weft.incoherence_rotation import apply_incoherence_transform
+
+        x_in = x
+        if self.smooth_scales is not None:
+            x_in = x_in / self.smooth_scales.to(device=x.device, dtype=x.dtype)
+        x_rot = apply_incoherence_transform(x_in, self.signs_in, block_dim=self.block_dim)
+        return self.base_1bpw(x_rot)
+
+
+@torch.no_grad()
+def _fit_e8_1bpw_shell(target_metric: torch.Tensor, in_features: int, padded_in: int, num_blocks: int, cb: torch.Tensor, cb_norm: torch.Tensor):
+    m = target_metric.shape[0]
+    if padded_in > in_features:
+        w_pad = torch.cat([target_metric, torch.zeros(m, padded_in - in_features, device=target_metric.device)], dim=1)
+    else:
+        w_pad = target_metric
+    blocks = w_pad.view(m, num_blocks, 8)
+    idx = (blocks.reshape(-1, 8) @ cb_norm.t()).argmax(dim=-1).to(torch.uint8).reshape(m, num_blocks)
+    pts = cb[idx.long()]
+    b_scale = ((blocks * pts).sum(dim=-1, keepdim=True) / (pts * pts).sum(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_min(1e-6)
+    bs_u8, super_s = quantize_block_scales_u8(b_scale)
+    b_scale_q = dequantize_block_scales_u8(bs_u8, super_s).clamp_min(1e-6)
+    w_raw = (pts * b_scale_q).reshape(m, padded_in)[:, :in_features]
+    h_opt = (target_metric * w_raw).sum(dim=1) / (w_raw * w_raw).sum(dim=1).clamp_min(1e-12)
+    return idx, bs_u8, super_s, h_opt, w_raw * h_opt.unsqueeze(1)
+
+
 @torch.no_grad()
 def quantize_linear_e8_1bpw(
     W: torch.Tensor,
     bias: Optional[torch.Tensor] = None,
     hessian_diag: Optional[torch.Tensor] = None,
+    num_shells: int = 1,
 ) -> E8Codebook1BPWLinear:
-    """Quantizes W to 1.0-BPW 240-root E8 codebook + uint8 superblock scales (~2.0 BPW total)."""
+    """Quantizes W to 1.0-BPW 240-root E8 codebook + uint8 superblock scales (~2.0 BPW per shell)."""
     m, n = W.shape
-    layer = E8Codebook1BPWLinear(in_features=n, out_features=m, bias=bias is not None).to(W.device)
+    layer = E8Codebook1BPWLinear(in_features=n, out_features=m, bias=bias is not None, num_shells=num_shells).to(W.device)
     wf = W.float()
     if hessian_diag is not None:
         sal = torch.sqrt(torch.abs(hessian_diag).clamp_min(1e-8)).to(W.device)
@@ -623,30 +730,162 @@ def quantize_linear_e8_1bpw(
         sal = torch.ones(n, device=W.device, dtype=torch.float32)
     w_metric = wf * sal.unsqueeze(0)
     layer.scale_g.data.copy_(1.0 / sal)
-    if layer.padded_in > n:
-        w_pad = torch.cat([w_metric, torch.zeros(m, layer.padded_in - n, device=W.device)], dim=1)
-    else:
-        w_pad = w_metric
-    blocks = w_pad.view(m, layer.num_blocks, 8)
-    cb = build_e8_240_codebook(device=W.device).float()  # (256, 8)
+    cb = build_e8_240_codebook(device=W.device).float()
     cb_norm = cb / cb.norm(dim=-1, keepdim=True).clamp_min(1e-6)
-    # Match each 8D block to the closest E8 root direction (cosine similarity)
-    normed = blocks.reshape(-1, 8)
-    idx = (normed @ cb_norm.t()).argmax(dim=-1).to(torch.uint8).reshape(m, layer.num_blocks)
-    pts = cb[idx.long()]
-    # Optimal least-squares block scale before uint8 superblock quantization
-    b_scale = ((blocks * pts).sum(dim=-1, keepdim=True) / (pts * pts).sum(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_min(1e-6)
-    bs_u8, super_s = quantize_block_scales_u8(b_scale)
-    b_scale_q = dequantize_block_scales_u8(bs_u8, super_s).clamp_min(1e-6)
-    layer.root_idx.copy_(idx)
-    layer.bs_u8.copy_(bs_u8)
-    layer.super_scale.copy_(super_s)
-    w_raw = (pts * b_scale_q).reshape(m, layer.padded_in)[:, :n] * layer.scale_g.data.unsqueeze(0)
-    h_opt = (wf * w_raw).sum(dim=1) / (w_raw * w_raw).sum(dim=1).clamp_min(1e-12)
-    layer.scale_h.data.copy_(h_opt)
+
+    idx0, bs0, ss0, h0, approx0 = _fit_e8_1bpw_shell(w_metric, n, layer.padded_in, layer.num_blocks, cb, cb_norm)
+    layer.root_idx.copy_(idx0)
+    layer.bs_u8.copy_(bs0)
+    layer.super_scale.copy_(ss0)
+    layer.scale_h.data.copy_(h0)
+
+    residual = w_metric - approx0
+    for idx in range(len(layer.extra_root_idx)):
+        idxs, bss, sss, hs, approxs = _fit_e8_1bpw_shell(residual, n, layer.padded_in, layer.num_blocks, cb, cb_norm)
+        getattr(layer, layer.extra_root_idx[idx]).copy_(idxs)
+        getattr(layer, layer.extra_bs_u8[idx]).copy_(bss)
+        getattr(layer, layer.extra_super_scale[idx]).copy_(sss)
+        layer.extra_scale_h[idx].data.copy_(hs)
+        residual = residual - approxs
+
     if bias is not None and layer.bias is not None:
         layer.bias.data.copy_(bias.float().to(W.device))
     return layer
+
+
+@torch.no_grad()
+def quantize_linear_e8_1bpw_ldlq(
+    W: torch.Tensor,
+    X_calib: Optional[torch.Tensor] = None,
+    bias: Optional[torch.Tensor] = None,
+    num_shells: int = 1,
+    seed: int = 0,
+    damping: float = 1e-2,
+    use_smoothquant: bool = True,
+) -> IncoherentE8_1BPWLinear:
+    """Incoherent Hadamard + SmoothQuant + 64x64 Cholesky LDLQ quantization onto 240-root E8 codebook."""
+    from weft.incoherence_rotation import apply_incoherence_transform, choose_block_dim, make_rademacher_signs
+
+    m, n = W.shape
+    w_in = W.float()
+    sq_scales = None
+    if X_calib is not None and X_calib.numel() > 0:
+        x_in = X_calib.to(device=W.device, dtype=torch.float32).reshape(-1, n)
+        if use_smoothquant:
+            from weft.calibration import compute_smoothquant_scales
+
+            sq_scales = compute_smoothquant_scales(w_in, x_in, alpha=0.5).clamp(0.5, 2.0)
+            w_in = w_in * sq_scales.unsqueeze(0)
+            x_in = x_in / sq_scales.unsqueeze(0)
+    else:
+        x_in = None
+
+    block_dim = choose_block_dim(n, max_block=32)
+    signs_in = make_rademacher_signs(n, seed=seed, device=W.device)
+    w_rot = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim).clone()
+
+    if x_in is not None:
+        x_rot = apply_incoherence_transform(x_in, signs_in, block_dim=block_dim)
+        n_samples = max(1, x_rot.shape[0])
+        super_blk = 64
+        n_full = (n // super_blk) * super_blk
+        if n_full > 0:
+            cb = build_e8_240_codebook(device=W.device).float()
+            cb_norm = cb / cb.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+            num_sb = n_full // super_blk
+            xs = x_rot[:, :n_full].reshape(n_samples, num_sb, super_blk).permute(1, 0, 2)
+            hs = torch.bmm(xs.transpose(1, 2), xs) / n_samples
+            d_mean = hs.diagonal(dim1=-2, dim2=-1).mean(dim=-1, keepdim=True).unsqueeze(-1).clamp_min(1e-6)
+            eye64 = torch.eye(super_blk, device=W.device, dtype=torch.float32).unsqueeze(0)
+            hs = hs + damping * d_mean * eye64
+            h_inv_s = torch.cholesky_inverse(torch.linalg.cholesky(hs))
+            u_s = torch.linalg.cholesky(h_inv_s, upper=True)
+            w_sb = w_rot[:, :n_full].reshape(m, num_sb, super_blk).permute(1, 0, 2).clone()
+            eye8 = torch.eye(8, device=W.device, dtype=torch.float32).unsqueeze(0)
+            for rb0 in range(0, super_blk, 8):
+                rb1 = rb0 + 8
+                w_blk = w_sb[:, :, rb0:rb1]
+                idx_b = (w_blk.reshape(-1, 8) @ cb_norm.t()).argmax(dim=-1)
+                pts_b = cb[idx_b].reshape(num_sb, m, 8)
+                b_sc = ((w_blk * pts_b).sum(dim=-1, keepdim=True) / (pts_b * pts_b).sum(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_min(1e-6)
+                q_blk = pts_b * b_sc
+                err = w_blk - q_blk
+                w_sb[:, :, rb0:rb1] = q_blk
+                if rb1 < super_blk:
+                    u_bb_inv = torch.linalg.solve_triangular(u_s[:, rb0:rb1, rb0:rb1], eye8, upper=True)
+                    gain = torch.bmm(u_bb_inv, u_s[:, rb0:rb1, rb1:])
+                    w_sb[:, :, rb1:] = w_sb[:, :, rb1:] - torch.bmm(err, gain)
+            w_rot[:, :n_full] = w_sb.permute(1, 0, 2).reshape(m, n_full)
+
+    base = quantize_linear_e8_1bpw(w_rot, bias=bias, hessian_diag=None, num_shells=num_shells)
+    return IncoherentE8_1BPWLinear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq_scales).to(W.device)
+
+
+def _try_triton_e8_1bpw_gemv(
+    x: torch.Tensor,
+    root_idx: torch.Tensor,
+    bs_u8: torch.Tensor,
+    super_scale: torch.Tensor,
+    scale_h: torch.Tensor,
+    scale_g: torch.Tensor,
+    bias: Optional[torch.Tensor],
+    out_features: int,
+    in_features: int,
+    num_blocks: int,
+) -> Optional[torch.Tensor]:
+    """Fused Triton 240-root E8 codebook GEMV kernel for CUDA batch=1 inference."""
+    try:
+        import triton
+        import triton.language as tl
+    except Exception:
+        return None
+    if not hasattr(_try_triton_e8_1bpw_gemv, "_kernel"):
+        @triton.jit
+        def _e8_1bpw_gemv_kernel(
+            x_ptr, r_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, cb_ptr, out_ptr,
+            M, K_in, num_blocks, ng,
+        ):
+            row = tl.program_id(0)
+            if row >= M:
+                return
+            acc = 0.0
+            for blk in range(0, num_blocks):
+                r_id = tl.load(r_ptr + row * num_blocks + blk).to(tl.int32)
+                bs_val = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32) / 255.0
+                ss_val = tl.load(ss_ptr + row * ng + (blk // 8)).to(tl.float32)
+                scale = bs_val * ss_val
+                k_base = blk * 8
+                for c in range(8):
+                    k = k_base + c
+                    if k < K_in:
+                        xv = tl.load(x_ptr + k).to(tl.float32) * tl.load(sg_ptr + k).to(tl.float32)
+                        cw = tl.load(cb_ptr + r_id * 8 + c).to(tl.float32)
+                        acc += xv * (cw * scale)
+            acc = acc * tl.load(sh_ptr + row).to(tl.float32)
+            tl.store(out_ptr + row, acc)
+
+        _try_triton_e8_1bpw_gemv._kernel = _e8_1bpw_gemv_kernel
+
+    cb = build_e8_240_codebook(device=x.device).contiguous()
+    ng = super_scale.shape[1]
+    y = torch.empty((1, out_features), device=x.device, dtype=torch.float32)
+    _try_triton_e8_1bpw_gemv._kernel[(out_features,)](
+        x.reshape(-1).contiguous(),
+        root_idx.contiguous(),
+        bs_u8.reshape(out_features, num_blocks).contiguous(),
+        super_scale.contiguous(),
+        scale_h.contiguous(),
+        scale_g.contiguous(),
+        cb,
+        y.reshape(-1),
+        out_features,
+        in_features,
+        num_blocks,
+        ng,
+    )
+    if bias is not None:
+        y = y + bias.float().unsqueeze(0)
+    return y.to(x.dtype)
 
 
 def _try_triton_e8_packed_gemv(

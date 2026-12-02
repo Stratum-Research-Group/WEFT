@@ -210,3 +210,65 @@ def test_triton_e8_packed_gemv_cuda():
         layer.pack_to_int4_buffers()
         y_triton = layer(x)
     torch.testing.assert_close(y_triton, y_ref, atol=1e-3, rtol=1e-3)
+
+
+def test_e8_1bpw_ldlq_multishell_and_embed_i8(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(31)
+    sd = {
+        "model.embed_tokens.weight": torch.randn(64, 64) * 0.1,
+        "0.weight": torch.randn(32, 64),
+        "0.bias": torch.randn(32),
+    }
+    x_cal = torch.randn(32, 64)
+    out_file = tmp_path / "e8_1bpw_ldlq_2sh.weft"
+    convert_model_to_weft(
+        sd,
+        {"arch": "test"},
+        str(out_file),
+        quant_mode="e8_1bpw_ldlq",
+        calib_inputs={"0": x_cal},
+        num_shells=2,
+        use_smoothquant=True,
+        quantize_embeddings=True,
+        compress_entropy=True,
+    )
+    loaded = WeftModelContainer.load(str(out_file))
+    assert loaded.e8_layers["0"]["kind"] == "e8_1bpw_incoherent"
+    assert loaded.e8_layers["0"]["num_shells"] == 2
+    assert "model.embed_tokens.weight" in loaded.dense
+    assert loaded.dense["model.embed_tokens.weight"].dtype.name == "float16"
+    layer = loaded.get_e8_linear("0")
+    with torch.no_grad():
+        y = layer(x_cal)
+    assert y.shape == (32, 32)
+    assert torch.isfinite(y).all()
+
+
+def test_triton_e8_2shell_and_1bpw_cuda():
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.e8_polytope import quantize_linear_e8, quantize_linear_e8_1bpw
+
+    torch.manual_seed(37)
+    W = torch.randn(32, 64, device="cuda")
+    b = torch.randn(32, device="cuda")
+    x = torch.randn(1, 64, device="cuda")
+
+    l2 = quantize_linear_e8(W, bias=b, pack_int4=True, num_shells=2).eval()
+    with torch.no_grad():
+        y2_ref = l2(x)
+        l2.pack_to_int4_buffers()
+        y2_triton = l2(x)
+    torch.testing.assert_close(y2_triton, y2_ref, atol=1e-3, rtol=1e-3)
+
+    l1 = quantize_linear_e8_1bpw(W, bias=b, num_shells=1).eval()
+    with torch.no_grad():
+        y1_triton = l1(x)
+        w1 = l1.reconstruct_weight().to(x.dtype)
+        y1_ref = torch.nn.functional.linear(x, w1, b.to(x.dtype))
+    torch.testing.assert_close(y1_triton, y1_ref, atol=1e-3, rtol=1e-3)

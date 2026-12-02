@@ -98,12 +98,21 @@ def inspect_model(weft_path: str):
     print("=" * 60)
 
 
-def convert_checkpoint(input_path: str, output_path: str, base_rank: int, adaptive: bool):
+def convert_checkpoint(
+    input_path: str,
+    output_path: str,
+    base_rank: int,
+    adaptive: bool,
+    quant_mode: str = "subbit",
+    num_shells: int = 1,
+    pack_int4: bool = False,
+    quantize_embeddings: bool = False,
+):
     if not os.path.exists(input_path):
         print(f"Error: Input checkpoint not found: {input_path}")
         sys.exit(1)
 
-    print(f"Converting {input_path} to {output_path} (base_rank={base_rank}, adaptive={adaptive})...")
+    print(f"Converting {input_path} to {output_path} (quant_mode={quant_mode}, shells={num_shells}, pack_int4={pack_int4})...")
     state_dict = {}
     with safe_open(input_path, framework="pt", device="cpu") as f:
         for k in f.keys():
@@ -120,6 +129,10 @@ def convert_checkpoint(input_path: str, output_path: str, base_rank: int, adapti
         output_filepath=output_path,
         base_rank=base_rank,
         adaptive_rank=adaptive,
+        quant_mode=quant_mode,
+        num_shells=num_shells,
+        pack_int4=pack_int4,
+        quantize_embeddings=quantize_embeddings,
     )
     duration = time.time() - t0
     print(f"Conversion complete in {duration:.2f}s. Saved to {output_path}.")
@@ -250,6 +263,10 @@ def main():
     convert_parser.add_argument("--output", "-o", type=str, required=True, help="Output .weft file")
     convert_parser.add_argument("--rank", "-r", type=int, default=64, help="Base rank")
     convert_parser.add_argument("--adaptive", action="store_true", default=True, help="Adaptive rank allocation")
+    convert_parser.add_argument("--quant-mode", type=str, default="subbit", help="Quantization mode (subbit, e8, e8_incoherent, e8_ldlq, e8_1bpw, e8_1bpw_ldlq, leech24, leech24_incoherent)")
+    convert_parser.add_argument("--num-shells", type=int, default=1, help="Number of polytope shells")
+    convert_parser.add_argument("--pack-int4", action="store_true", help="Pack 4-bit nibbles for E8/Leech24")
+    convert_parser.add_argument("--quantize-embeddings", action="store_true", help="Row-quantize embeddings to int8")
 
     # Bench
     bench_parser = subparsers.add_parser("bench", help="Benchmark .weft model inference")
@@ -283,7 +300,16 @@ def main():
     if args.command == "inspect":
         inspect_model(args.model_path)
     elif args.command == "convert":
-        convert_checkpoint(args.input, args.output, args.rank, args.adaptive)
+        convert_checkpoint(
+            args.input,
+            args.output,
+            args.rank,
+            args.adaptive,
+            quant_mode=args.quant_mode,
+            num_shells=args.num_shells,
+            pack_int4=args.pack_int4,
+            quantize_embeddings=args.quantize_embeddings,
+        )
     elif args.command == "bench":
         benchmark_model(args.model_path)
     elif args.command == "chat":

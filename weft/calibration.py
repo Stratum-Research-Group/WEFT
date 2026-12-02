@@ -167,6 +167,8 @@ def refit_polytope_scales_adamw(
             bias = getattr(layer.base_e8, "bias", None)
         if bias is None and hasattr(layer, "base_l24"):
             bias = getattr(layer.base_l24, "bias", None)
+        if bias is None and hasattr(layer, "base_1bpw"):
+            bias = getattr(layer.base_1bpw, "bias", None)
         if bias is not None:
             y_ref = y_ref + bias.to(device=x.device, dtype=torch.float32)
         y_scale = float(y_ref.pow(2).mean().clamp_min(1e-6))

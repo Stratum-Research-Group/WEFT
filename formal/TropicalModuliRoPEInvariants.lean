@@ -4,43 +4,68 @@ import Mathlib
   # Formal Verification of TropicalModuliRoPEInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Rotary Position Embeddings (RoPE):
+  norm preservation, zero-angle identity, additive angle composition, and
+  exact relative-position inner-product invariance `⟨R(mθ)q, R(nθ)k⟩ = ⟨R((m-n)θ)q, k⟩`.
 -/
 
 namespace Stratum.Universal.TropicalModuliRoPEInvariants
 
-open Matrix
+/-- 2D Rotary Position Embedding (RoPE) rotation by angle `θ`. -/
+noncomputable def ropeRotate (θ x y : ℝ) : ℝ × ℝ :=
+  (Real.cos θ * x - Real.sin θ * y, Real.sin θ * x + Real.cos θ * y)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- 2D Euclidean inner product. -/
+def ropeDot (u v : ℝ × ℝ) : ℝ :=
+  u.1 * v.1 + u.2 * v.2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- RoPE rotation preserves squared Euclidean norm `x² + y²` exactly. -/
+theorem ropeRotate_preserves_normSq (θ x y : ℝ) :
+    (ropeRotate θ x y).1 ^ 2 + (ropeRotate θ x y).2 ^ 2 = x ^ 2 + y ^ 2 := by
+  unfold ropeRotate
+  dsimp only
+  have h_id := Real.cos_sq_add_sin_sq θ
+  calc
+    (Real.cos θ * x - Real.sin θ * y) ^ 2 + (Real.sin θ * x + Real.cos θ * y) ^ 2
+        = (Real.cos θ ^ 2 + Real.sin θ ^ 2) * (x ^ 2 + y ^ 2) := by ring
+    _ = 1 * (x ^ 2 + y ^ 2) := by rw [h_id]
+    _ = x ^ 2 + y ^ 2 := one_mul _
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- RoPE rotation at angle `0` is the exact identity. -/
+theorem ropeRotate_zero (x y : ℝ) :
+    ropeRotate 0 x y = (x, y) := by
+  unfold ropeRotate
+  simp
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- RoPE rotations compose additively in angle: `R(θ₁ + θ₂) = R(θ₁) ∘ R(θ₂)`. -/
+theorem ropeRotate_add (θ₁ θ₂ x y : ℝ) :
+    ropeRotate (θ₁ + θ₂) x y =
+      ropeRotate θ₁ (ropeRotate θ₂ x y).1 (ropeRotate θ₂ x y).2 := by
+  unfold ropeRotate
+  dsimp only
+  rw [Real.cos_add, Real.sin_add]
+  ext <;> dsimp only <;> ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Exact RoPE relative-position attention invariance:
+    `⟨R(mθ) q, R(nθ) k⟩ = ⟨R((m - n)θ) q, k⟩`. -/
+theorem rope_relative_position_invariance (m n θ : ℝ) (q k : ℝ × ℝ) :
+    ropeDot (ropeRotate (m * θ) q.1 q.2) (ropeRotate (n * θ) k.1 k.2) =
+      ropeDot (ropeRotate ((m - n) * θ) q.1 q.2) k := by
+  unfold ropeDot ropeRotate
+  dsimp only
+  have h_sub : (m - n) * θ = m * θ - n * θ := by ring
+  rw [h_sub, Real.cos_sub, Real.sin_sub]
+  have h_id := Real.cos_sq_add_sin_sq (n * θ)
+  have h_expand :
+      (Real.cos (m * θ) * q.1 - Real.sin (m * θ) * q.2) *
+          (Real.cos (n * θ) * k.1 - Real.sin (n * θ) * k.2) +
+        (Real.sin (m * θ) * q.1 + Real.cos (m * θ) * q.2) *
+          (Real.sin (n * θ) * k.1 + Real.cos (n * θ) * k.2) =
+      ((Real.cos (m * θ) * Real.cos (n * θ) + Real.sin (m * θ) * Real.sin (n * θ)) * q.1 -
+          (Real.sin (m * θ) * Real.cos (n * θ) - Real.cos (m * θ) * Real.sin (n * θ)) * q.2) * k.1 +
+        ((Real.sin (m * θ) * Real.cos (n * θ) - Real.cos (m * θ) * Real.sin (n * θ)) * q.1 +
+          (Real.cos (m * θ) * Real.cos (n * θ) + Real.sin (m * θ) * Real.sin (n * θ)) * q.2) * k.2 := by
+    ring
+  exact h_expand
 
 end Stratum.Universal.TropicalModuliRoPEInvariants

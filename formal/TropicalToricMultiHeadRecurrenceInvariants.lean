@@ -4,43 +4,58 @@ import Mathlib
   # Formal Verification of TropicalToricMultiHeadRecurrenceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of multi-head gated linear recurrences:
+  per-head zero-input contraction, global L1 state contraction, L1 BIBO
+  input-to-state stability, and zero-state pass-through identity.
 -/
 
 namespace Stratum.Universal.TropicalToricMultiHeadRecurrenceInvariants
 
-open Matrix
+/-- Multi-head linear recurrence with per-head contractive decay `decay[i] ∈ [0, 1]`. -/
+structure MultiHeadRecurrence (H : ℕ) where
+  decay : Fin H → ℝ
+  h_decay : ∀ i, 0 ≤ decay i ∧ decay i ≤ 1
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Single recurrent step `state'[i] = decay[i] * state[i] + input[i]`. -/
+def mhRecStep {H : ℕ} (r : MultiHeadRecurrence H) (state input : Fin H → ℝ) (i : Fin H) : ℝ :=
+  r.decay i * state i + input i
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Zero-input recurrence contracts or preserves every head's state magnitude. -/
+theorem mhRecStep_zero_input_contraction {H : ℕ} (r : MultiHeadRecurrence H)
+    (state : Fin H → ℝ) (i : Fin H) :
+    |mhRecStep r state (fun _ => 0) i| ≤ |state i| := by
+  unfold mhRecStep
+  simp only [add_zero, abs_mul, abs_of_nonneg (r.h_decay i).1]
+  calc
+    r.decay i * |state i| ≤ 1 * |state i| :=
+      mul_le_mul_of_nonneg_right (r.h_decay i).2 (abs_nonneg (state i))
+    _ = |state i| := one_mul _
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Zero-input recurrence contracts total L1 state norm across all `H` heads. -/
+theorem mhRecStep_l1_contraction {H : ℕ} (r : MultiHeadRecurrence H) (state : Fin H → ℝ) :
+    ∑ i : Fin H, |mhRecStep r state (fun _ => 0) i| ≤ ∑ i : Fin H, |state i| :=
+  Finset.sum_le_sum fun i _ => mhRecStep_zero_input_contraction r state i
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Global L1 BIBO stability: `‖step‖₁ ≤ ‖state‖₁ + ‖input‖₁`. -/
+theorem mhRecStep_bibo_l1 {H : ℕ} (r : MultiHeadRecurrence H) (state input : Fin H → ℝ) :
+    ∑ i : Fin H, |mhRecStep r state input i| ≤
+      (∑ i : Fin H, |state i|) + ∑ i : Fin H, |input i| := by
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_le_sum fun i _ => ?_
+  unfold mhRecStep
+  calc
+    |r.decay i * state i + input i|
+        ≤ |r.decay i * state i| + |input i| := abs_add_le _ _
+    _ = r.decay i * |state i| + |input i| := by
+        rw [abs_mul, abs_of_nonneg (r.h_decay i).1]
+    _ ≤ 1 * |state i| + |input i| :=
+        add_le_add (mul_le_mul_of_nonneg_right (r.h_decay i).2 (abs_nonneg (state i))) le_rfl
+    _ = |state i| + |input i| := by rw [one_mul]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- From a zero state, the recurrence outputs the input vector identically. -/
+theorem mhRecStep_zero_state {H : ℕ} (r : MultiHeadRecurrence H) (input : Fin H → ℝ) (i : Fin H) :
+    mhRecStep r (fun _ => 0) input i = input i := by
+  unfold mhRecStep
+  simp
 
 end Stratum.Universal.TropicalToricMultiHeadRecurrenceInvariants

@@ -13,7 +13,7 @@ from typing import Dict, Any, Tuple, Optional
 from weft.format import WeftSubBitLinear, WeftModelContainer
 
 
-SKIP_FACTORIZE_TERMS = ("embed", "wte", "lm_head", "score")
+SKIP_FACTORIZE_TERMS = ("embed", "wte", "wpe", "lm_head", "score")
 MAX_NORM_RATIO = 2.0   # reconstructed/original Frobenius norm above this means scales and bitboards disagree
 MIN_NORM_RATIO = 0.2   # below this is legal for noise-like matrices (measured 0.17-0.87), so warn only
 
@@ -131,17 +131,21 @@ def factorize_linear_layer(
     residual = W.clone().float()
 
     for p in range(num_paths):
-        # 1. Channel-wise scale normalization with optional Hessian-weighted salience
-        raw_g = torch.norm(residual, dim=0, keepdim=True).clamp_min(1e-5)  # (1, n)
+        # 1. Channel-wise scale normalization with Riemannian Hessian-weighted salience:
+        # Weight columns BEFORE normalization/SVD so SVD/ITQ prioritizes active X channels,
+        # then unscale stored g_p = raw_g / salience so W_recon reconstructs residual cleanly.
         if hessian_diag is not None:
-            salience = torch.sqrt(torch.abs(hessian_diag).unsqueeze(0).clamp_min(1e-6)).to(device)
-            g = raw_g * salience
+            salience = torch.sqrt(torch.abs(hessian_diag).unsqueeze(0).clamp_min(1e-8)).to(device)
+            salience = salience / salience.mean().clamp_min(1e-8)
+            w_metric = residual * salience
         else:
-            g = raw_g
+            salience = None
+            w_metric = residual
 
-        h = torch.norm(residual / g, dim=1, keepdim=True).clamp_min(1e-5)  # (m, 1)
-
-        normed = (residual / g) / h  # (m, n)
+        raw_g = torch.norm(w_metric, dim=0, keepdim=True).clamp_min(1e-5)  # (1, n)
+        h = torch.norm(w_metric / raw_g, dim=1, keepdim=True).clamp_min(1e-5)  # (m, 1)
+        normed = (w_metric / raw_g) / h  # (m, n)
+        g = raw_g / salience if salience is not None else raw_g
 
         # 2. Fast Low-Rank SVD (Randomized PCA/SVD)
         # Using torch.svd_lowrank instead of torch.linalg.svd prevents O(m*n) Lapack buffer blowup
@@ -197,26 +201,29 @@ def factorize_linear_layer(
                     u_packed[:, w] |= (u_bits[:, col] << b)
                     v_packed[:, w] |= (v_bits[:, col] << b)
 
-        # Fit scale vector l_p via regularized least squares
-        # Target: minimize ||normed - B_u diag(l) B_v^T||_F^2
-        # Vectorized normal equations: G @ l = rhs, where G_ij = (B_u[:, i]^T B_u[:, j]) * (B_v[:, i]^T B_v[:, j])
-        # and rhs_i = B_u[:, i]^T @ normed @ B_v[:, i]
-        G = torch.matmul(B_u.t(), B_u) * torch.matmul(B_v.t(), B_v)  # (rank, rank)
-        rhs = torch.diag(torch.matmul(torch.matmul(B_u.t(), normed), B_v))  # (rank,)
-        reg = 1e-4 * torch.eye(rank, device=device, dtype=G.dtype)
-        # FIX 17: drop clamp_min(1e-6) so negative components are preserved
-        l_scale = torch.linalg.solve(G + reg, rhs)
-
+        # FIX 15(a): Re-derive l_scale from the unpacked stored bitboards in residual/raw space
         layer.u_packed[p].data.copy_(u_packed)
         layer.v_packed[p].data.copy_(v_packed)
+        U_b_stored = layer.unpack_bitboard(layer.u_packed[p], rank).to(torch.float32)
+        V_b_stored = layer.unpack_bitboard(layer.v_packed[p], rank).to(torch.float32)
+
+        target_normed = (residual / g) / h
+        G = torch.matmul(U_b_stored.t(), U_b_stored) * torch.matmul(V_b_stored.t(), V_b_stored)
+        rhs = torch.diag(torch.matmul(torch.matmul(U_b_stored.t(), target_normed), V_b_stored))
+        reg_scale = max(1e-4, 1e-3 * float(torch.diag(G).abs().mean().item()))
+        reg = reg_scale * torch.eye(rank, device=device, dtype=G.dtype)
+        # FIX 17: drop clamp_min(1e-6) so negative components are preserved
+        l_scale = torch.linalg.lstsq(G + reg, rhs.unsqueeze(1)).solution.squeeze(1)
+
         layer.scale_h[p].data.copy_(h.squeeze(1).to(torch.float16))
         layer.scale_l[p].data.copy_(l_scale.to(torch.float16))
         layer.scale_g[p].data.copy_(g.squeeze(0).to(torch.float16))
 
-        # Subtract reconstructed approximation from residual
-        U_b_bipolar = (u_bits.float() * 2.0 - 1.0)
-        V_b_bipolar = (v_bits.float() * 2.0 - 1.0)
-        W_p = (h * (torch.matmul(U_b_bipolar * l_scale.unsqueeze(0), V_b_bipolar.t()))) * g
+        # Subtract reconstructed approximation using stored scales so path p+1 sees the true residual
+        l_f = layer.scale_l[p].data.to(torch.float32)
+        h_f = layer.scale_h[p].data.to(torch.float32).unsqueeze(1)
+        g_f = layer.scale_g[p].data.to(torch.float32).unsqueeze(0)
+        W_p = (h_f * (torch.matmul(U_b_stored * l_f.unsqueeze(0), V_b_stored.t()))) * g_f
         residual = residual - W_p
 
     if bias is not None:
@@ -238,6 +245,15 @@ def convert_model_to_weft(
     adaptive_rank: bool = True,
     compress_entropy: bool = False,
     certify_intervals: bool = False,
+    quant_mode: str = "subbit",
+    calib_inputs: Optional[Dict[str, torch.Tensor]] = None,
+    pack_int4: bool = False,
+    use_smoothquant: bool = False,
+    conv1d_keys: Optional[set] = None,
+    progress: bool = False,
+    quantize_lm_head: bool = False,
+    num_shells: int = 1,
+    quant_device: str = "auto",
 ) -> Tuple[WeftModelContainer, Optional[Dict[str, Any]]]:
     """
     Converts a state dict of linear projections into a native .weft binary file.
@@ -247,11 +263,13 @@ def convert_model_to_weft(
     certificate = {} if certify_intervals else None
 
     tied_sources: Dict[str, str] = {}
+    weight_keys = [k for k, v in state_dict.items() if k.endswith(".weight") and v.ndim == 2 and not is_dense_tensor(k, v)]
+    w_idx = 0
     for key, weight in state_dict.items():
         if key.endswith(".bias") and (key[: -len(".bias")] + ".weight") in state_dict \
                 and not is_dense_tensor(key[: -len(".bias")] + ".weight", state_dict[key[: -len(".bias")] + ".weight"]):
             continue  # stored together with its factorized layer
-        if is_dense_tensor(key, weight):
+        if is_dense_tensor(key, weight) and not (quantize_lm_head and "lm_head" in key.lower() and weight.ndim == 2):
             # Stored raw so the container is self-contained. A tensor equal to an already stored
             # one (tied lm_head / embed_tokens) is recorded as an alias instead of stored twice.
             alias = next((k for k, v in container.dense.items() if v.shape == tuple(weight.shape)
@@ -263,9 +281,88 @@ def convert_model_to_weft(
                 container.add_dense_tensor(key, weight)
             continue
         if key.endswith(".weight") and weight.ndim == 2:
+            w_idx += 1
             layer_name = key[: -len(".weight")]
+            if progress:
+                print(f"[weft.converter] ({w_idx}/{len(weight_keys)}) {layer_name} {tuple(weight.shape)} [{quant_mode}]", flush=True)
+            if conv1d_keys is not None and (layer_name in conv1d_keys or key in conv1d_keys):
+                weight = weight.t().contiguous()
             bias_key = layer_name + ".bias"
             bias = state_dict.get(bias_key, None)
+
+            h_diag = None
+            if calib_inputs is not None and layer_name in calib_inputs:
+                x_cal = calib_inputs[layer_name].float()
+                if x_cal.ndim >= 2:
+                    h_diag = (x_cal.reshape(-1, x_cal.shape[-1]) ** 2).mean(dim=0)
+
+            target_dev = weight.device
+            if quant_device == "auto":
+                if torch.cuda.is_available() and weight.shape[0] <= 50000:
+                    target_dev = torch.device("cuda")
+                elif weight.shape[0] > 50000:
+                    target_dev = torch.device("cpu")
+            elif quant_device in ("cpu", "cuda"):
+                target_dev = torch.device(quant_device)
+
+            w_dev = weight.to(target_dev)
+            b_dev = bias.to(target_dev) if bias is not None else None
+            h_dev = h_diag.to(target_dev) if h_diag is not None else None
+
+            if quant_mode == "e8":
+                from weft.e8_polytope import quantize_linear_e8
+
+                e8_layer = quantize_linear_e8(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=num_shells)
+                check_reconstruction_norm(layer_name, w_dev, e8_layer)
+                container.add_e8_linear(layer_name, e8_layer, pack_int4=pack_int4)
+                if target_dev.type == "cuda":
+                    del w_dev, b_dev, h_dev, e8_layer
+                    torch.cuda.empty_cache()
+                continue
+            elif quant_mode == "e8_incoherent":
+                from weft.e8_polytope import quantize_linear_e8_incoherent
+
+                e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=num_shells)
+                check_reconstruction_norm(layer_name, w_dev, e8_layer)
+                container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4)
+                if target_dev.type == "cuda":
+                    del w_dev, b_dev, h_dev, e8_layer
+                    torch.cuda.empty_cache()
+                continue
+            elif quant_mode == "e8_ldlq":
+                from weft.calibration import refit_polytope_scales_adamw
+                from weft.e8_polytope import quantize_linear_e8_incoherent, quantize_linear_e8_ldlq
+
+                x_cal = calib_inputs.get(layer_name) if calib_inputs is not None else None
+                if x_cal is not None:
+                    e8_layer = quantize_linear_e8_ldlq(w_dev, x_cal.to(target_dev), bias=b_dev, pack_int4=pack_int4, num_shells=num_shells, use_smoothquant=use_smoothquant)
+                    if x_cal.shape[0] >= 64:
+                        e8_layer = refit_polytope_scales_adamw(e8_layer, w_dev, x_cal.to(target_dev), steps=20)
+                else:
+                    e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, pack_int4=pack_int4, num_shells=num_shells)
+                check_reconstruction_norm(layer_name, w_dev, e8_layer)
+                container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4)
+                if target_dev.type == "cuda":
+                    del w_dev, b_dev, h_dev, e8_layer
+                    torch.cuda.empty_cache()
+                continue
+            elif quant_mode == "leech24":
+                from weft.calibration import refit_polytope_scales_adamw
+                from weft.leech_polytope import quantize_linear_leech24
+
+                x_cal = calib_inputs.get(layer_name) if calib_inputs is not None else None
+                if h_dev is None and x_cal is not None and x_cal.numel() > 0:
+                    x_f = x_cal.to(device=target_dev, dtype=torch.float32).reshape(-1, w_dev.shape[1])
+                    h_dev = (x_f * x_f).mean(dim=0)
+                l24_layer = quantize_linear_leech24(w_dev, bias=b_dev, hessian_diag=h_dev)
+                if x_cal is not None and x_cal.shape[0] >= max(64, w_dev.shape[1]):
+                    l24_layer = refit_polytope_scales_adamw(l24_layer, w_dev, x_cal.to(target_dev), steps=20)
+                check_reconstruction_norm(layer_name, w_dev, l24_layer)
+                container.add_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4)
+                if target_dev.type == "cuda":
+                    del w_dev, b_dev, h_dev, l24_layer
+                    torch.cuda.empty_cache()
+                continue
 
             if certify_intervals:
                 subbit_layer, cert_info = factorize_linear_layer(
@@ -276,6 +373,22 @@ def convert_model_to_weft(
                     certify_intervals=True,
                 )
                 certificate[layer_name] = cert_info
+            else:
+                subbit_layer = factorize_linear_layer(
+                    weight,
+                    bias=bias,
+                    base_rank=base_rank,
+                    adaptive_rank=adaptive_rank,
+                )
+            if calib_inputs is not None and layer_name in calib_inputs:
+                from weft.calibration import refit_row_scales_closed_form
+
+                subbit_layer = refit_row_scales_closed_form(
+                    subbit_layer,
+                    weight,
+                    calib_inputs[layer_name],
+                    layer_name=layer_name,
+                )
             else:
                 subbit_layer = factorize_linear_layer(
                     weight,
@@ -308,4 +421,23 @@ def convert_model_to_weft(
         with open(cert_path, "w") as f:
             json.dump(summary, f, indent=2)
 
-    return container, certificate if certify_intervals else None
+    return container, certificate
+
+
+def convert_hf_model_to_weft(
+    model: torch.nn.Module,
+    config: Dict[str, Any],
+    output_filepath: str,
+    **kwargs,
+) -> Tuple[WeftModelContainer, Optional[Dict[str, Any]]]:
+    """Auto-detects Conv1D modules on an nn.Module and delegates to convert_model_to_weft."""
+    conv1d_keys = set()
+    try:
+        from transformers.pytorch_utils import Conv1D
+
+        for name, mod in model.named_modules():
+            if isinstance(mod, Conv1D):
+                conv1d_keys.add(name)
+    except Exception:
+        pass
+    return convert_model_to_weft(model.state_dict(), config, output_filepath, conv1d_keys=conv1d_keys, **kwargs)

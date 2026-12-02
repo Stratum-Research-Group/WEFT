@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -55,5 +57,15 @@ theorem subbit_flops_mono_rank (m n r1 r2 : Nat) (h : r1 ≤ r2) :
   have h1 : 2 * r1 * m ≤ 2 * r2 * m := Nat.mul_le_mul_right m (Nat.mul_le_mul_left 2 h)
   have h2 : 2 * r1 * n ≤ 2 * r2 * n := Nat.mul_le_mul_right n (Nat.mul_le_mul_left 2 h)
   omega
+
+/-- Exact associative re-parenthesization over `ℝ`:
+    `∑_k U[i, k] * (∑_j V[j, k] * x[j]) = ∑_j (∑_k U[i, k] * V[j, k]) * x[j]`. -/
+theorem low_rank_matvec_associative_real {m n r : ℕ}
+    (U : Fin m → Fin r → ℝ) (V : Fin n → Fin r → ℝ) (x : Fin n → ℝ) (i : Fin m) :
+    ∑ k : Fin r, U i k * (∑ j : Fin n, V j k * x j) =
+      ∑ j : Fin n, (∑ k : Fin r, U i k * V j k) * x j := by
+  simp_rw [Finset.mul_sum, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl (fun k _ => Finset.sum_congr rfl (fun j _ => by ring))
 
 end Weft.MatmulEquivalence

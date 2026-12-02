@@ -15,8 +15,10 @@ def test_lean_ternary_file_exists():
 @pytest.mark.skipif(shutil.which("lean") is None, reason="Lean 4 compiler not installed")
 def test_lean_ternary_theorems_compile():
     """Verify that Lean 4 formally compiles and checks all theorems in TernaryQuantizationBounds.lean."""
+    repo_root = LEAN_FILE.parent.parent
     res = subprocess.run(
-        ["lean", str(LEAN_FILE)],
+        ["lake", "env", "lean", str(LEAN_FILE)],
+        cwd=str(repo_root),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

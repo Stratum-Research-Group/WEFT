@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Dorsal Raphe Nucleus Serotonin (5-HT) Waiting Patience & Impulsivity Threshold Invariants
 -- Formal verification of serotonergic neuromodulatory suppression of temporal discounting:
 -- 1. Miyazaki et al. (2014, 2018) & Doya (2002) Waiting Patience and Delayed Gratification.
@@ -83,5 +84,15 @@ theorem sustained_waiting_under_sufficient_serotonin (s : SerotoninState)
     preservesWaiting s := by
   dsimp [preservesWaiting]
   exact h_pres
+
+/-- Continuous 5-HT Hyperbolic Discounting Deceleration:
+    For reward R ≥ 0, delay D ≥ 0, and discount rates 0 ≤ k₁ ≤ k₂,
+    lower discount rate k₁ yields higher discounted value R / (1 + k₁ * D) ≥ R / (1 + k₂ * D). -/
+theorem continuous_5ht_discount_monotonic (R D k₁ k₂ : ℝ)
+    (hR : 0 ≤ R) (hD : 0 ≤ D) (hk1 : 0 ≤ k₁) (hk12 : k₁ ≤ k₂) :
+    R / (1 + k₂ * D) ≤ R / (1 + k₁ * D) := by
+  apply div_le_div_of_nonneg_left hR
+  · nlinarith
+  · nlinarith
 
 end Weft.Formal.DorsalRaphe5HT

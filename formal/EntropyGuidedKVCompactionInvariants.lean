@@ -4,43 +4,80 @@ import Mathlib
   # Formal Verification of EntropyGuidedKVCompactionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of entropy-guided KV-cache compaction:
+  retained-slot capacity bounds, threshold antitonicity, total entropy
+  conservation, and upper bounds on evicted entropy mass.
 -/
 
 namespace Stratum.Universal.EntropyGuidedKVCompactionInvariants
 
-open Matrix
+/-- A cached KV entry annotated with its attention entropy score. -/
+structure KVEntry where
+  tokenPos : ℕ
+  entropy : ℝ
+  h_ent : 0 ≤ entropy
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Retention predicate: keep entries whose entropy meets threshold `τ`. -/
+noncomputable def keepByEntropy (τ : ℝ) (e : KVEntry) : Bool :=
+  @decide (τ ≤ e.entropy) (Classical.propDecidable _)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Number of KV entries retained under entropy threshold `τ`. -/
+noncomputable def compactedCount {n : ℕ} (τ : ℝ) (cache : Fin n → KVEntry) : ℕ :=
+  (Finset.univ.filter fun i => keepByEntropy τ (cache i) = true).card
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Total entropy mass across all `n` KV-cache entries. -/
+def totalEntropy {n : ℕ} (cache : Fin n → KVEntry) : ℝ :=
+  ∑ i : Fin n, (cache i).entropy
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Retained entropy mass after compacting with threshold `τ`. -/
+noncomputable def retainedEntropy {n : ℕ} (τ : ℝ) (cache : Fin n → KVEntry) : ℝ :=
+  ∑ i : Fin n, if keepByEntropy τ (cache i) then (cache i).entropy else 0
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Compacted entry count never exceeds the original cache length `n`. -/
+theorem compactedCount_le_capacity {n : ℕ} (τ : ℝ) (cache : Fin n → KVEntry) :
+    compactedCount τ cache ≤ n := by
+  unfold compactedCount
+  calc
+    (Finset.univ.filter fun i : Fin n => keepByEntropy τ (cache i) = true).card
+        ≤ (Finset.univ : Finset (Fin n)).card := Finset.card_filter_le _ _
+    _ = n := Finset.card_fin n
+
+/-- Raising the entropy threshold (`τ₁ ≤ τ₂`) never increases the retained count. -/
+theorem compactedCount_antitone {n : ℕ} {τ₁ τ₂ : ℝ} (hτ : τ₁ ≤ τ₂) (cache : Fin n → KVEntry) :
+    compactedCount τ₂ cache ≤ compactedCount τ₁ cache := by
+  unfold compactedCount keepByEntropy
+  apply Finset.card_le_card
+  intro i hi
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, decide_eq_true_eq] at hi ⊢
+  exact le_trans hτ hi
+
+/-- Retained entropy mass never exceeds total pre-compaction entropy mass. -/
+theorem retainedEntropy_le_total {n : ℕ} (τ : ℝ) (cache : Fin n → KVEntry) :
+    retainedEntropy τ cache ≤ totalEntropy cache := by
+  unfold retainedEntropy totalEntropy
+  apply Finset.sum_le_sum
+  intro i _
+  split_ifs
+  · exact le_rfl
+  · exact (cache i).h_ent
+
+/-- Evicted entropy mass is bounded above by `n * max τ 0`. -/
+theorem evictedEntropy_bounded_by_threshold {n : ℕ} (τ : ℝ) (cache : Fin n → KVEntry) :
+    totalEntropy cache - retainedEntropy τ cache ≤ (n : ℝ) * max τ 0 := by
+  unfold totalEntropy retainedEntropy keepByEntropy
+  rw [← Finset.sum_sub_distrib]
+  calc
+    ∑ i : Fin n, ((cache i).entropy -
+        if @decide (τ ≤ (cache i).entropy) (Classical.propDecidable _)
+        then (cache i).entropy else 0)
+        ≤ ∑ _i : Fin n, max τ 0 := by
+          refine Finset.sum_le_sum fun i _ => ?_
+          split_ifs with h
+          · simp
+          · simp only [decide_eq_true_eq] at h
+            have hlt : (cache i).entropy < τ := lt_of_not_ge h
+            linarith [le_max_left τ 0]
+    _ = (n : ℝ) * max τ 0 := by
+          simp [Finset.sum_const, nsmul_eq_mul]
 
 end Stratum.Universal.EntropyGuidedKVCompactionInvariants

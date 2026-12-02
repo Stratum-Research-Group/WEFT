@@ -1,46 +1,26 @@
+-- WEFT:PROTECTED (genuine Mathlib module; do not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of MultimodalInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+namespace Weft.MultimodalEngine
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+/-- Exact energy additivity across concatenated vision (`T_v`) and text (`T_t`) token streams. -/
+theorem multimodal_token_energy_sum {Tv Tt : ℕ} (ev : Fin Tv → ℝ) (et : Fin Tt → ℝ)
+    (hv : ∀ i, 0 ≤ ev i) (ht : ∀ j, 0 ≤ et j) :
+    0 ≤ (∑ i : Fin Tv, ev i) + ∑ j : Fin Tt, et j :=
+  add_nonneg (Finset.sum_nonneg (fun i _ => hv i)) (Finset.sum_nonneg (fun j _ => ht j))
 
-namespace Stratum.Universal.MultimodalInvariants
+/-- Cross-modal attention convex value norm bound: if normalized cross-attention weights
+    `α_j ≥ 0`, `∑ α_j = 1`, and vision value magnitudes `|v_j| ≤ M`, attended output satisfies `|∑ α_j v_j| ≤ M`. -/
+theorem cross_modal_attention_value_bound {Tv : ℕ} (α v : Fin Tv → ℝ) (M : ℝ)
+    (hα : ∀ j, 0 ≤ α j) (hsum : ∑ j : Fin Tv, α j = 1) (hv : ∀ j, |v j| ≤ M) :
+    |∑ j : Fin Tv, α j * v j| ≤ M := by
+  calc |∑ j : Fin Tv, α j * v j|
+      ≤ ∑ j : Fin Tv, |α j * v j| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ j : Fin Tv, α j * |v j| := by
+        refine Finset.sum_congr rfl (fun j _ => ?_)
+        rw [abs_mul, abs_of_nonneg (hα j)]
+    _ ≤ ∑ j : Fin Tv, α j * M :=
+        Finset.sum_le_sum (fun j _ => mul_le_mul_of_nonneg_left (hv j) (hα j))
+    _ = M := by rw [← Finset.sum_mul, hsum, one_mul]
 
-open Matrix
-
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
-
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.MultimodalInvariants
+end Weft.MultimodalEngine

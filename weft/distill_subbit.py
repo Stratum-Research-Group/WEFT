@@ -15,7 +15,7 @@ from weft.converter import factorize_linear_layer
 from weft.dataset_loader import download_wikitext2
 
 
-def make_trainable_subbit(module, device, base_rank=64, num_paths=1, itq_iterations=3):
+def make_trainable_subbit(module, device, base_rank=64, num_paths=2, itq_iterations=10):
     """Factorize an nn.Linear into a WeftSubBitLinear whose continuous scales train.
 
     FIX 16: the old pipeline created h/l/g as loose nn.Parameters and copied the
@@ -37,6 +37,62 @@ def make_trainable_subbit(module, device, base_rank=64, num_paths=1, itq_iterati
     if module.bias is not None and subbit.bias is not None:
         subbit.bias.data.copy_(module.bias.data.to(device))
     return subbit
+
+
+def distill_subbit_module_scales(
+    teacher: nn.Module,
+    student: nn.Module,
+    input_batches,
+    steps: int = 20,
+    lr: float = 5e-3,
+    temperature: float = 2.0,
+):
+    """
+    Offline scale-only KL distillation loop over arbitrary Teacher / Student modules
+    containing WeftSubBitLinear layers. Bitboards stay frozen (requires_grad=False);
+    only continuous scale_h / scale_l / scale_g train, verifying non-None gradients.
+    """
+    from weft.format import WeftSubBitLinear
+
+    teacher.eval()
+    for p in teacher.parameters():
+        p.requires_grad_(False)
+
+    trainable_scales = []
+    for mod in student.modules():
+        if isinstance(mod, WeftSubBitLinear):
+            for plist in (mod.scale_h, mod.scale_l, mod.scale_g):
+                for p in plist:
+                    p.requires_grad_(True)
+                    trainable_scales.append(p)
+            for plist in (mod.u_packed, mod.v_packed):
+                for p in plist:
+                    p.requires_grad_(False)
+
+    if not trainable_scales:
+        raise ValueError("Student model contains no trainable WeftSubBitLinear scales")
+
+    optimizer = torch.optim.AdamW(trainable_scales, lr=lr)
+    batches = list(input_batches)
+    losses = []
+    for step in range(steps):
+        x = batches[step % len(batches)]
+        with torch.no_grad():
+            t_logits = teacher(x).float() / temperature
+        s_logits = student(x).float() / temperature
+        loss = F.kl_div(
+            F.log_softmax(s_logits, dim=-1),
+            F.softmax(t_logits, dim=-1),
+            reduction="batchmean",
+        ) * (temperature ** 2)
+        optimizer.zero_grad()
+        loss.backward()
+        if step == 0:
+            for p in trainable_scales:
+                assert p.grad is not None, "Detached scale parameter: p.grad is None!"
+        optimizer.step()
+        losses.append(float(loss.item()))
+    return losses
 
 def distill_subbit_model(
     model_id: str = "Qwen/Qwen2.5-0.5B-Instruct",

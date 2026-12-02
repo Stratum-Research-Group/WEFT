@@ -4,43 +4,44 @@ import Mathlib
   # Formal Verification of TropicalToricSpeculativeVerificationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of speculative token verification:
+  rejection-sampling acceptance probability `min 1 (p / q) ∈ [0, 1]`,
+  exact acceptance when `p = q`, and tropical log-likelihood acceptance
+  margin `min 0 (logP - logQ) ≤ 0`.
 -/
 
 namespace Stratum.Universal.TropicalToricSpeculativeVerificationInvariants
 
-open Matrix
+/-- Speculative rejection-sampling acceptance probability `min 1 (p / q)`. -/
+noncomputable def specAcceptProb (p q : ℝ) : ℝ :=
+  min 1 (p / q)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Tropical log-domain acceptance margin `min 0 (logP - logQ)`. -/
+def tropSpecMargin (logP logQ : ℝ) : ℝ :=
+  min 0 (logP - logQ)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Speculative acceptance probability always lies in `[0, 1]` for `p ≥ 0, q > 0`. -/
+theorem specAcceptProb_bounds (p q : ℝ) (hp : 0 ≤ p) (hq : 0 < q) :
+    0 ≤ specAcceptProb p q ∧ specAcceptProb p q ≤ 1 := by
+  unfold specAcceptProb
+  exact ⟨le_min zero_le_one (div_nonneg hp (le_of_lt hq)), min_le_left 1 (p / q)⟩
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- When draft and target probabilities match (`p = q > 0`), acceptance probability is `1`. -/
+theorem specAcceptProb_exact_match (p : ℝ) (hp : 0 < p) :
+    specAcceptProb p p = 1 := by
+  unfold specAcceptProb
+  rw [div_self (ne_of_gt hp), min_self]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Tropical log-acceptance margin is always non-positive (`≤ 0`). -/
+theorem tropSpecMargin_nonpos (logP logQ : ℝ) :
+    tropSpecMargin logP logQ ≤ 0 :=
+  min_le_left 0 (logP - logQ)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Tropical log-acceptance margin equals `0` iff `logQ ≤ logP` (target dominates draft). -/
+theorem tropSpecMargin_zero_iff (logP logQ : ℝ) :
+    tropSpecMargin logP logQ = 0 ↔ logQ ≤ logP := by
+  unfold tropSpecMargin
+  rw [min_eq_left_iff]
+  exact sub_nonneg
 
 end Stratum.Universal.TropicalToricSpeculativeVerificationInvariants

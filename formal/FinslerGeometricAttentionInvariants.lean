@@ -4,43 +4,63 @@ import Mathlib
   # Formal Verification of FinslerGeometricAttentionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Randers-type asymmetric Finsler metrics for
+  directional attention: zero-vector vanishing, positive 1-homogeneity
+  `F(c v) = c F(v)`, strong convexity lower bound `(1 - β) ‖v‖₁ ≤ F(v)`,
+  and the Finsler triangle inequality `F(u + v) ≤ F(u) + F(v)`.
 -/
 
 namespace Stratum.Universal.FinslerGeometricAttentionInvariants
 
-open Matrix
+/-- Asymmetric Randers Finsler norm `F_b(v) = ‖v‖₁ + ⟨b, v⟩` on `Fin n → ℝ`. -/
+def randersNorm {n : ℕ} (b v : Fin n → ℝ) : ℝ :=
+  (∑ i : Fin n, |v i|) + ∑ i : Fin n, b i * v i
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- The Randers Finsler norm vanishes at the zero vector. -/
+theorem randersNorm_zero {n : ℕ} (b : Fin n → ℝ) :
+    randersNorm b (fun _ => 0) = 0 := by
+  unfold randersNorm
+  simp
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Positive 1-homogeneity: `F_b(c v) = c * F_b(v)` for all `c ≥ 0`. -/
+theorem randersNorm_pos_homog {n : ℕ} (b v : Fin n → ℝ) (c : ℝ) (hc : 0 ≤ c) :
+    randersNorm b (fun i => c * v i) = c * randersNorm b v := by
+  unfold randersNorm
+  have h1 : ∑ i : Fin n, |c * v i| = c * ∑ i : Fin n, |v i| := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [abs_mul, abs_of_nonneg hc]
+  have h2 : ∑ i : Fin n, b i * (c * v i) = c * ∑ i : Fin n, b i * v i := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => by ring
+  rw [h1, h2]
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+/-- Coercivity lower bound: if `∀ i, |b i| ≤ β`, then `(1 - β) * ‖v‖₁ ≤ F_b(v)`. -/
+theorem randersNorm_lower_bound {n : ℕ} (b v : Fin n → ℝ) (β : ℝ)
+    (hb : ∀ i, |b i| ≤ β) :
+    (1 - β) * (∑ i : Fin n, |v i|) ≤ randersNorm b v := by
+  unfold randersNorm
+  have h_dot : -β * (∑ i : Fin n, |v i|) ≤ ∑ i : Fin n, b i * v i := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_le_sum fun i _ => ?_
+    have h_abs : |b i * v i| ≤ β * |v i| := by
+      rw [abs_mul]
+      exact mul_le_mul_of_nonneg_right (hb i) (abs_nonneg (v i))
+    linarith [(abs_le.mp h_abs).1]
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+/-- Subadditivity (Finsler triangle inequality): `F_b(u + v) ≤ F_b(u) + F_b(v)`. -/
+theorem randersNorm_subadditive {n : ℕ} (b u v : Fin n → ℝ) :
+    randersNorm b (fun i => u i + v i) ≤ randersNorm b u + randersNorm b v := by
+  unfold randersNorm
+  have h_l1 : ∑ i : Fin n, |u i + v i| ≤ (∑ i : Fin n, |u i|) + ∑ i : Fin n, |v i| := by
+    rw [← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum fun i _ => abs_add_le (u i) (v i)
+  have h_lin : ∑ i : Fin n, b i * (u i + v i) =
+      (∑ i : Fin n, b i * u i) + ∑ i : Fin n, b i * v i := by
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun i _ => by ring
   linarith
 
 end Stratum.Universal.FinslerGeometricAttentionInvariants

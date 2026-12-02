@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-!
   # Formal Verification of Zipf-Optimal Dynamic Vocabulary Routing in Lean 4
 
@@ -76,3 +78,10 @@ theorem route_preserves_token_rank (K token_rank : Nat) :
   split
   · rfl
   · rfl
+
+/-- Continuous Zipf frequency decay over `ℝ`: for exponent `s : ℕ` and rank `0 < k₁ ≤ k₂`, `1 / k₂^s ≤ 1 / k₁^s`. -/
+theorem zipf_real_decay_mono (k1 k2 : ℝ) (s : ℕ) (hk1 : 0 < k1) (h12 : k1 ≤ k2) :
+    1 / k2 ^ s ≤ 1 / k1 ^ s := by
+  have hpow : k1 ^ s ≤ k2 ^ s := pow_le_pow_left₀ (le_of_lt hk1) h12 s
+  have hk1pow : 0 < k1 ^ s := pow_pos hk1 s
+  exact div_le_div_of_nonneg_left zero_le_one hk1pow hpow

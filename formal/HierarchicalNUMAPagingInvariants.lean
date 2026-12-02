@@ -4,43 +4,64 @@ import Mathlib
   # Formal Verification of HierarchicalNUMAPagingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of hierarchical VRAM/DRAM/NVMe NUMA paging:
+  total page conservation under DRAM→VRAM promotion, latency reduction
+  monotonicity, and tier-capacity bounds.
 -/
 
 namespace Stratum.Universal.HierarchicalNUMAPagingInvariants
 
-open Matrix
+/-- Page distribution across VRAM, host DRAM, and NVMe swap tiers. -/
+structure NUMAHierarchy where
+  vramPages : ℕ
+  dramPages : ℕ
+  nvmePages : ℕ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total pages tracked across all three memory tiers. -/
+def totalTieredPages (h : NUMAHierarchy) : ℕ :=
+  h.vramPages + h.dramPages + h.nvmePages
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Weighted access latency across VRAM, DRAM, and NVMe tiers. -/
+def tierAccessLatency (h : NUMAHierarchy) (tVram tDram tNvme : ℝ) : ℝ :=
+  (h.vramPages : ℝ) * tVram + (h.dramPages : ℝ) * tDram + (h.nvmePages : ℝ) * tNvme
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+/-- Promote one page from DRAM to VRAM. -/
+def promotePage (h : NUMAHierarchy) (_h_dram : 0 < h.dramPages) : NUMAHierarchy where
+  vramPages := h.vramPages + 1
+  dramPages := h.dramPages - 1
+  nvmePages := h.nvmePages
+
+/-- Promoting a page from DRAM to VRAM conserves the total page count. -/
+theorem promotePage_conserves_total (h : NUMAHierarchy) (h_dram : 0 < h.dramPages) :
+    totalTieredPages (promotePage h h_dram) = totalTieredPages h := by
+  unfold totalTieredPages promotePage
+  dsimp only
+  omega
+
+/-- Promoting a page from DRAM to VRAM reduces or preserves total latency whenever `tVram ≤ tDram`. -/
+theorem promotePage_improves_latency (h : NUMAHierarchy) (h_dram : 0 < h.dramPages)
+    (tVram tDram tNvme : ℝ) (h_lat : tVram ≤ tDram) :
+    tierAccessLatency (promotePage h h_dram) tVram tDram tNvme ≤
+      tierAccessLatency h tVram tDram tNvme := by
+  unfold tierAccessLatency promotePage
+  have hd_ge : 1 ≤ h.dramPages := h_dram
+  have h_cast : ((h.dramPages - 1 : ℕ) : ℝ) = (h.dramPages : ℝ) - 1 := by
+    rw [Nat.cast_sub hd_ge, Nat.cast_one]
+  simp only [Nat.cast_add, Nat.cast_one]
+  rw [h_cast]
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- VRAM resident pages never exceed total tiered pages. -/
+theorem vram_pages_le_total (h : NUMAHierarchy) :
+    h.vramPages ≤ totalTieredPages h := by
+  unfold totalTieredPages
+  omega
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Tiered access latency is non-negative when all per-tier latencies are non-negative. -/
+theorem tiered_latency_nonneg (h : NUMAHierarchy) (tVram tDram tNvme : ℝ)
+    (hv : 0 ≤ tVram) (hd : 0 ≤ tDram) (hn : 0 ≤ tNvme) :
+    0 ≤ tierAccessLatency h tVram tDram tNvme := by
+  unfold tierAccessLatency
+  positivity
 
 end Stratum.Universal.HierarchicalNUMAPagingInvariants

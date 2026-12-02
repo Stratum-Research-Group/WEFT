@@ -4,43 +4,83 @@ import Mathlib
   # Formal Verification of BitboardOccupancyInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of fixed-width bitboard occupancy (popcount):
+  width upper bounds, empty/full board exactness, AND/OR monotonicity, and
+  the exact inclusion-exclusion law `popcount(a | b) + popcount(a & b) = popcount(a) + popcount(b)`.
 -/
 
 namespace Stratum.Universal.BitboardOccupancyInvariants
 
-open Matrix
+/-- Fixed-width `n`-bit bitboard word. -/
+abbrev BitboardWord (n : ℕ) := Fin n → Bool
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Set-bit occupancy (popcount) of a bitboard word. -/
+def occupancy {n : ℕ} (b : BitboardWord n) : ℕ :=
+  (Finset.univ.filter fun i => b i = true).card
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Bitwise AND of two `n`-bit bitboards. -/
+def bitAnd {n : ℕ} (a b : BitboardWord n) (i : Fin n) : Bool :=
+  a i && b i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Bitwise OR of two `n`-bit bitboards. -/
+def bitOr {n : ℕ} (a b : BitboardWord n) (i : Fin n) : Bool :=
+  a i || b i
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Occupancy never exceeds the bitboard width `n`. -/
+theorem occupancy_le_width {n : ℕ} (b : BitboardWord n) :
+    occupancy b ≤ n := by
+  unfold occupancy
+  calc
+    (Finset.univ.filter fun i : Fin n => b i = true).card
+        ≤ (Finset.univ : Finset (Fin n)).card := Finset.card_filter_le _ _
+    _ = n := Finset.card_fin n
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- All-zero bitboard has occupancy `0`. -/
+theorem occupancy_empty (n : ℕ) :
+    occupancy (fun _ : Fin n => false) = 0 := by
+  unfold occupancy
+  simp
+
+/-- All-one bitboard has occupancy `n`. -/
+theorem occupancy_full (n : ℕ) :
+    occupancy (fun _ : Fin n => true) = n := by
+  unfold occupancy
+  simp
+
+/-- Bitwise AND never increases occupancy relative to the left operand. -/
+theorem occupancy_and_le_left {n : ℕ} (a b : BitboardWord n) :
+    occupancy (bitAnd a b) ≤ occupancy a := by
+  unfold occupancy bitAnd
+  apply Finset.card_le_card
+  intro i hi
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Bool.and_eq_true] at hi ⊢
+  exact hi.1
+
+/-- Bitwise OR never decreases occupancy relative to the left operand. -/
+theorem occupancy_left_le_or {n : ℕ} (a b : BitboardWord n) :
+    occupancy a ≤ occupancy (bitOr a b) := by
+  unfold occupancy bitOr
+  apply Finset.card_le_card
+  intro i hi
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Bool.or_eq_true] at hi ⊢
+  exact Or.inl hi
+
+/-- Exact inclusion-exclusion law for bitboard popcounts:
+    `occupancy (bitOr a b) + occupancy (bitAnd a b) = occupancy a + occupancy b`. -/
+theorem occupancy_inclusion_exclusion {n : ℕ} (a b : BitboardWord n) :
+    occupancy (bitOr a b) + occupancy (bitAnd a b) = occupancy a + occupancy b := by
+  unfold occupancy bitOr bitAnd
+  have h_or : (Finset.univ.filter fun i : Fin n => (a i || b i) = true) =
+      (Finset.univ.filter fun i : Fin n => a i = true) ∪
+        (Finset.univ.filter fun i : Fin n => b i = true) := by
+    ext i
+    simp [Bool.or_eq_true]
+  have h_and : (Finset.univ.filter fun i : Fin n => (a i && b i) = true) =
+      (Finset.univ.filter fun i : Fin n => a i = true) ∩
+        (Finset.univ.filter fun i : Fin n => b i = true) := by
+    ext i
+    simp [Bool.and_eq_true]
+  rw [h_or, h_and]
+  exact Finset.card_union_add_card_inter _ _
 
 end Stratum.Universal.BitboardOccupancyInvariants

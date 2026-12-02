@@ -4,43 +4,68 @@ import Mathlib
   # Formal Verification of ActiveInferenceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of active-inference inference loops:
+  monotonic forward stage progression, precision-weighted variational free
+  energy ordering, and bounded prediction-error suppression.
 -/
 
 namespace Stratum.Universal.ActiveInferenceInvariants
 
-open Matrix
+/-- State of an active-inference step with stage counter, prediction error, and precision. -/
+structure FreeEnergyState where
+  stage : ℕ
+  predictionError : ℝ
+  precision : ℝ
+  h_err : 0 ≤ predictionError
+  h_prec : 0 < precision
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Advance the active-inference loop by one forward stage with updated error. -/
+def advanceStage (s : FreeEnergyState) (newErr : ℝ) (h_newErr : 0 ≤ newErr) : FreeEnergyState where
+  stage := s.stage + 1
+  predictionError := newErr
+  precision := s.precision
+  h_err := h_newErr
+  h_prec := s.h_prec
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Precision-weighted variational free energy `complexity + precision * predictionError`. -/
+def variationalFreeEnergy (s : FreeEnergyState) (complexity : ℝ) : ℝ :=
+  complexity + s.precision * s.predictionError
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Gain-damped prediction error update `(1 - gain) * err`. -/
+def suppressError (err gain : ℝ) : ℝ :=
+  (1 - gain) * err
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Advancing the inference loop strictly increases the stage index. -/
+theorem forward_stage_strictly_increasing (s : FreeEnergyState)
+    (newErr : ℝ) (h_newErr : 0 ≤ newErr) :
+    s.stage < (advanceStage s newErr h_newErr).stage := by
+  unfold advanceStage
+  exact Nat.lt_succ_self s.stage
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Each inference step advances the stage counter by exactly 1. -/
+theorem step_advances (s : FreeEnergyState) (newErr : ℝ) (h_newErr : 0 ≤ newErr) :
+    (advanceStage s newErr h_newErr).stage = s.stage + 1 := rfl
+
+/-- Error suppression with gain in `[0, 1]` preserves non-negativity and contracts error. -/
+theorem error_suppression_monotonic (err gain : ℝ)
+    (h_err : 0 ≤ err) (hg0 : 0 ≤ gain) (hg1 : gain ≤ 1) :
+    0 ≤ suppressError err gain ∧ suppressError err gain ≤ err := by
+  unfold suppressError
+  constructor
+  · exact mul_nonneg (sub_nonneg.mpr hg1) h_err
+  · have h_le_one : 1 - gain ≤ 1 := by linarith
+    calc
+      (1 - gain) * err ≤ 1 * err := mul_le_mul_of_nonneg_right h_le_one h_err
+      _ = err := one_mul err
+
+/-- Lower prediction error at equal precision yields lower variational free energy. -/
+theorem free_energy_error_monotonic (s₁ s₂ : FreeEnergyState) (complexity : ℝ)
+    (h_prec : s₁.precision = s₂.precision)
+    (h_err : s₁.predictionError ≤ s₂.predictionError) :
+    variationalFreeEnergy s₁ complexity ≤ variationalFreeEnergy s₂ complexity := by
+  unfold variationalFreeEnergy
+  rw [h_prec]
+  exact add_le_add_right
+    (mul_le_mul_of_nonneg_left h_err (le_of_lt s₂.h_prec)) complexity
 
 end Stratum.Universal.ActiveInferenceInvariants

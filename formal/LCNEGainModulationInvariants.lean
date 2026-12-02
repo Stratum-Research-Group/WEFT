@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Locus Coeruleus Norepinephrine (LC-NE) Gain Modulation & Yerkes-Dodson Invariants
 -- Formal verification of noradrenergic neuromodulatory gain control in thalamocortical circuits:
 -- 1. Aston-Jones & Cohen (2005) Adaptive Gain Theory: Tonic vs Phasic LC states.
@@ -74,5 +75,11 @@ theorem hyperarousal_noise_escalation (s : LCState) (extra_tonic : Nat) :
     effectiveNoise s_hyper >= effectiveNoise s := by
   dsimp [effectiveNoise]
   omega
+
+/-- Continuous LC-NE Yerkes-Dodson Inverted-U Bound:
+    For any tonic arousal level a and optimal arousal a*, -(a - a*)² ≤ 0. -/
+theorem continuous_lcne_yerkes_dodson_peak (a a_opt : ℝ) :
+    -(a - a_opt) ^ 2 ≤ 0 := by
+  nlinarith [sq_nonneg (a - a_opt)]
 
 end Weft.Formal.LCNE

@@ -6,7 +6,7 @@ namespace Weft.Bandgap
 
 noncomputable def omega (m v k : ℝ) : ℝ := Real.sqrt (m ^ 2 + (v * k) ^ 2)
 
-theorem omega_ge_mass (m v k : ℝ) (hm : 0 ≤ m) : m ≤ omega m v k := by
+theorem omega_ge_mass (m v k : ℝ) (_hm : 0 ≤ m) : m ≤ omega m v k := by
   unfold omega
   apply Real.le_sqrt_of_sq_le; nlinarith [sq_nonneg (v * k)]
 

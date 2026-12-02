@@ -4,43 +4,86 @@ import Mathlib
   # Formal Verification of AdapterSparsificationBounds (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of magnitude-based adapter sparsification:
+  coordinate magnitude contraction, L1 pruning error bounds, monotonicity of
+  sparse non-negative dot products, and dot-product perturbation bounds.
 -/
 
 namespace Stratum.Universal.AdapterSparsificationBounds
 
-open Matrix
+/-- Magnitude-threshold pruning of a scalar weight `w` with threshold `τ`. -/
+noncomputable def pruneBelow (τ w : ℝ) : ℝ :=
+  if |w| < τ then 0 else w
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Coordinate-wise magnitude pruning of an adapter vector `v`. -/
+noncomputable def pruneVec {n : ℕ} (τ : ℝ) (v : Fin n → ℝ) (i : Fin n) : ℝ :=
+  pruneBelow τ (v i)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Standard Euclidean inner product on `Fin n → ℝ`. -/
+def dotProd {n : ℕ} (u v : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, u i * v i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- L1 norm on `Fin n → ℝ`. -/
+def l1Norm {n : ℕ} (v : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, |v i|
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Pruning never increases coordinate magnitude: `|pruneBelow τ w| ≤ |w|`. -/
+theorem pruned_val_le_original (τ w : ℝ) :
+    |pruneBelow τ w| ≤ |w| := by
+  unfold pruneBelow
+  split_ifs
+  · simp [abs_nonneg w]
+  · exact le_rfl
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Coordinate pruning error is bounded by threshold `τ` whenever `0 ≤ τ`. -/
+theorem pruned_coord_error_le (τ w : ℝ) (hτ : 0 ≤ τ) :
+    |pruneBelow τ w - w| ≤ τ := by
+  unfold pruneBelow
+  split_ifs with h
+  · simpa using le_of_lt h
+  · simpa using hτ
+
+/-- Cumulative L1 pruning error never exceeds the original L1 norm of the adapter. -/
+theorem cumulative_pruning_error_le_total {n : ℕ} (τ : ℝ) (v : Fin n → ℝ) :
+    l1Norm (fun i => pruneVec τ v i - v i) ≤ l1Norm v := by
+  unfold l1Norm pruneVec pruneBelow
+  apply Finset.sum_le_sum
+  intro i _
+  dsimp only
+  split_ifs
+  · simp
+  · simp [abs_nonneg]
+
+/-- For non-negative activations `u` and weights `v`, sparse dot product is ≤ dense dot product. -/
+theorem sparse_dot_monotonic {n : ℕ} (τ : ℝ) (u v : Fin n → ℝ)
+    (hu : ∀ i, 0 ≤ u i) (hv : ∀ i, 0 ≤ v i) :
+    dotProd u (pruneVec τ v) ≤ dotProd u v := by
+  unfold dotProd pruneVec pruneBelow
+  apply Finset.sum_le_sum
+  intro i _
+  split_ifs
+  · rw [mul_zero]
+    exact mul_nonneg (hu i) (hv i)
+  · exact le_rfl
+
+/-- Sparse-vs-dense dot product perturbation is bounded by `τ * ‖u‖₁` when `0 ≤ τ`. -/
+theorem pruned_dot_error_bound {n : ℕ} (τ : ℝ) (u v : Fin n → ℝ) (hτ : 0 ≤ τ) :
+    |dotProd u (pruneVec τ v) - dotProd u v| ≤ τ * l1Norm u := by
+  unfold dotProd l1Norm
+  have h_eq : ∑ i : Fin n, u i * pruneVec τ v i - ∑ i : Fin n, u i * v i =
+      ∑ i : Fin n, u i * (pruneVec τ v i - v i) := by
+    rw [← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    ring
+  rw [h_eq, Finset.mul_sum]
+  calc
+    |∑ i : Fin n, u i * (pruneVec τ v i - v i)|
+        ≤ ∑ i : Fin n, |u i * (pruneVec τ v i - v i)| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i : Fin n, |u i| * |pruneVec τ v i - v i| := by
+        refine Finset.sum_congr rfl fun i _ => abs_mul _ _
+    _ ≤ ∑ i : Fin n, τ * |u i| := by
+        refine Finset.sum_le_sum fun i _ => ?_
+        rw [mul_comm τ |u i|]
+        exact mul_le_mul_of_nonneg_left (pruned_coord_error_le τ (v i) hτ) (abs_nonneg (u i))
 
 end Stratum.Universal.AdapterSparsificationBounds

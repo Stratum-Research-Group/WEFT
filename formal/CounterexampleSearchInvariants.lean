@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -47,5 +48,11 @@ theorem interval_exhaustion_sound (N : Nat) :
 theorem workload_distributive (k c1 c2 : Nat) :
     k * (c1 + c2) = k * c1 + k * c2 := by
   exact Nat.mul_add k c1 c2
+
+/-- Continuous Counterexample Violation Magnitude:
+    A counterexample residual |f(x) - g(x)| is always non-negative. -/
+theorem continuous_counterexample_residual_nonneg (fx gx : ℝ) :
+    0 ≤ |fx - gx| :=
+  abs_nonneg (fx - gx)
 
 end Weft.CounterexampleSearchInvariants

@@ -4,43 +4,54 @@ import Mathlib
   # Formal Verification of ClusterAlgebraInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of rank-2 cluster algebra mutations (type `A₂`):
+  positivity preservation under cluster exchange `x' = (1 + y) / x`,
+  exchange polynomial identity, and the 5-periodicity (pentagon) theorem.
 -/
 
 namespace Stratum.Universal.ClusterAlgebraInvariants
 
-open Matrix
+/-- Type-`A₂` cluster exchange mutation `(a, b) ↦ (b, (1 + b) / a)`. -/
+noncomputable def clusterMutate (a b : ℝ) : ℝ :=
+  (1 + b) / a
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Single step of the `A₂` cluster mutation dynamics on `ℝ × ℝ`. -/
+noncomputable def clusterStep (s : ℝ × ℝ) : ℝ × ℝ :=
+  (s.2, clusterMutate s.1 s.2)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Positivity phenomenon: positive cluster variables stay strictly positive under mutation. -/
+theorem clusterMutate_pos {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
+    0 < clusterMutate a b := by
+  unfold clusterMutate
+  exact div_pos (by linarith) ha
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Exchange relation clearing denominators: `a * clusterMutate a b = 1 + b` for `a ≠ 0`. -/
+theorem cluster_exchange_relation {a b : ℝ} (ha : a ≠ 0) :
+    a * clusterMutate a b = 1 + b := by
+  unfold clusterMutate
+  exact mul_div_cancel₀ (1 + b) ha
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Type-`A₂` 5-periodicity (pentagon) theorem: five cluster mutations return to `(a, b)`. -/
+theorem cluster_a2_period_five (a b : ℝ)
+    (ha : a ≠ 0) (hb : b ≠ 0)
+    (hb1 : 1 + b ≠ 0) (hab1 : 1 + a + b ≠ 0) (ha1 : 1 + a ≠ 0) :
+    clusterStep (clusterStep (clusterStep (clusterStep (clusterStep (a, b))))) = (a, b) := by
+  unfold clusterStep clusterMutate
+  dsimp only
+  have h1 : (1 + (1 + b) / a) / b = (1 + a + b) / (a * b) := by
+    field_simp [ha, hb]
+    ring
+  rw [h1]
+  have h2 : (1 + (1 + a + b) / (a * b)) / ((1 + b) / a) = (1 + a) / b := by
+    field_simp [ha, hb, hb1]
+    ring
+  rw [h2]
+  have h3 : (1 + (1 + a) / b) / ((1 + a + b) / (a * b)) = a := by
+    field_simp [ha, hb, hab1]
+    ring
+  rw [h3]
+  have h4 : (1 + a) / ((1 + a) / b) = b := by
+    field_simp [hb, ha1]
+  rw [h4]
 
 end Stratum.Universal.ClusterAlgebraInvariants

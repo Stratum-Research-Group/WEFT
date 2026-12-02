@@ -32,6 +32,11 @@ private:
     size_t file_size_ = 0;
     const uint8_t* mapped_data_ = nullptr;
     std::unordered_map<std::string, BinaryTensorView> tensors_;
+    std::string metadata_json_;
+    uint32_t num_layers_ = 0;
+    uint32_t hidden_size_ = 0;
+    uint32_t vocab_size_ = 0;
+    bool is_weft_container_ = false;
 
 public:
     WeftMmapModel() = default;
@@ -39,6 +44,17 @@ public:
     ~WeftMmapModel() {
         close();
     }
+
+    /** Gate G1 strict container opener: rejects non-WEFT magic, corrupt JSON, or truncated payloads. */
+    bool open_strict(const std::string& path) {
+        if (!open(path)) return false;
+        return is_weft_container_;
+    }
+
+    const std::string& metadata_json() const { return metadata_json_; }
+    uint32_t num_layers() const { return num_layers_; }
+    uint32_t hidden_size() const { return hidden_size_; }
+    uint32_t vocab_size() const { return vocab_size_; }
 
     bool open(const std::string& path) {
         close();
@@ -87,6 +103,11 @@ public:
         }
         file_size_ = 0;
         tensors_.clear();
+        metadata_json_.clear();
+        num_layers_ = 0;
+        hidden_size_ = 0;
+        vocab_size_ = 0;
+        is_weft_container_ = false;
     }
 
     bool has_tensor(const std::string& name) const {
@@ -204,13 +225,18 @@ private:
         auto rd32 = [&](size_t off) { uint32_t v; memcpy(&v, h + off, 4); return v; };
         uint32_t header_len = rd32(12);
         uint32_t meta_len   = rd32(16);
+        num_layers_         = rd32(20);
+        hidden_size_        = rd32(24);
+        vocab_size_         = rd32(28);
         size_t table_len_pos = 68 + (size_t)meta_len;
         if (table_len_pos + 4 > file_size_) return false;
+        metadata_json_.assign(reinterpret_cast<const char*>(h + 68), meta_len);
         uint32_t table_len = rd32(table_len_pos);
         size_t table_pos = table_len_pos + 4;
         if (table_pos + table_len > file_size_) return false;
         size_t payload_start = header_len;  // writer: header_len = 68 + meta_len + 4 + table_len
         if (payload_start > file_size_) return false;
+        is_weft_container_ = true;
 
         JsonCur cur{reinterpret_cast<const char*>(h + table_pos),
                     reinterpret_cast<const char*>(h + table_pos + table_len)};
@@ -271,7 +297,10 @@ private:
                                     if (!cur.eat(',')) break;
                                 }
                                 if (!cur.eat('}')) return false;
-                                if (boff >= 0 && blen >= 0 && payload_start + boff + blen <= file_size_) {
+                                if (boff < 0 || blen < 0 || payload_start + (size_t)boff + (size_t)blen > file_size_) {
+                                    return false;  // Gate G1/G6: reject truncated payload
+                                }
+                                {
                                     BinaryTensorView v;
                                     v.name = name + ".path" + std::to_string(pi) + "." + bufkey;
                                     v.data_offset = (int64_t)payload_start + boff;
@@ -301,7 +330,10 @@ private:
                             if (!cur.eat(',')) break;
                         }
                         if (!cur.eat('}')) return false;
-                        if (boff >= 0 && blen >= 0 && payload_start + boff + blen <= file_size_) {
+                        if (boff < 0 || blen < 0 || payload_start + (size_t)boff + (size_t)blen > file_size_) {
+                            return false;
+                        }
+                        {
                             BinaryTensorView v;
                             v.name = name + ".bias";
                             v.data_offset = (int64_t)payload_start + boff;
@@ -318,8 +350,10 @@ private:
             }
             if (!cur.eat('}')) return false;
             // Dense entry: single flat buffer named directly.
-            if (has_kind && kind == "dense" && !name.empty() && offset >= 0 && length >= 0
-                && payload_start + offset + length <= file_size_) {
+            if (has_kind && kind == "dense" && !name.empty()) {
+                if (offset < 0 || length < 0 || payload_start + (size_t)offset + (size_t)length > file_size_) {
+                    return false;
+                }
                 BinaryTensorView v;
                 v.name = name;
                 v.data_offset = (int64_t)payload_start + offset;

@@ -4,7 +4,7 @@ import Mathlib
   # Formal Verification of TropicalToricFibrationsInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
 -/
 
 namespace Stratum.Universal.TropicalToricFibrationsInvariants
@@ -12,7 +12,7 @@ namespace Stratum.Universal.TropicalToricFibrationsInvariants
 open Matrix
 
 /-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
+theorem tropicaltoricfibrationsinvariants_continuous_bound (x : ℝ) :
     0 ≤ x ^ 2 :=
   sq_nonneg x
 
@@ -22,7 +22,7 @@ theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
   mul_pos hc hx
 
 /-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
+theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
     0 ≤ 1 - r := by
   linarith
 

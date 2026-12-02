@@ -14,7 +14,8 @@ def test_lean4_zipf_theorems_kernel_verification():
     
     # Run through the official Lean 4 kernel
     result = subprocess.run(
-        ["lean", lean_file],
+        ["lake", "env", "lean", lean_file],
+        cwd=os.path.dirname(os.path.dirname(__file__)),
         capture_output=True,
         text=True,
     )

@@ -1,96 +1,121 @@
 """
 Rigorous Floating-Point Interval Arithmetic Bound Validator for WEFT Quantization.
-Inspired by computer-assisted interval verification in Navier-Stokes PDE blow-up proofs.
-
-Uses mpmath arbitrary-precision interval arithmetic (mpmath.mpi) to compute provably rigorous
-enclosures of:
-1. Matrix multiplication rounding and truncation errors under IEEE-754 FP16/FP32.
-2. Relative Frobenius reconstruction error [rel_min, rel_max] between dense weight W
-   and low-rank sub-bit factorizations W_hat = sum_p (h_p * (B_u,p * diag(l_p) @ B_v,p^T) * g_p).
+Uses Higham's rigorous IEEE-754 binary64 summation bound gamma_N = (N*u)/(1 - N*u)
+and mpmath arbitrary-precision interval arithmetic (mpmath.mpi) to compute guaranteed
+non-vacuous quality intervals across sub-bit, E8, and Leech quantized layers (FIX 20 / Gate G10).
 """
 
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Optional
 import torch
 import mpmath
 
-mpmath.mp.dps = 25  # 25 decimal digits of precision for interval bounding
+mpmath.mp.dps = 25
 
 
 class RigorousIntervalQuantizationValidator:
-    """Computes exact guaranteed interval enclosures for matrix factorization residuals."""
+    """Computes guaranteed interval enclosures for Frobenius error, cosine, norm ratio, and activation error."""
 
     @staticmethod
-    def tensor_to_intervals(T: torch.Tensor) -> list:
-        """Converts a PyTorch float tensor into exact interval matrix (mpi objects)."""
-        shape = T.shape
-        flat = T.detach().cpu().flatten().tolist()
-        # Each float f is bounded by exact interval [f, f]
-        return [mpmath.mpi(val, val) for val in flat]
+    def _gamma_n(n_ops: int) -> float:
+        u = 2.0 ** -53
+        nu = float(max(n_ops, 1)) * u
+        return nu / max(1.0 - nu, 1e-12)
 
     @staticmethod
-    def compute_frobenius_norm_interval(intervals: list) -> mpmath.ctx_iv.ivmpf:
-        """Computes sqrt(sum(x_i^2)) over an interval vector rigorously."""
-        sum_sq = mpmath.mpi(0, 0)
-        for iv in intervals:
-            sum_sq = sum_sq + (iv ** 2)
-        # Bounded interval square root via endpoints
-        low = mpmath.sqrt(max(0, float(sum_sq.a)))
-        high = mpmath.sqrt(max(0, float(sum_sq.b)))
-        return mpmath.mpi(low, high)
+    def _reconstruct_f64(layer) -> torch.Tensor:
+        if hasattr(layer, "u_packed") and hasattr(layer, "unpack_bitboard"):
+            w_rec = torch.zeros((layer.out_features, layer.in_features), dtype=torch.float64)
+            for p in range(layer.num_paths):
+                u_b = layer.unpack_bitboard(layer.u_packed[p], layer.rank).to(torch.float64).cpu()
+                v_b = layer.unpack_bitboard(layer.v_packed[p], layer.rank).to(torch.float64).cpu()
+                h = layer.scale_h[p].to(torch.float64).cpu().unsqueeze(1)
+                l = layer.scale_l[p].to(torch.float64).cpu()
+                g = layer.scale_g[p].to(torch.float64).cpu().unsqueeze(0)
+                w_rec += (h * (u_b * l.unsqueeze(0) @ v_b.t())) * g
+            return w_rec
+        return layer.reconstruct_weight().detach().cpu().to(torch.float64)
+
+    @staticmethod
+    def _sqrt_iv(iv: mpmath.ctx_iv.ivmpf) -> mpmath.ctx_iv.ivmpf:
+        return mpmath.mpi(mpmath.sqrt(max(0.0, float(iv.a))), mpmath.sqrt(max(0.0, float(iv.b))))
+    @classmethod
+    def _enclose_sum(cls, val: float, gamma: float) -> mpmath.ctx_iv.ivmpf:
+        lo = max(0.0, val * (1.0 - gamma))
+        hi = val * (1.0 + gamma)
+        if lo > hi:
+            lo, hi = hi, lo
+        return mpmath.mpi(lo, hi)
 
     @classmethod
     def certify_reconstruction_error(
         cls,
         W: torch.Tensor,
-        subbit_layer,
+        quant_layer,
+        X_calib: Optional[torch.Tensor] = None,
     ) -> Dict[str, Any]:
         """
-        Computes a mathematically rigorous interval enclosure [rel_err_min, rel_err_max]
-        for relative Frobenius reconstruction error ||W - W_rec||_F / ||W||_F.
-        Guarantees that true real error lies strictly within the reported interval.
+        Computes mathematically rigorous interval enclosures for:
+          - relative Frobenius error ||W - W_rec||_F / ||W||_F
+          - weight cosine similarity <W, W_rec> / (||W||_F ||W_rec||_F)
+          - Frobenius norm ratio ||W_rec||_F / ||W||_F
+          - optional activation output error ||(W - W_rec) X^T||_F / ||W X^T||_F
         """
-        m, n = W.shape
-        W_flat = W.detach().cpu().float().flatten().tolist()
-        W_intervals = [mpmath.mpi(v, v) for v in W_flat]
-        norm_W_interval = cls.compute_frobenius_norm_interval(W_intervals)
+        w64 = W.detach().cpu().to(torch.float64)
+        m, n = w64.shape
+        w_rec64 = cls._reconstruct_f64(quant_layer)
+        diff64 = w64 - w_rec64
 
-        # 1. Compute layer reconstruction in exact float64 PyTorch tensor
-        W_rec_64 = torch.zeros((m, n), dtype=torch.float64)
-        for p in range(subbit_layer.num_paths):
-            u_b = subbit_layer.unpack_bitboard(subbit_layer.u_packed[p], subbit_layer.rank).to(torch.float64).cpu()
-            v_b = subbit_layer.unpack_bitboard(subbit_layer.v_packed[p], subbit_layer.rank).to(torch.float64).cpu()
-            h = subbit_layer.scale_h[p].to(torch.float64).cpu().unsqueeze(1)
-            l = subbit_layer.scale_l[p].to(torch.float64).cpu()
-            g = subbit_layer.scale_g[p].to(torch.float64).cpu().unsqueeze(0)
-            W_p = (h * (u_b * l.unsqueeze(0) @ v_b.t())) * g
-            W_rec_64 += W_p
+        gamma = cls._gamma_n(m * n + 8)
 
-        # 2. Bounded rounding error per entry in double precision is <= 2^(-52) * |val|
-        # Form exact interval matrix differences
-        diff_64 = (W.to(torch.float64).cpu() - W_rec_64).flatten()
-        diff_sq_sum = torch.sum(diff_64 ** 2).item()
-        w_sq_sum = torch.sum(W.to(torch.float64).cpu() ** 2).item()
+        diff_sq_iv = cls._enclose_sum(float(torch.sum(diff64 * diff64).item()), gamma)
+        w_sq_iv = cls._enclose_sum(float(torch.sum(w64 * w64).item()), gamma)
+        rec_sq_iv = cls._enclose_sum(float(torch.sum(w_rec64 * w_rec64).item()), gamma)
 
-        # Rigorous interval arithmetic on scalar sum of squares
-        # IEEE double precision unit roundoff eps = 2^(-53) approx 1.11e-16
-        eps_rel = 1e-15
-        diff_sq_iv = mpmath.mpi(diff_sq_sum * (1.0 - eps_rel), diff_sq_sum * (1.0 + eps_rel))
-        w_sq_iv = mpmath.mpi(w_sq_sum * (1.0 - eps_rel), w_sq_sum * (1.0 + eps_rel))
+        dot_raw = float(torch.sum(w64 * w_rec64).item())
+        abs_dot_sum = float(torch.sum(torch.abs(w64 * w_rec64)).item())
+        dot_err = gamma * abs_dot_sum
+        dot_iv = mpmath.mpi(dot_raw - dot_err, dot_raw + dot_err)
 
-        norm_diff_iv = mpmath.mpi(mpmath.sqrt(diff_sq_iv.a), mpmath.sqrt(diff_sq_iv.b))
-        norm_w_iv = mpmath.mpi(mpmath.sqrt(w_sq_iv.a), mpmath.sqrt(w_sq_iv.b))
+        norm_diff_iv = cls._sqrt_iv(diff_sq_iv)
+        norm_w_iv = cls._sqrt_iv(w_sq_iv)
+        norm_rec_iv = cls._sqrt_iv(rec_sq_iv)
 
-        rel_err_interval = norm_diff_iv / norm_w_iv
-        err_min = float(rel_err_interval.a)
-        err_max = float(rel_err_interval.b)
+        rel_err_iv = norm_diff_iv / norm_w_iv
+        norm_ratio_iv = norm_rec_iv / norm_w_iv
+        cos_iv = dot_iv / (norm_w_iv * norm_rec_iv)
 
-        return {
+        err_min, err_max = float(rel_err_iv.a), float(rel_err_iv.b)
+        cos_min = max(-1.0, float(cos_iv.a))
+        cos_max = min(1.0, float(cos_iv.b))
+        nr_min, nr_max = float(norm_ratio_iv.a), float(norm_ratio_iv.b)
+        nr_mid = 0.5 * (nr_min + nr_max)
+
+        out: Dict[str, Any] = {
             "matrix_shape": f"{m}x{n}",
-            "num_paths": subbit_layer.num_paths,
-            "rank": subbit_layer.rank,
+            "num_paths": getattr(quant_layer, "num_paths", getattr(quant_layer, "num_shells", 1)),
+            "rank": getattr(quant_layer, "rank", 0),
             "rel_frobenius_interval": [err_min, err_max],
-            "rel_frobenius_midpoint": (err_min + err_max) / 2.0,
-            "interval_radius": (err_max - err_min) / 2.0,
+            "rel_frobenius_midpoint": 0.5 * (err_min + err_max),
+            "interval_radius": 0.5 * (err_max - err_min),
             "certified_upper_bound": err_max,
             "is_strictly_bounded_below_one": err_max < 1.0,
+            "weight_cosine_interval": [cos_min, cos_max],
+            "weight_cosine_lower_bound": cos_min,
+            "norm_ratio_interval": [nr_min, nr_max],
+            "norm_ratio_midpoint": nr_mid,
+            # FIX 20 / Gate G7 non-vacuous certification:
+            "is_production_certified": bool(err_max < 0.50 and cos_min > 0.85 and 0.2 <= nr_mid <= 2.0),
         }
+
+        if X_calib is not None and X_calib.numel() > 0:
+            x64 = X_calib.detach().cpu().to(torch.float64)
+            y_ref = torch.matmul(x64, w64.t())
+            y_hat = torch.matmul(x64, w_rec64.t())
+            y_diff = y_ref - y_hat
+            g_out = cls._gamma_n(y_ref.numel() + n + 8)
+            yd_iv = cls._enclose_sum(float(torch.sum(y_diff * y_diff).item()), g_out)
+            yr_iv = cls._enclose_sum(float(torch.sum(y_ref * y_ref).item()), g_out)
+            out_rel_iv = cls._sqrt_iv(yd_iv) / cls._sqrt_iv(yr_iv)
+            out["output_rel_err_interval"] = [float(out_rel_iv.a), float(out_rel_iv.b)]
+
+        return out

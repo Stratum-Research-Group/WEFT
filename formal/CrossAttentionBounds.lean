@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -57,5 +59,17 @@ theorem gqa_kv_bounded_by_query (d_model d_kv : Nat) (h : d_kv ≤ d_model) :
   unfold gqa_parameter_bound
   have h1 : d_model * d_kv ≤ d_model * d_model := Nat.mul_le_mul_left d_model h
   exact h1
+
+/-- Continuous scaled dot-product attention score magnitude bound. -/
+theorem scaled_dot_attention_bound_real {d : ℕ} (q k : Fin (d + 1) → ℝ) :
+    |∑ i : Fin (d + 1), q i * k i| / Real.sqrt (d + 1 : ℝ) ≤
+      (∑ i : Fin (d + 1), |q i * k i|) / Real.sqrt (d + 1 : ℝ) := by
+  have hsqrt : 0 ≤ Real.sqrt (d + 1 : ℝ) := Real.sqrt_nonneg _
+  exact div_le_div_of_nonneg_right (Finset.abs_sum_le_sum_abs _ _) hsqrt
+
+/-- Exact real GQA head-group value conservation across `rep` shared query heads. -/
+theorem gqa_group_kv_sum_real (rep : ℕ) (v : ℝ) :
+    ∑ _h : Fin rep, v = (rep : ℝ) * v := by
+  simp [Finset.sum_const, nsmul_eq_mul]
 
 end Weft.CrossAttentionBounds

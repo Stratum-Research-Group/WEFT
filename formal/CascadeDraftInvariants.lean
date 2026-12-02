@@ -4,43 +4,61 @@ import Mathlib
   # Formal Verification of CascadeDraftInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of cascaded speculative drafting:
+  guaranteed minimum progress (`accepted + 1`), upper bound on verified
+  tokens, acceptance-rate normalization in `[0, 1]`, and latency monotonicity.
 -/
 
 namespace Stratum.Universal.CascadeDraftInvariants
 
-open Matrix
+/-- Outcome of a single speculative cascade verification round. -/
+structure CascadeStage where
+  draftLen : ℕ
+  accepted : ℕ
+  h_acc : accepted ≤ draftLen
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total tokens emitted by a cascade round: `accepted` draft tokens plus 1 target token. -/
+def cascadeVerifiedTokens (s : CascadeStage) : ℕ :=
+  s.accepted + 1
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Normalized draft acceptance rate in `[0, 1]`. -/
+noncomputable def cascadeAcceptanceRate (s : CascadeStage) : ℝ :=
+  if s.draftLen = 0 then 1 else (s.accepted : ℝ) / (s.draftLen : ℝ)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Total cascade round latency for `k` draft steps followed by 1 target verification. -/
+def cascadeExpectedLatency (tDraft tVerify : ℝ) (k : ℕ) : ℝ :=
+  (k : ℝ) * tDraft + tVerify
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Every cascade round emits at least 1 verified token. -/
+theorem cascade_verified_at_least_one (s : CascadeStage) :
+    1 ≤ cascadeVerifiedTokens s := by
+  unfold cascadeVerifiedTokens
+  exact Nat.le_add_left 1 s.accepted
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Verified tokens per round never exceed `draftLen + 1`. -/
+theorem cascade_verified_le_draft_plus_one (s : CascadeStage) :
+    cascadeVerifiedTokens s ≤ s.draftLen + 1 :=
+  Nat.add_le_add_right s.h_acc 1
+
+/-- Acceptance rate is always bounded in `[0, 1]`. -/
+theorem cascade_acceptance_rate_bounds (s : CascadeStage) :
+    0 ≤ cascadeAcceptanceRate s ∧ cascadeAcceptanceRate s ≤ 1 := by
+  unfold cascadeAcceptanceRate
+  split_ifs with h0
+  · norm_num
+  · have hpos : (0 : ℝ) < (s.draftLen : ℝ) := by
+      exact_mod_cast Nat.pos_of_ne_zero h0
+    constructor
+    · exact div_nonneg (Nat.cast_nonneg s.accepted) (le_of_lt hpos)
+    · rw [div_le_one hpos]
+      exact_mod_cast s.h_acc
+
+/-- Cascade round latency is monotonically non-decreasing in draft depth `k` when `0 ≤ tDraft`. -/
+theorem cascade_latency_mono_depth (tDraft tVerify : ℝ) (h_td : 0 ≤ tDraft)
+    {k₁ k₂ : ℕ} (hk : k₁ ≤ k₂) :
+    cascadeExpectedLatency tDraft tVerify k₁ ≤ cascadeExpectedLatency tDraft tVerify k₂ := by
+  unfold cascadeExpectedLatency
+  have hk' : (k₁ : ℝ) ≤ (k₂ : ℝ) := by exact_mod_cast hk
+  exact add_le_add (mul_le_mul_of_nonneg_right hk' h_td) le_rfl
 
 end Stratum.Universal.CascadeDraftInvariants

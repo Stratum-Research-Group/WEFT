@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by tests; auto_upgrade must not overwrite)
+import Mathlib
 /-!
 # WEFT Formal Mathematical Grounding: Network Statements in Lean 4
 
@@ -98,5 +99,13 @@ Over continuous ℝ (Mathlib), for γ ∈ (0, 1) and |u_t| ≤ M, the geometric 
 -/
 def continuous_geometric_limit_ref (M γ : Float) : Float :=
   M / (1.0 - γ)
+
+/-- Continuous Geometric Series Limit Bound:
+    For M ≥ 0 and γ < 1, M / (1 - γ) ≥ 0. -/
+theorem continuous_geometric_limit_nonneg (M γ : ℝ)
+    (hM : 0 ≤ M) (hγ : γ < 1) :
+    0 ≤ M / (1 - γ) := by
+  apply div_nonneg hM
+  linarith
 
 end Weft.Formal

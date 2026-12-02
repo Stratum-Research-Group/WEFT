@@ -4,43 +4,77 @@ import Mathlib
   # Formal Verification of AlzheimerGammaInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Alzheimer's PV-interneuron gamma-oscillation
+  dynamics: Nav1.1 fast-spiking maintenance, Aβ-induced PV hypoactivity,
+  spectral-slope flattening, epileptiform disinhibition, and dual GENUS + Nav1.1 rescue.
 -/
 
 namespace Stratum.Universal.AlzheimerGammaInvariants
 
-open Matrix
+/-- Parvalbumin (PV) interneuron circuit with Nav1.1 density and Aβ pathology burden. -/
+structure PVInterneuronCircuit where
+  nav11Density : ℝ
+  abetaBurden : ℝ
+  h_nav : 0 ≤ nav11Density
+  h_ab : 0 ≤ abetaBurden
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- PV fast-spiking rate attenuated by Aβ pathology `nav11Density / (1 + abetaBurden)`. -/
+noncomputable def pvSpikingRate (c : PVInterneuronCircuit) : ℝ :=
+  c.nav11Density / (1 + c.abetaBurden)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- E/I spectral slope proxy `-pvRate` (becomes less negative / flatter as PV drops). -/
+def spectralSlope (pvRate : ℝ) : ℝ :=
+  -pvRate
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+/-- Network epileptiform excitability `eiBalance - pvRate`. -/
+def epileptiformExcitability (eiBalance pvRate : ℝ) : ℝ :=
+  eiBalance - pvRate
+
+/-- Rescued PV spiking under Nav1.1 upregulation `navBoost` and 40 Hz GENUS drive `genusDrive`. -/
+noncomputable def rescuedPVSpiking (c : PVInterneuronCircuit) (navBoost genusDrive : ℝ) : ℝ :=
+  ((c.nav11Density + navBoost) * (1 + genusDrive)) / (1 + c.abetaBurden)
+
+/-- Healthy baseline (`abetaBurden = 0`) maintains full Nav1.1 fast-spiking rate. -/
+theorem healthy_pv_maintains_fast_spiking (c : PVInterneuronCircuit)
+    (h_healthy : c.abetaBurden = 0) :
+    pvSpikingRate c = c.nav11Density := by
+  unfold pvSpikingRate
+  simp [h_healthy]
+
+/-- Positive Aβ pathology strictly reduces PV fast-spiking activity (PV hypoactivity). -/
+theorem pathology_causes_pv_hypoactivity (c : PVInterneuronCircuit)
+    (h_path : 0 < c.abetaBurden) (h_pos : 0 < c.nav11Density) :
+    pvSpikingRate c < c.nav11Density := by
+  unfold pvSpikingRate
+  have h_gt : 1 < 1 + c.abetaBurden := by linarith
+  exact div_lt_self h_pos h_gt
+
+/-- Reduced PV activity (`pv₁ ≤ pv₂`) flattens (raises) the spectral slope. -/
+theorem pv_hypoactivity_flattens_spectral_slope {pv₁ pv₂ : ℝ} (h_le : pv₁ ≤ pv₂) :
+    spectralSlope pv₂ ≤ spectralSlope pv₁ := by
+  unfold spectralSlope
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+/-- Reduced PV activity (`pv₁ ≤ pv₂`) increases epileptiform network excitability. -/
+theorem pv_hypoactivity_causes_epileptiform_spikes (eiBalance : ℝ) {pv₁ pv₂ : ℝ}
+    (h_le : pv₁ ≤ pv₂) :
+    epileptiformExcitability eiBalance pv₂ ≤ epileptiformExcitability eiBalance pv₁ := by
+  unfold epileptiformExcitability
   linarith
+
+/-- Combined 40 Hz GENUS drive and Nav1.1 upregulation restores or exceeds baseline PV spiking. -/
+theorem genus_and_nav11_rescue_gamma_synchrony (c : PVInterneuronCircuit)
+    (navBoost genusDrive : ℝ) (hn : 0 ≤ navBoost) (hg : 0 ≤ genusDrive) :
+    pvSpikingRate c ≤ rescuedPVSpiking c navBoost genusDrive := by
+  unfold pvSpikingRate rescuedPVSpiking
+  have h_den : 0 < 1 + c.abetaBurden := by linarith [c.h_ab]
+  have h_num1 : c.nav11Density ≤ c.nav11Density + navBoost := by linarith
+  have h_num2 : c.nav11Density + navBoost ≤ (c.nav11Density + navBoost) * (1 + genusDrive) := by
+    have h_nn : 0 ≤ c.nav11Density + navBoost := add_nonneg c.h_nav hn
+    calc
+      c.nav11Density + navBoost = (c.nav11Density + navBoost) * 1 := (mul_one _).symm
+      _ ≤ (c.nav11Density + navBoost) * (1 + genusDrive) :=
+        mul_le_mul_of_nonneg_left (by linarith) h_nn
+  exact div_le_div_of_nonneg_right (le_trans h_num1 h_num2) (le_of_lt h_den)
 
 end Stratum.Universal.AlzheimerGammaInvariants

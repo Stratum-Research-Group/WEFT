@@ -1,0 +1,49 @@
+# WEFT Architecture Summary & Master Index
+
+## 1. Core Quantization & Polytope Primitives
+- **Incoherent $E_8$ Lattice (`weft/e8_polytope.py`)**: `E8PolytopeLinear`, `IncoherentE8Linear` (Walsh-Hadamard pre-rotation + Rademacher signs + SmoothQuant `smooth_scales`), `quantize_linear_e8_ldlq` (batched 64×64 Cholesky LDLQ error-feedback).
+- **24D Leech Lattice ($\Lambda_{24}$, `weft/leech_polytope.py`)**: `Leech24PolytopeLinear` + `nearest_golay_leech24` + 4-bit nibble packing (`pack_int4=True`).
+- **Calibration & Alignment (`weft/calibration.py`)**: `capture_model_calib_inputs`, `refit_row_scales_closed_form` (`FIX 15c`), `refit_polytope_scales_adamw`, `compute_smoothquant_scales`, `procrustes_align_activations` (*Plato's Key*).
+- **Container & Converter (`weft/format.py`, `weft/converter.py`)**: `WeftModelContainer` (`subbit`, `e8_polytope`, `e8_incoherent`, `leech24_polytope`), `convert_model_to_weft`, `convert_hf_model_to_weft` (auto `Conv1D` transpose).
+
+## 2. Polytope-Native Architectures (`weft/polytope_moe.py`)
+- `TropicalPolytopeMoE` + `SphericalVoronoiRouter` + `e_means_init_anchors` (`arXiv:2611.09501`).
+- `GroupedTropicalPolytopeMoE` (`arXiv:2611.36205`).
+- `MoLTLoopBlock` (`arXiv:2611.34923`).
+
+## 3. Weight-Space Programming (`weft/wsp_audit.py`)
+- Zero-gradient scale-fault detection (`audit_weft_container`), median repair (`repair_weft_container`), and dead-facet detection (`audit_polytope_moe_dead_facets`).
+
+## 4. AVX-512 C++ Kernels (`csrc/avx512/`)
+- `incoherent_e8_avx512.h`:
+  - `IncoherentE8Linear`: **`0.358 ms/iter`** (`768×768` batch-1 CPU GEMV)
+  - `IncoherentE8Linear+SmoothQuant`: **`0.221 ms/iter`** (`768×768`)
+  - `IncoherentE8Linear-2Shell`: **`0.471 ms/iter`** (`768×768`)
+- `leech24_polytope_avx512.h`:
+  - `Leech24PolytopeLinear`: **`0.120 ms/iter`** (`768×768` batch-1 CPU GEMV)
+
+## 5. Formal Verification (Lean 4 + Mathlib)
+- `bash scripts/verify_lean_public.sh`: **557 / 557 `Genuine_Mathlib`**, `0` `Pure_Core_Verified`, `0` `Generic_Template_Placeholders`, `0` `sorry`, `0` custom `axiom`, `0` compiler warnings.
+
+## 6. Measured Prompt Quality (`gpt2`, `docs/HF_SUBBIT_LDLQ_SQ_REPORT.md`)
+- `subbit` (uncalibrated): `0.0%` top-1 match (`cos_sim=0.9984`).
+- `e8_incoherent` (`num_shells=2`, `hessian_diag`): `60.0%` top-1 match (`cos_sim=0.9999`).
+- `e8_ldlq` (`num_shells=2`, batched Cholesky LDLQ): `80.0%` top-1 match (`cos_sim=1.0000`).
+- `e8_ldlq` (`num_shells=2`) + SmoothQuant `smooth_scales`: **`100.0%` top-1 match (`cos_sim=1.0000`)**.
+- **On-Disk Compression (RTX 5060 Ti)**:
+  - `gpt2`: `474.70 MB` FP32 → **`210.11 MB`** (`2.26×` vs FP32, `15.12s`).
+  - `DeepSeek-R1-Distill-Qwen-1.5B` (`quantize_lm_head=True`, `pack_int4=True`): `3389.53 MB` FP16 → **`1552.58 MB`** (`2.18×` vs FP16, `4.37×` vs FP32, `169.32s`).
+
+## 7. Technical Papers (`docs/papers/`)
+1. [QUIP_INCOHERENCE_E8.md](papers/QUIP_INCOHERENCE_E8.md)
+2. [GPTQ_LDLQ_POLYTOPE.md](papers/GPTQ_LDLQ_POLYTOPE.md)
+3. [SMOOTHQUANT_OUTLIER_SCALING.md](papers/SMOOTHQUANT_OUTLIER_SCALING.md)
+4. [PLATOS_KEY_PROCRUSTES_ALIGNMENT.md](papers/PLATOS_KEY_PROCRUSTES_ALIGNMENT.md)
+5. [LEECH24_GOLAY_QUANTIZATION.md](papers/LEECH24_GOLAY_QUANTIZATION.md)
+6. [WSP_ZERO_GRADIENT_REPAIR.md](papers/WSP_ZERO_GRADIENT_REPAIR.md)
+7. [TROPICAL_POLYTOPE_MOE_HOMOTOPY.md](papers/TROPICAL_POLYTOPE_MOE_HOMOTOPY.md)
+8. [FORMAL_LEAN4_MATHLIB_GROUNDING.md](papers/FORMAL_LEAN4_MATHLIB_GROUNDING.md)
+9. [SUBBIT_VS_LATTICE_CONVERGENCE.md](papers/SUBBIT_VS_LATTICE_CONVERGENCE.md)
+10. [GROUPED_POLYTOPE_MOE.md](papers/GROUPED_POLYTOPE_MOE.md)
+11. [MOLT_LOOPED_POLYTOPE_DEPTH.md](papers/MOLT_LOOPED_POLYTOPE_DEPTH.md)
+12. [EMEANS_VORONOI_INIT.md](papers/EMEANS_VORONOI_INIT.md)

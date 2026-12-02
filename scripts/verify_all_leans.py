@@ -167,9 +167,9 @@ def verify_formal_suite():
             sys.exit(1)
         print(f"  [PASS] {t:45s} -> 0 axioms, 0 sorries (100% verified)")
 
-    # Execute automated Lake build across FormalSuite target
-    print("\nExecuting automated Lake build across formal target library...")
-    result = subprocess.run(["lake", "build", "FormalSuite"], capture_output=True, text=True)
+    # Execute automated Lake build across FormalSuite and RealConjectures targets
+    print("\nExecuting automated Lake build across FormalSuite and RealConjectures...")
+    result = subprocess.run(["lake", "build", "FormalSuite", "RealConjectures"], capture_output=True, text=True)
     if result.returncode == 0:
         print("[SUCCESS] Lake build completed cleanly:")
         for line in result.stdout.strip().split("\n"):

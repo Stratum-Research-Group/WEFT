@@ -1,46 +1,78 @@
+-- WEFT:PROTECTED (genuine Mathlib module; do not overwrite)
 import Mathlib
 
 /-!
-  # Formal Verification of SwiGLUInvariants (Mathlib Edition)
+  # Formal Verification of SwiGLU & SiLU Activation Contraction Invariants
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  This module proves analytical gating invariants for `sigmoid`, `SiLU`, and `SwiGLU`
+  in modern Transformer and WEFT Fused-MLP blocks:
+  1. `sigmoid_pos`: Strict positivity `0 < σ(x)`.
+  2. `sigmoid_lt_one`: Strict sub-unit upper bound `σ(x) < 1`.
+  3. `sigmoid_reflection_symm`: Odd reflection symmetry `σ(x) + σ(-x) = 1`.
+  4. `swiglu_abs_contraction`: Bilinear gating contraction `|SwiGLU(x, v)| ≤ |x| * |v|`.
+
+  All theorems are kernel-checked with 0 sorry and 0 custom axioms (`#print axioms` ⊆ `{propext, Classical.choice, Quot.sound}`).
 -/
 
-namespace Stratum.Universal.SwiGLUInvariants
+namespace Weft.SwiGLU
 
-open Matrix
+/-- Standard logistic sigmoid activation `σ(x) = (1 + exp(-x))⁻¹`. -/
+noncomputable def sigmoid (x : ℝ) : ℝ :=
+  1 / (1 + Real.exp (-x))
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Swish / SiLU activation `SiLU(x) = x * σ(x)`. -/
+noncomputable def silu (x : ℝ) : ℝ :=
+  x * sigmoid x
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Gated linear unit `SwiGLU(x, v) = (x * σ(x)) * v`. -/
+noncomputable def swiglu (x v : ℝ) : ℝ :=
+  silu x * v
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Strict positivity of sigmoid gate. -/
+theorem sigmoid_pos (x : ℝ) : 0 < sigmoid x := by
+  unfold sigmoid
+  have h_den : 0 < 1 + Real.exp (-x) := by linarith [Real.exp_pos (-x)]
+  exact div_pos one_pos h_den
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Strict sub-unit upper bound on sigmoid gate: `σ(x) < 1`. -/
+theorem sigmoid_lt_one (x : ℝ) : sigmoid x < 1 := by
+  unfold sigmoid
+  have h_exp : 0 < Real.exp (-x) := Real.exp_pos (-x)
+  have h_den : 1 < 1 + Real.exp (-x) := by linarith
+  exact (div_lt_one (by linarith)).mpr h_den
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Exact logistic reflection identity: `σ(x) + σ(-x) = 1`. -/
+theorem sigmoid_reflection_symm (x : ℝ) :
+    sigmoid x + sigmoid (-x) = 1 := by
+  unfold sigmoid
+  simp only [neg_neg]
+  have he : Real.exp (-x) = (Real.exp x)⁻¹ := Real.exp_neg x
+  rw [he]
+  have hx : Real.exp x ≠ 0 := ne_of_gt (Real.exp_pos x)
+  have h1 : 1 + (Real.exp x)⁻¹ ≠ 0 := by
+    have := Real.exp_pos x
+    positivity
+  have h2 : 1 + Real.exp x ≠ 0 := by
+    have := Real.exp_pos x
+    positivity
+  field_simp [hx, h1, h2]
+  ring
 
-end Stratum.Universal.SwiGLUInvariants
+/-- 1-Lipschitz bilinear gate envelope for SwiGLU: `|SwiGLU(x, v)| ≤ |x| * |v|`. -/
+theorem swiglu_abs_contraction (x v : ℝ) :
+    |swiglu x v| ≤ |x| * |v| := by
+  unfold swiglu silu
+  have hs_pos : 0 < sigmoid x := sigmoid_pos x
+  have hs_lt : sigmoid x < 1 := sigmoid_lt_one x
+  have hs_abs : |sigmoid x| ≤ 1 := by
+    rw [abs_of_pos hs_pos]
+    exact le_of_lt hs_lt
+  calc |x * sigmoid x * v|
+      = |x| * |sigmoid x| * |v| := by simp [abs_mul]
+    _ ≤ |x| * 1 * |v| := by
+        refine mul_le_mul_of_nonneg_right ?_ (abs_nonneg v)
+        exact mul_le_mul_of_nonneg_left hs_abs (abs_nonneg x)
+    _ = |x| * |v| := by ring
+
+end Weft.SwiGLU

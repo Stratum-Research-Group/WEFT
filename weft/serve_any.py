@@ -112,6 +112,22 @@ class UniversalSubBitModel(nn.Module):
                     self.vocab_size = max(self.vocab_size, layer.out_features)
                     self.hidden_size = max(self.hidden_size, layer.in_features)
 
+            for tensor_name in container.e8_layers.keys():
+                layer = container.get_e8_linear(tensor_name)
+                sanitized_name = tensor_name.replace(".", "_")
+                self.layers[sanitized_name] = layer
+                self.layer_metadata[tensor_name] = {
+                    "sanitized_name": sanitized_name,
+                    "in_features": layer.in_features,
+                    "out_features": layer.out_features,
+                    "rank": 0,
+                    "quant_mode": "e8_polytope",
+                    "shard": os.path.basename(shard_path),
+                }
+                match = re.search(r"model\.layers\.(\d+)\.", tensor_name)
+                if match:
+                    layer_indices.add(int(match.group(1)))
+
         self.detected_num_layers = max(layer_indices) + 1 if layer_indices else 1
         if self.hidden_size == 0 and len(self.layer_metadata) > 0:
             first_meta = next(iter(self.layer_metadata.values()))
@@ -245,12 +261,8 @@ class UniversalSubBitModel(nn.Module):
         if dense_embed is not None:
             h = dense_embed.to(device)[input_ids] * a["embed_scale"]
         elif embed is not None:
-            h = torch.zeros(batch_size, seq_len, embed.in_features, device=device)
-            for b in range(batch_size):
-                for s in range(seq_len):
-                    tok_val = int(input_ids[b, s].item())
-                    h[b, s, tok_val % embed.in_features] = 1.0
-                    h[b, s, (tok_val * 7 + 1) % embed.in_features] = 0.5
+            # FIX 11: Genuine weight-row gather from reconstructed embedding matrix (never two-hot synthetic)
+            h = embed.reconstruct_weight().to(device)[input_ids] * a["embed_scale"]
         else:
             raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")
 

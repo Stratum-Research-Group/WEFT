@@ -4,43 +4,58 @@ import Mathlib
   # Formal Verification of DerivedToricOutofCorePagingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of out-of-core VRAM/swap KV-cache paging:
+  logical page conservation under VRAM→swap eviction, VRAM limit preservation,
+  exact free-VRAM recovery, and resident-vs-logical bounds.
 -/
 
 namespace Stratum.Universal.DerivedToricOutofCorePagingInvariants
 
-open Matrix
+/-- Out-of-core KV-cache pool tracking resident VRAM pages and swapped host/NVMe pages. -/
+structure OutOfCorePool where
+  vramLimit : ℕ
+  residentPages : ℕ
+  swappedPages : ℕ
+  h_res : residentPages ≤ vramLimit
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total logical KV pages across resident VRAM and swapped tiers. -/
+def totalLogicalPages (p : OutOfCorePool) : ℕ :=
+  p.residentPages + p.swappedPages
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Evict `k ≤ residentPages` pages from VRAM to out-of-core swap. -/
+def evictToSwap (p : OutOfCorePool) (k : ℕ) (_hk : k ≤ p.residentPages) : OutOfCorePool where
+  vramLimit := p.vramLimit
+  residentPages := p.residentPages - k
+  swappedPages := p.swappedPages + k
+  h_res := le_trans (Nat.sub_le p.residentPages k) p.h_res
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Evicting pages to swap conserves total logical KV pages. -/
+theorem evictToSwap_conserves_logical_pages (p : OutOfCorePool) (k : ℕ)
+    (hk : k ≤ p.residentPages) :
+    totalLogicalPages (evictToSwap p k hk) = totalLogicalPages p := by
+  unfold totalLogicalPages evictToSwap
+  dsimp only
+  omega
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Evicting pages to swap preserves the VRAM capacity invariant. -/
+theorem evictToSwap_preserves_vram_limit (p : OutOfCorePool) (k : ℕ)
+    (hk : k ≤ p.residentPages) :
+    (evictToSwap p k hk).residentPages ≤ p.vramLimit :=
+  (evictToSwap p k hk).h_res
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Evicting `k` pages increases free VRAM by exactly `k` pages. -/
+theorem evictToSwap_increases_free_vram (p : OutOfCorePool) (k : ℕ)
+    (hk : k ≤ p.residentPages) :
+    p.vramLimit - (evictToSwap p k hk).residentPages =
+      (p.vramLimit - p.residentPages) + k := by
+  have h_res := p.h_res
+  dsimp only [evictToSwap]
+  omega
+
+/-- Resident VRAM pages never exceed total logical KV pages. -/
+theorem resident_le_logical (p : OutOfCorePool) :
+    p.residentPages ≤ totalLogicalPages p := by
+  unfold totalLogicalPages
+  omega
 
 end Stratum.Universal.DerivedToricOutofCorePagingInvariants

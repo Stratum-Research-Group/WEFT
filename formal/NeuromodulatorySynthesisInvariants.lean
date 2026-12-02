@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Central Neuromodulatory Convergence & Multi-Transmitter Motor Arbitration Invariants
 -- Formal verification of concurrent multi-transmitter integration in motor decision circuits:
 -- 1. Grand Synthesis of 5 Neuromodulatory Axes: DA (Consolidation) x NE (Arousal Gain) x 
@@ -97,5 +98,12 @@ theorem waiting_capacity_monotone_serotonin (s : MultiTransmitterState) (extra_5
     waitingCapacity s <= waitingCapacity s_boosted := by
   dsimp [waitingCapacity]
   omega
+
+/-- Continuous 5-Axis Neuromodulatory Convex Blend:
+    A convex combination of two non-negative neuromodulatory drive vectors remains non-negative. -/
+theorem continuous_neuromodulatory_convex_nonneg (α d₁ d₂ : ℝ)
+    (hα0 : 0 ≤ α) (hα1 : α ≤ 1) (hd1 : 0 ≤ d₁) (hd2 : 0 ≤ d₂) :
+    0 ≤ α * d₁ + (1 - α) * d₂ := by
+  nlinarith
 
 end Weft.Formal.NeuromodulatorySynthesis

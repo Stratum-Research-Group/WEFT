@@ -185,6 +185,176 @@ class WeftModelContainer:
         self.tensors: Dict[str, Dict[str, Any]] = {}
         # Dense fp16 tensors (embeddings, lm_head, norms, other 1D weights), stored raw.
         self.dense: Dict[str, np.ndarray] = {}
+        # E8 lattice polytope linear layers
+        self.e8_layers: Dict[str, Dict[str, Any]] = {}
+
+    def add_e8_linear(self, name: str, layer: Any, pack_int4: bool = False) -> None:
+        """Stores an E8PolytopeLinear module losslessly (q_int8 or 4-bit nibbles) + fp16 scales."""
+        from weft.e8_polytope import clamp_e8_int4_doubled, pack_int4_nibbles
+
+        use_pack = bool(pack_int4 or getattr(layer, "pack_int4", False))
+        q0 = layer.e8_points.detach().cpu()
+        if use_pack:
+            q0 = clamp_e8_int4_doubled(q0)
+        q0_i8 = np.rint(q0.numpy() * 2.0).astype(np.int8)
+        q0_buf = pack_int4_nibbles(q0_i8) if use_pack else q0_i8
+
+        extra_shells = []
+        for idx, buf_name in enumerate(getattr(layer, "extra_e8_points", [])):
+            qs = getattr(layer, buf_name).detach().cpu()
+            if use_pack:
+                qs = clamp_e8_int4_doubled(qs)
+            qs_i8 = np.rint(qs.numpy() * 2.0).astype(np.int8)
+            extra_shells.append({
+                "q_data": pack_int4_nibbles(qs_i8) if use_pack else qs_i8,
+                "block_scale": layer.extra_block_scale[idx].detach().cpu().numpy().astype(np.float16),
+                "scale_h": layer.extra_scale_h[idx].detach().cpu().numpy().astype(np.float16),
+            })
+
+        self.e8_layers[name] = {
+            "in_features": int(layer.in_features),
+            "out_features": int(layer.out_features),
+            "num_blocks": int(layer.num_blocks),
+            "num_shells": int(getattr(layer, "num_shells", 1)),
+            "packed_int4": use_pack,
+            "q_int8": q0_buf,
+            "q_shape": [int(layer.out_features), int(layer.num_blocks), 8],
+            "block_scale": layer.block_scale.detach().cpu().numpy().astype(np.float16),
+            "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
+            "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
+            "extra_shells": extra_shells,
+            "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
+        }
+
+    def get_e8_linear(self, name: str):
+        """Instantiates and populates an E8PolytopeLinear (or IncoherentE8Linear) module from container storage."""
+        from weft.e8_polytope import E8PolytopeLinear, unpack_int4_nibbles
+
+        d = self.e8_layers[name]
+        if d.get("kind") == "e8_incoherent":
+            return self.get_incoherent_e8_linear(name)
+        if d.get("kind") == "leech24_polytope":
+            return self.get_leech24_linear(name)
+        packed = bool(d.get("packed_int4", False))
+        num_shells = int(d.get("num_shells", 1))
+        q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 8)))
+        layer = E8PolytopeLinear(
+            in_features=d["in_features"],
+            out_features=d["out_features"],
+            bias=d["bias"] is not None,
+            num_shells=num_shells,
+            pack_int4=packed,
+        )
+        q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
+        layer.e8_points.copy_(torch.from_numpy((q0.astype(np.float32) * 0.5).astype(np.float16)))
+        layer.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
+        layer.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
+        layer.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+
+        for idx, sh in enumerate(d.get("extra_shells", [])):
+            qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
+            getattr(layer, layer.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
+            layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+            layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+
+        if d["bias"] is not None and layer.bias is not None:
+            layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
+        return layer
+
+    def add_incoherent_e8_linear(self, name: str, layer: Any, pack_int4: bool = False) -> None:
+        """Stores an IncoherentE8Linear module (base_e8 + Rademacher signs + block_dim)."""
+        self.add_e8_linear(name, layer.base_e8, pack_int4=pack_int4)
+        self.e8_layers[name]["kind"] = "e8_incoherent"
+        self.e8_layers[name]["signs_in"] = layer.signs_in.detach().cpu().numpy().astype(np.int8)
+        self.e8_layers[name]["block_dim"] = int(layer.block_dim)
+        if getattr(layer, "smooth_scales", None) is not None:
+            self.e8_layers[name]["smooth_scales"] = layer.smooth_scales.detach().cpu().numpy().astype(np.float16)
+
+    def get_incoherent_e8_linear(self, name: str):
+        """Instantiates and populates an IncoherentE8Linear module from container storage."""
+        from weft.e8_polytope import E8PolytopeLinear, IncoherentE8Linear, unpack_int4_nibbles
+
+        d = self.e8_layers[name]
+        packed = bool(d.get("packed_int4", False))
+        num_shells = int(d.get("num_shells", 1))
+        q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 8)))
+        base = E8PolytopeLinear(
+            in_features=d["in_features"],
+            out_features=d["out_features"],
+            bias=d["bias"] is not None,
+            num_shells=num_shells,
+            pack_int4=packed,
+        )
+        q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
+        base.e8_points.copy_(torch.from_numpy((q0.astype(np.float32) * 0.5).astype(np.float16)))
+        base.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
+        base.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
+        base.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+        for idx, sh in enumerate(d.get("extra_shells", [])):
+            qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
+            getattr(base, base.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
+            base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+            base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
+        if d["bias"] is not None and base.bias is not None:
+            base.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
+
+        signs_in = torch.from_numpy(d["signs_in"].astype(np.float32))
+        block_dim = int(d["block_dim"])
+        smooth_scales = torch.from_numpy(d["smooth_scales"].astype(np.float32)) if "smooth_scales" in d else None
+        return IncoherentE8Linear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=smooth_scales)
+
+    def add_leech24_linear(self, name: str, layer: Any, pack_int4: bool = False) -> None:
+        """Stores a Leech24PolytopeLinear module in container storage."""
+        from weft.e8_polytope import clamp_e8_int4_doubled, pack_int4_nibbles
+
+        use_pack = bool(pack_int4 or getattr(layer, "pack_int4", False))
+        q0 = layer.leech_points.detach().cpu()
+        if use_pack:
+            q0 = clamp_e8_int4_doubled(q0)
+            q_buf = pack_int4_nibbles(np.rint(q0.numpy() * 2.0).astype(np.int8))
+        else:
+            q_buf = q0.numpy().astype(np.float16)
+
+        self.e8_layers[name] = {
+            "kind": "leech24_polytope",
+            "in_features": int(layer.in_features),
+            "out_features": int(layer.out_features),
+            "num_blocks": int(layer.num_blocks),
+            "num_shells": 1,
+            "packed_int4": use_pack,
+            "q_shape": [int(layer.out_features), int(layer.num_blocks), 24],
+            "q_int8": q_buf,
+            "block_scale": layer.block_scale.detach().cpu().numpy().astype(np.float16),
+            "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
+            "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
+            "extra_shells": [],
+            "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
+        }
+
+    def get_leech24_linear(self, name: str):
+        """Instantiates and populates a Leech24PolytopeLinear module from container storage."""
+        from weft.e8_polytope import unpack_int4_nibbles
+        from weft.leech_polytope import Leech24PolytopeLinear
+
+        d = self.e8_layers[name]
+        packed = bool(d.get("packed_int4", False))
+        q_shape = tuple(d.get("q_shape", (d["out_features"], d["num_blocks"], 24)))
+        layer = Leech24PolytopeLinear(
+            in_features=d["in_features"],
+            out_features=d["out_features"],
+            bias=d["bias"] is not None,
+        )
+        if packed:
+            q0 = unpack_int4_nibbles(d["q_int8"], q_shape).astype(np.float32) * 0.5
+        else:
+            q0 = d["q_int8"].astype(np.float32)
+        layer.leech_points.copy_(torch.from_numpy(q0))
+        layer.block_scale.data.copy_(torch.from_numpy(d["block_scale"].astype(np.float32)))
+        layer.scale_h.data.copy_(torch.from_numpy(d["scale_h"].astype(np.float32)))
+        layer.scale_g.data.copy_(torch.from_numpy(d["scale_g"].astype(np.float32)))
+        if d["bias"] is not None and layer.bias is not None:
+            layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
+        return layer
 
     def add_dense_tensor(self, name: str, tensor) -> None:
         """Stores a tensor un-factorized as raw float16 (used for embeddings, lm_head, norms)."""
@@ -319,12 +489,71 @@ class WeftModelContainer:
                 "shape": list(arr.shape),
             })
 
+        for name, edata in self.e8_layers.items():
+            e_entry = {
+                "kind": edata.get("kind", "e8_polytope"),
+                "name": name,
+                "in_features": edata["in_features"],
+                "out_features": edata["out_features"],
+                "num_blocks": edata["num_blocks"],
+                "num_shells": edata.get("num_shells", 1),
+                "packed_int4": bool(edata.get("packed_int4", False)),
+                "q_shape": edata.get("q_shape", [edata["out_features"], edata["num_blocks"], 8]),
+                "has_bias": edata["bias"] is not None,
+                "buffers": {},
+                "extra_shells": [],
+            }
+            if "block_dim" in edata:
+                e_entry["block_dim"] = int(edata["block_dim"])
+            buf_keys = ["q_int8", "block_scale", "scale_h", "scale_g"]
+            if "signs_in" in edata:
+                buf_keys.append("signs_in")
+            if "smooth_scales" in edata:
+                buf_keys.append("smooth_scales")
+            for key in buf_keys:
+                arr = np.ascontiguousarray(edata[key])
+                raw_bytes = arr.tobytes()
+                offset = body_stream.tell()
+                body_stream.write(raw_bytes)
+                e_entry["buffers"][key] = {
+                    "offset": offset,
+                    "length": len(raw_bytes),
+                    "dtype": str(arr.dtype),
+                    "shape": list(arr.shape),
+                }
+            for sh in edata.get("extra_shells", []):
+                sh_info = {}
+                for skey in ["q_data", "block_scale", "scale_h"]:
+                    arr = np.ascontiguousarray(sh[skey])
+                    raw_bytes = arr.tobytes()
+                    offset = body_stream.tell()
+                    body_stream.write(raw_bytes)
+                    sh_info[skey] = {
+                        "offset": offset,
+                        "length": len(raw_bytes),
+                        "dtype": str(arr.dtype),
+                        "shape": list(arr.shape),
+                    }
+                e_entry["extra_shells"].append(sh_info)
+            if edata["bias"] is not None:
+                arr = np.ascontiguousarray(edata["bias"])
+                raw_bytes = arr.tobytes()
+                offset = body_stream.tell()
+                body_stream.write(raw_bytes)
+                e_entry["bias_info"] = {
+                    "offset": offset,
+                    "length": len(raw_bytes),
+                    "dtype": str(arr.dtype),
+                    "shape": list(arr.shape),
+                }
+            table.append(e_entry)
+
         table_json = json.dumps(table).encode("utf-8")
         table_len = len(table_json)
 
         total_params = sum(
             t["in_features"] * t["out_features"] for t in self.tensors.values()
-        )
+        ) + sum(e["in_features"] * e["out_features"] for e in self.e8_layers.values())
         # CRC32 of the payload (zero-extended into the 64-bit header field). Verified on load.
         checksum = zlib.crc32(body_stream.getvalue()) & 0xFFFFFFFF
 
@@ -397,6 +626,38 @@ class WeftModelContainer:
             if entry.get("kind") == "dense":
                 chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
                 container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
+                continue
+            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope"):
+                bufs = {}
+                for key, info in entry["buffers"].items():
+                    chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
+                    bufs[key] = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
+                extra_shells = []
+                for sh in entry.get("extra_shells", []):
+                    sh_bufs = {}
+                    for skey, info in sh.items():
+                        chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
+                        sh_bufs[skey] = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
+                    extra_shells.append(sh_bufs)
+                bias_data = None
+                if entry.get("has_bias"):
+                    b_info = entry["bias_info"]
+                    chunk = raw_payload[b_info["offset"]: b_info["offset"] + b_info["length"]]
+                    bias_data = np.frombuffer(chunk, dtype=np.dtype(b_info["dtype"])).reshape(b_info["shape"]).copy()
+                container.e8_layers[name] = {
+                    "kind": entry.get("kind", "e8_polytope"),
+                    "in_features": entry["in_features"],
+                    "out_features": entry["out_features"],
+                    "num_blocks": entry["num_blocks"],
+                    "num_shells": entry.get("num_shells", 1),
+                    "packed_int4": bool(entry.get("packed_int4", False)),
+                    "q_shape": entry.get("q_shape", [entry["out_features"], entry["num_blocks"], 8]),
+                    **bufs,
+                    "extra_shells": extra_shells,
+                    "bias": bias_data,
+                }
+                if "block_dim" in entry:
+                    container.e8_layers[name]["block_dim"] = int(entry["block_dim"])
                 continue
             in_features = entry["in_features"]
             out_features = entry["out_features"]

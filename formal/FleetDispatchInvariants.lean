@@ -4,43 +4,59 @@ import Mathlib
   # Formal Verification of FleetDispatchInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of multi-node fleet dispatch:
+  VRAM capacity admission guards, monotonic memory accounting, and
+  conservation of free capacity after request placement.
 -/
 
 namespace Stratum.Universal.FleetDispatchInvariants
 
-open Matrix
+/-- Incoming inference/expert dispatch request with VRAM footprint. -/
+structure DispatchRequest where
+  requestId : ℕ
+  expertId : ℕ
+  tokens : ℕ
+  vramMB : ℕ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Fleet execution node tracking total and currently allocated VRAM. -/
+structure FleetNode where
+  capacityMB : ℕ
+  usedMB : ℕ
+  h_cap : usedMB ≤ capacityMB
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Admission predicate: request fits within remaining node VRAM capacity. -/
+def canDispatch (node : FleetNode) (req : DispatchRequest) : Bool :=
+  decide (node.usedMB + req.vramMB ≤ node.capacityMB)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Place an admitted request onto `node`, updating allocated VRAM. -/
+def dispatchRequest (node : FleetNode) (req : DispatchRequest)
+    (h_fit : canDispatch node req = true) : FleetNode where
+  capacityMB := node.capacityMB
+  usedMB := node.usedMB + req.vramMB
+  h_cap := by
+    unfold canDispatch at h_fit
+    exact decide_eq_true_eq.mp h_fit
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Admitted dispatch always preserves `usedMB ≤ capacityMB`. -/
+theorem dispatch_preserves_capacity (node : FleetNode) (req : DispatchRequest)
+    (h_fit : canDispatch node req = true) :
+    (dispatchRequest node req h_fit).usedMB ≤ node.capacityMB :=
+  (dispatchRequest node req h_fit).h_cap
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Dispatching a request never decreases allocated node VRAM. -/
+theorem dispatch_monotonic_used (node : FleetNode) (req : DispatchRequest)
+    (h_fit : canDispatch node req = true) :
+    node.usedMB ≤ (dispatchRequest node req h_fit).usedMB :=
+  Nat.le_add_right node.usedMB req.vramMB
+
+/-- Free VRAM decreases by exactly `req.vramMB` upon dispatch. -/
+theorem dispatch_free_conserves (node : FleetNode) (req : DispatchRequest)
+    (h_fit : canDispatch node req = true) :
+    (node.capacityMB - (dispatchRequest node req h_fit).usedMB) + req.vramMB =
+      node.capacityMB - node.usedMB := by
+  have h_after := dispatch_preserves_capacity node req h_fit
+  have h_before := node.h_cap
+  dsimp only [dispatchRequest] at h_after ⊢
+  omega
 
 end Stratum.Universal.FleetDispatchInvariants

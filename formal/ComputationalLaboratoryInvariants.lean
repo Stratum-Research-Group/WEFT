@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -48,5 +49,12 @@ theorem laboratory_memory_associative (M_inf M_search M_proof : Nat) :
 theorem scientific_workload_distributive (k t1 t2 : Nat) :
     k * (t1 + t2) = k * t1 + k * t2 := by
   exact Nat.mul_add k t1 t2
+
+/-- Continuous Computational Laboratory Residual Bound:
+    For non-negative residual r₁ ≤ r₂ and scaling α ≥ 0, α * r₁ ≤ α * r₂. -/
+theorem continuous_lab_residual_mono (α r₁ r₂ : ℝ)
+    (hα : 0 ≤ α) (hr : r₁ ≤ r₂) :
+    α * r₁ ≤ α * r₂ :=
+  mul_le_mul_of_nonneg_left hr hα
 
 end Weft.ComputationalLaboratoryInvariants

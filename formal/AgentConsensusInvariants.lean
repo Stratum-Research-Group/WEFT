@@ -4,43 +4,55 @@ import Mathlib
   # Formal Verification of AgentConsensusInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of multi-agent fleet consensus and co-execution:
+  monotonic goal progress, fleet RAM capacity bounds, low-rank message
+  communication bounds, and null-agent annihilation.
 -/
 
 namespace Stratum.Universal.AgentConsensusInvariants
 
-open Matrix
+/-- Resource configuration for a multi-agent co-execution fleet. -/
+structure AgentFleetConfig where
+  numAgents : ℕ
+  perAgentRamMB : ℕ
+  rank : ℕ
+  dim : ℕ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total RAM footprint (in MB) across all active agents in the fleet. -/
+def fleetTotalRam (cfg : AgentFleetConfig) : ℕ :=
+  cfg.numAgents * cfg.perAgentRamMB
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Scalar message payload size for a rank-`r` projection in dimension `d`. -/
+def lowRankCommFloats (rank dim : ℕ) : ℕ :=
+  rank * dim
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Gain-weighted consensus message contribution at coordinate `i`. -/
+def weightedAgentUpdate {n : ℕ} (gain : ℝ) (msg : Fin n → ℝ) (i : Fin n) : ℝ :=
+  gain * msg i
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Non-zero progress steps strictly advance completed subgoals within `total`. -/
+theorem agent_goal_progress_monotonic (completed step totalGoals : ℕ)
+    (h_step : 0 < step) (h_bound : completed + step ≤ totalGoals) :
+    completed < completed + step ∧ completed + step ≤ totalGoals :=
+  ⟨Nat.lt_add_of_pos_right h_step, h_bound⟩
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Total fleet RAM is bounded by `maxAgents * maxPerAgent`. -/
+theorem agent_fleet_ram_bounded (cfg : AgentFleetConfig) (maxAgents maxPerAgent : ℕ)
+    (h_agents : cfg.numAgents ≤ maxAgents) (h_ram : cfg.perAgentRamMB ≤ maxPerAgent) :
+    fleetTotalRam cfg ≤ maxAgents * maxPerAgent := by
+  unfold fleetTotalRam
+  exact Nat.mul_le_mul h_agents h_ram
+
+/-- Low-rank agent communication (`rank ≤ dim`) uses at most `dim * dim` scalars. -/
+theorem agent_communication_lowrank_bound (cfg : AgentFleetConfig) (h_rank : cfg.rank ≤ cfg.dim) :
+    lowRankCommFloats cfg.rank cfg.dim ≤ cfg.dim * cfg.dim := by
+  unfold lowRankCommFloats
+  exact Nat.mul_le_mul_right cfg.dim h_rank
+
+/-- Null gain or zero message annihilates an agent's consensus contribution. -/
+theorem null_agent_annihilation {n : ℕ} (gain : ℝ) (msg : Fin n → ℝ) (i : Fin n) :
+    weightedAgentUpdate 0 msg i = 0 ∧ weightedAgentUpdate gain (fun _ => 0) i = 0 := by
+  unfold weightedAgentUpdate
+  simp
 
 end Stratum.Universal.AgentConsensusInvariants

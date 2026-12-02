@@ -4,43 +4,45 @@ import Mathlib
   # Formal Verification of TropicalWronskianPruningInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of classical and tropical Wronskian pruning:
+  antisymmetry of the 2×2 Wronskian determinant, exact vanishing on collinear
+  (redundant) KV heads, self-annihilation, and tropical Wronskian shift invariance.
 -/
 
 namespace Stratum.Universal.TropicalWronskianPruningInvariants
 
-open Matrix
+/-- Classical 2×2 Wronskian determinant `u₀ v₁ - u₁ v₀`. -/
+def wronskian2 (u₀ u₁ v₀ v₁ : ℝ) : ℝ :=
+  u₀ * v₁ - u₁ * v₀
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Tropical 2×2 Wronskian permanent `max (u₀ + v₁) (u₁ + v₀)`. -/
+def tropWronskian2 (u₀ u₁ v₀ v₁ : ℝ) : ℝ :=
+  max (u₀ + v₁) (u₁ + v₀)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- The 2×2 Wronskian is antisymmetric under column swap. -/
+theorem wronskian2_antisymm (u₀ u₁ v₀ v₁ : ℝ) :
+    wronskian2 u₀ u₁ v₀ v₁ = -wronskian2 v₀ v₁ u₀ u₁ := by
+  unfold wronskian2
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Collinear (linearly dependent) KV heads `(u₀, u₁)` and `(c u₀, c u₁)` have zero Wronskian. -/
+theorem wronskian2_collinear_zero (u₀ u₁ c : ℝ) :
+    wronskian2 u₀ u₁ (c * u₀) (c * u₁) = 0 := by
+  unfold wronskian2
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- The Wronskian of any vector with itself vanishes identically. -/
+theorem wronskian2_self_zero (u₀ u₁ : ℝ) :
+    wronskian2 u₀ u₁ u₀ u₁ = 0 := by
+  unfold wronskian2
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Shifting the first head by constant `c` shifts the tropical Wronskian by `c`. -/
+theorem tropWronskian2_shift_invariant (u₀ u₁ v₀ v₁ c : ℝ) :
+    tropWronskian2 (u₀ + c) (u₁ + c) v₀ v₁ = tropWronskian2 u₀ u₁ v₀ v₁ + c := by
+  unfold tropWronskian2
+  have h1 : u₀ + c + v₁ = (u₀ + v₁) + c := by ring
+  have h2 : u₁ + c + v₀ = (u₁ + v₀) + c := by ring
+  rw [h1, h2, max_add]
 
 end Stratum.Universal.TropicalWronskianPruningInvariants

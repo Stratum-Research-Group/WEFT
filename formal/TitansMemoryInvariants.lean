@@ -4,43 +4,73 @@ import Mathlib
   # Formal Verification of TitansMemoryInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Titans surprise-driven neural long-term memory:
+  forgetting-gate contraction, zero-surprise momentum decay, full-retention
+  identity, and bounded-input BIBO stability of the memory state update.
 -/
 
 namespace Stratum.Universal.TitansMemoryInvariants
 
-open Matrix
+/-- Scalar Titans memory cell `(mem, momentum)`. -/
+@[ext]
+structure TitansMemoryState where
+  mem : ℝ
+  momentum : ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Surprise-driven Titans memory update with forgetting gate `α`,
+    momentum decay `η`, and surprise learning rate `θ`. -/
+def titansUpdate (α η θ surprise : ℝ) (s : TitansMemoryState) : TitansMemoryState where
+  mem := (1 - α) * s.mem + (η * s.momentum - θ * surprise)
+  momentum := η * s.momentum - θ * surprise
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- With zero surprise and zero prior momentum, forgetting gate `α ∈ [0, 1]`
+    contracts the memory magnitude. -/
+theorem titans_forget_gate_contraction (α η θ m : ℝ) (h0 : 0 ≤ α) (h1 : α ≤ 1) :
+    |(titansUpdate α η θ 0 ⟨m, 0⟩).mem| ≤ |m| := by
+  unfold titansUpdate
+  dsimp only
+  simp only [mul_zero, sub_self, add_zero, abs_mul]
+  have h_abs : |1 - α| = 1 - α := abs_of_nonneg (sub_nonneg.mpr h1)
+  rw [h_abs]
+  have h_le : 1 - α ≤ 1 := by linarith
+  calc
+    (1 - α) * |m| ≤ 1 * |m| := mul_le_mul_of_nonneg_right h_le (abs_nonneg m)
+    _ = |m| := one_mul _
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- With zero surprise and zero prior momentum, updated momentum stays `0`
+    and memory decays by `(1 - α)`. -/
+theorem titans_zero_surprise_decay (α η θ m : ℝ) :
+    (titansUpdate α η θ 0 ⟨m, 0⟩).momentum = 0 ∧
+    (titansUpdate α η θ 0 ⟨m, 0⟩).mem = (1 - α) * m := by
+  unfold titansUpdate
+  dsimp only
+  constructor <;> ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- With `α = 0, η = 0, θ = 0`, the Titans memory state is preserved identically. -/
+theorem titans_full_retention (surprise m : ℝ) :
+    titansUpdate 0 0 0 surprise ⟨m, 0⟩ = ⟨m, 0⟩ := by
+  unfold titansUpdate
+  ext <;> dsimp only <;> ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- BIBO stability bound: `|(update).mem| ≤ (1 - α) * M + η * P + θ * S`. -/
+theorem titans_bounded_update (α η θ surprise : ℝ) (s : TitansMemoryState) (M P S : ℝ)
+    (hα1 : α ≤ 1) (hη : 0 ≤ η) (hθ : 0 ≤ θ)
+    (hm : |s.mem| ≤ M) (hp : |s.momentum| ≤ P) (hs : |surprise| ≤ S) :
+    |(titansUpdate α η θ surprise s).mem| ≤ (1 - α) * M + η * P + θ * S := by
+  unfold titansUpdate
+  dsimp only
+  have h1α : 0 ≤ 1 - α := sub_nonneg.mpr hα1
+  calc
+    |(1 - α) * s.mem + (η * s.momentum - θ * surprise)|
+        ≤ |(1 - α) * s.mem| + |η * s.momentum - θ * surprise| := abs_add_le _ _
+    _ ≤ |(1 - α) * s.mem| + (|η * s.momentum| + |θ * surprise|) :=
+        add_le_add le_rfl (abs_sub _ _)
+    _ = (1 - α) * |s.mem| + (η * |s.momentum| + θ * |surprise|) := by
+        rw [abs_mul, abs_mul, abs_mul, abs_of_nonneg h1α, abs_of_nonneg hη, abs_of_nonneg hθ]
+    _ ≤ (1 - α) * M + (η * P + θ * S) := by
+        refine add_le_add
+          (mul_le_mul_of_nonneg_left hm h1α)
+          (add_le_add (mul_le_mul_of_nonneg_left hp hη) (mul_le_mul_of_nonneg_left hs hθ))
+    _ = (1 - α) * M + η * P + θ * S := by ring
 
 end Stratum.Universal.TitansMemoryInvariants

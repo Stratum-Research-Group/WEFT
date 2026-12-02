@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -61,5 +63,25 @@ theorem null_token_annihilation (w : Nat) :
 theorem total_codebook_tokens_mono (T1 T2 C : Nat) (h : T1 ≤ T2) :
     T1 * C ≤ T2 * C := by
   exact Nat.mul_le_mul_right C h
+
+/-- Continuous RVQ codebook energy contraction over `Fin d → ℝ` under optimal radial scaling `α* = ⟨r, c⟩ / ‖c‖²`. -/
+theorem rvq_residual_contraction_real {d : ℕ} (r c : Fin d → ℝ)
+    (hc : 0 < ∑ i : Fin d, c i ^ 2) :
+    let α := (∑ i : Fin d, r i * c i) / (∑ i : Fin d, c i ^ 2)
+    ∑ i : Fin d, (r i - α * c i) ^ 2 ≤ ∑ i : Fin d, r i ^ 2 := by
+  intro α
+  have hne : (∑ i : Fin d, c i ^ 2) ≠ 0 := ne_of_gt hc
+  have h_eq : ∑ i : Fin d, (r i - α * c i) ^ 2 =
+      (∑ i : Fin d, r i ^ 2) - (∑ i : Fin d, r i * c i) ^ 2 / (∑ i : Fin d, c i ^ 2) := by
+    have hpt : ∀ i : Fin d, (r i - α * c i) ^ 2 = r i ^ 2 - 2 * α * (r i * c i) + α ^ 2 * c i ^ 2 :=
+      fun i => by ring
+    simp_rw [hpt, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
+    dsimp [α]
+    field_simp [hne]
+    ring
+  rw [h_eq]
+  have hnn : 0 ≤ (∑ i : Fin d, r i * c i) ^ 2 / (∑ i : Fin d, c i ^ 2) :=
+    div_nonneg (sq_nonneg _) (le_of_lt hc)
+  linarith
 
 end Weft.MusicAutoregressiveInvariants

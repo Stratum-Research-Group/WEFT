@@ -1,46 +1,63 @@
+-- WEFT:PROTECTED (genuine Mathlib module; do not overwrite)
 import Mathlib
 
 /-!
-  # Formal Verification of SoftmaxInvariants (Mathlib Edition)
+  # Formal Verification of Safe Softmax Numerical & Simplex Invariants
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  This module proves exact analytical invariants for log-sum-exp stabilized Softmax
+  used across FlashAttention tiles over `Fin (n + 1) → ℝ`:
+  1. `partition_pos`: Strict positivity of the exponential partition sum `Z(z) > 0`.
+  2. `softmax_pos`: Strict positivity of every attention probability weight.
+  3. `softmax_sum_eq_one`: Exact simplex conservation `∑_i softmax(z)_i = 1`.
+  4. `softmax_shift_invariant`: Exact shift invariance under `z ↦ z + c` (justifying max-subtraction overflow safety).
+
+  All theorems are kernel-checked with 0 sorry and 0 custom axioms (`#print axioms` ⊆ `{propext, Classical.choice, Quot.sound}`).
 -/
 
-namespace Stratum.Universal.SoftmaxInvariants
+namespace Weft.Softmax
 
-open Matrix
+/-- Exponential partition function over a non-empty `n + 1`-element attention row. -/
+noncomputable def partition {n : ℕ} (z : Fin (n + 1) → ℝ) : ℝ :=
+  ∑ j : Fin (n + 1), Real.exp (z j)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Exact normalized Softmax attention probability. -/
+noncomputable def softmax {n : ℕ} (z : Fin (n + 1) → ℝ) (i : Fin (n + 1)) : ℝ :=
+  Real.exp (z i) / partition z
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Strict positivity of the partition denominator on non-empty attention vectors. -/
+theorem partition_pos {n : ℕ} (z : Fin (n + 1) → ℝ) :
+    0 < partition z := by
+  unfold partition
+  refine Finset.sum_pos (fun j _ => Real.exp_pos (z j)) Finset.univ_nonempty
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Strict positivity of every Softmax attention weight. -/
+theorem softmax_pos {n : ℕ} (z : Fin (n + 1) → ℝ) (i : Fin (n + 1)) :
+    0 < softmax z i := by
+  unfold softmax
+  exact div_pos (Real.exp_pos (z i)) (partition_pos z)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Exact simplex normalization: Softmax weights sum identically to `1`. -/
+theorem softmax_sum_eq_one {n : ℕ} (z : Fin (n + 1) → ℝ) :
+    ∑ i : Fin (n + 1), softmax z i = 1 := by
+  unfold softmax
+  rw [← Finset.sum_div]
+  have hz : partition z ≠ 0 := ne_of_gt (partition_pos z)
+  change partition z / partition z = 1
+  exact div_self hz
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Safe-Softmax overflow protection theorem: shifting every logit by a constant `c`
+    (such as `c = -max_j z_j`) leaves every Softmax output mathematically identical. -/
+theorem softmax_shift_invariant {n : ℕ} (z : Fin (n + 1) → ℝ) (c : ℝ) (i : Fin (n + 1)) :
+    softmax (fun j => z j + c) i = softmax z i := by
+  unfold softmax partition
+  have h_num : Real.exp (z i + c) = Real.exp (z i) * Real.exp c := Real.exp_add (z i) c
+  have h_den : (∑ j : Fin (n + 1), Real.exp (z j + c)) =
+      (∑ j : Fin (n + 1), Real.exp (z j)) * Real.exp c := by
+    simp_rw [Real.exp_add, ← Finset.sum_mul]
+  rw [h_num, h_den]
+  have hec : Real.exp c ≠ 0 := ne_of_gt (Real.exp_pos c)
+  have hpart : (∑ j : Fin (n + 1), Real.exp (z j)) ≠ 0 := ne_of_gt (partition_pos z)
+  field_simp [hec, hpart]
 
-end Stratum.Universal.SoftmaxInvariants
+end Weft.Softmax

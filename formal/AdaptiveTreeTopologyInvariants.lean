@@ -4,43 +4,53 @@ import Mathlib
   # Formal Verification of AdaptiveTreeTopologyInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of adaptive speculative decoding tree topology:
+  token budget conservation, linear-chain vs branching-tree bounds,
+  monotonic candidate pool growth, and guaranteed non-zero verification.
 -/
 
 namespace Stratum.Universal.AdaptiveTreeTopologyInvariants
 
-open Matrix
+/-- Configuration for an adaptive speculative decoding tree. -/
+structure TreeSpecBudget where
+  maxTokens : ℕ
+  draftDepth : ℕ
+  branchWidth : ℕ
+  h_width : 0 < branchWidth
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Token count of a zero-branching (linear) draft chain of depth `d`. -/
+def linearChainTokens (depth : ℕ) : ℕ := depth
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Candidate pool size after expanding `addedNodes` from `basePool`. -/
+def treePoolSize (basePool addedNodes : ℕ) : ℕ := basePool + addedNodes
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Minimum verified tokens per speculative step: 1 target token + `accepted` draft tokens. -/
+def verifiedPrefixLen (accepted : ℕ) : ℕ := 1 + accepted
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Partitioning a token budget into `used + remaining = budget` bounds both components. -/
+theorem adaptive_tree_budget_conservation (used remaining budget : ℕ)
+    (h_part : used + remaining = budget) :
+    used ≤ budget ∧ remaining ≤ budget := by
+  subst h_part
+  exact ⟨Nat.le_add_right used remaining, Nat.le_add_left remaining used⟩
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- A low-entropy linear chain uses at most `depth * branchWidth` tokens when `branchWidth ≥ 1`. -/
+theorem low_entropy_linear_chain_bound (cfg : TreeSpecBudget) :
+    linearChainTokens cfg.draftDepth ≤ cfg.draftDepth * cfg.branchWidth := by
+  unfold linearChainTokens
+  calc
+    cfg.draftDepth = cfg.draftDepth * 1 := (Nat.mul_one cfg.draftDepth).symm
+    _ ≤ cfg.draftDepth * cfg.branchWidth := Nat.mul_le_mul_left cfg.draftDepth cfg.h_width
+
+/-- Expanding the adaptive draft tree never shrinks the candidate pool. -/
+theorem adaptive_tree_monotonic_pool (basePool addedNodes : ℕ) :
+    basePool ≤ treePoolSize basePool addedNodes :=
+  Nat.le_add_right basePool addedNodes
+
+/-- Every speculative verification step advances by at least 1 token. -/
+theorem non_zero_minimum_verification (accepted : ℕ) :
+    1 ≤ verifiedPrefixLen accepted := by
+  unfold verifiedPrefixLen
+  exact Nat.le_add_right 1 accepted
 
 end Stratum.Universal.AdaptiveTreeTopologyInvariants

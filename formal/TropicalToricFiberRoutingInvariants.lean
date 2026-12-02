@@ -4,43 +4,42 @@ import Mathlib
   # Formal Verification of TropicalToricFiberRoutingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of toric fiber-bundle token routing:
+  exact conservation of routed token counts across all `b` fibers
+  (`∑ k, fiberLoad π k = n`), per-fiber upper bounds, and global
+  capacity feasibility `n ≤ b * cap`.
 -/
 
 namespace Stratum.Universal.TropicalToricFiberRoutingInvariants
 
-open Matrix
+/-- Number of tokens routed to fiber `k : Fin b` under fiber map `π : Fin n → Fin b`. -/
+def fiberLoad {n b : ℕ} (π : Fin n → Fin b) (k : Fin b) : ℕ :=
+  (Finset.univ.filter fun i => π i = k).card
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total tokens routed across all `b` fibers equals `n` (exact fiber partition conservation). -/
+theorem fiberLoad_sum_eq_tokens {n b : ℕ} (π : Fin n → Fin b) :
+    ∑ k : Fin b, fiberLoad π k = n := by
+  unfold fiberLoad
+  have h_part := Finset.card_eq_sum_card_fiberwise (f := π) (s := (Finset.univ : Finset (Fin n)))
+    (t := (Finset.univ : Finset (Fin b))) (fun i _ => Finset.mem_univ (π i))
+  simpa [Finset.card_fin] using h_part.symm
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Every fiber's load is bounded above by the total token count `n`. -/
+theorem fiberLoad_le_tokens {n b : ℕ} (π : Fin n → Fin b) (k : Fin b) :
+    fiberLoad π k ≤ n := by
+  unfold fiberLoad
+  calc
+    (Finset.univ.filter fun i : Fin n => π i = k).card
+        ≤ (Finset.univ : Finset (Fin n)).card := Finset.card_filter_le _ _
+    _ = n := Finset.card_fin n
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- If every fiber has load at most `cap`, then total tokens satisfy `n ≤ b * cap`. -/
+theorem fiberLoad_balanced_capacity {n b : ℕ} (π : Fin n → Fin b) (cap : ℕ)
+    (h_cap : ∀ k, fiberLoad π k ≤ cap) :
+    n ≤ b * cap := by
+  calc
+    n = ∑ k : Fin b, fiberLoad π k := (fiberLoad_sum_eq_tokens π).symm
+    _ ≤ ∑ _k : Fin b, cap := Finset.sum_le_sum fun k _ => h_cap k
+    _ = b * cap := by simp [Finset.sum_const]
 
 end Stratum.Universal.TropicalToricFiberRoutingInvariants

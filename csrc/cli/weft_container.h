@@ -15,6 +15,7 @@
 #include <unistd.h>
 #include <vector>
 #include "weft_layer_forward.h"
+#include "../avx512/e8_polytope_avx512.h"
 
 namespace weft_lf {
 
@@ -93,6 +94,8 @@ inline uint32_t crc32_buf(const uint8_t* d, size_t n) {
 struct DenseEntry { std::string dtype; std::vector<int64_t> shape; const uint8_t* ptr; size_t len; };
 struct PathEntry { std::vector<uint32_t> u, v; std::vector<float> h, l, g; };
 struct SubbitEntry { int in = 0, out = 0, rank = 0, words = 0; std::vector<PathEntry> paths; std::vector<float> bias; };
+struct E8Shell { std::vector<int8_t> q_int8; std::vector<float> block_scale, scale_h; };
+struct E8Entry { int in = 0, out = 0, num_blocks = 0; std::vector<E8Shell> shells; std::vector<float> scale_g, bias; };
 
 struct Container {
     static constexpr size_t HEADER = 68;  // struct "<8sHHIIIIIIQQ16s" in weft/format.py
@@ -100,6 +103,7 @@ struct Container {
     Json meta;
     std::map<std::string, DenseEntry> dense;
     std::map<std::string, std::shared_ptr<SubbitEntry>> subbit;
+    std::map<std::string, std::shared_ptr<E8Entry>> e8;
     ~Container() { if (map) munmap(map, size); }
 
     static const uint8_t* need(const uint8_t* base, size_t size, size_t off, size_t len, const char* what) {
@@ -133,6 +137,61 @@ struct Container {
                 DenseEntry d; d.dtype = e.at("dtype").s; for (auto& x : e.at("shape").a) d.shape.push_back((int64_t)x.n);
                 size_t o = (size_t)e.at("offset").n; d.len = (size_t)e.at("length").n;
                 d.ptr = need(payload, plen, o, d.len, name.c_str()); dense[name] = d; continue;
+            }
+            if (e.has("kind") && e.at("kind").s == "e8_polytope") {
+                auto ee = std::make_shared<E8Entry>();
+                ee->in = (int)e.at("in_features").n;
+                ee->out = (int)e.at("out_features").n;
+                ee->num_blocks = (int)e.at("num_blocks").n;
+                bool packed4 = e.has("packed_int4") && e.at("packed_int4").b;
+                const size_t total_q = (size_t)ee->out * ee->num_blocks * 8;
+                auto rd_q = [&](const Json& info) -> std::vector<int8_t> {
+                    size_t o = (size_t)info.at("offset").n, len = (size_t)info.at("length").n;
+                    const uint8_t* p = need(payload, plen, o, len, "e8 q");
+                    std::vector<int8_t> out_q(total_q);
+                    if (packed4) {
+                        if (len * 2 != total_q) throw std::runtime_error("packed_int4 E8 size mismatch in " + name);
+                        for (size_t i = 0; i < len; ++i) {
+                            uint8_t byte = p[i];
+                            int8_t lo = (int8_t)(byte & 0x0Fu); if (lo >= 8) lo -= 16;
+                            int8_t hi = (int8_t)((byte >> 4) & 0x0Fu); if (hi >= 8) hi -= 16;
+                            out_q[2 * i] = lo; out_q[2 * i + 1] = hi;
+                        }
+                    } else {
+                        if (len != total_q) throw std::runtime_error("int8 E8 size mismatch in " + name);
+                        memcpy(out_q.data(), p, len);
+                    }
+                    return out_q;
+                };
+                auto rd_f16 = [&](const Json& info, size_t cnt) -> std::vector<float> {
+                    size_t o = (size_t)info.at("offset").n, len = (size_t)info.at("length").n;
+                    const uint8_t* p = need(payload, plen, o, len, "e8 scale");
+                    if (len != cnt * 2) throw std::runtime_error("e8 scale length mismatch in " + name);
+                    std::vector<float> out(cnt);
+                    for (size_t i = 0; i < cnt; ++i) { uint16_t h; memcpy(&h, p + 2 * i, 2); out[i] = half_to_float(h); }
+                    return out;
+                };
+                const Json& bufs = e.at("buffers");
+                E8Shell s0;
+                s0.q_int8 = rd_q(bufs.at("q_int8"));
+                s0.block_scale = rd_f16(bufs.at("block_scale"), (size_t)ee->out * ee->num_blocks);
+                s0.scale_h = rd_f16(bufs.at("scale_h"), (size_t)ee->out);
+                ee->shells.push_back(std::move(s0));
+                ee->scale_g = rd_f16(bufs.at("scale_g"), (size_t)ee->in);
+                if (const Json* es = e.get("extra_shells"); es && es->t == Json::Arr) {
+                    for (const Json& sh : es->a) {
+                        E8Shell sx;
+                        sx.q_int8 = rd_q(sh.at("q_data"));
+                        sx.block_scale = rd_f16(sh.at("block_scale"), (size_t)ee->out * ee->num_blocks);
+                        sx.scale_h = rd_f16(sh.at("scale_h"), (size_t)ee->out);
+                        ee->shells.push_back(std::move(sx));
+                    }
+                }
+                if (e.has("has_bias") && e.at("has_bias").b) {
+                    ee->bias = rd_f16(e.at("bias_info"), (size_t)ee->out);
+                }
+                e8[name] = ee;
+                continue;
             }
             auto s = std::make_shared<SubbitEntry>();
             s->in = (int)e.at("in_features").n; s->out = (int)e.at("out_features").n; s->rank = (int)e.at("rank").n;
@@ -221,6 +280,24 @@ struct SubbitLinear : Linear {
 #endif
                 y[o] += s * p.h[o];
             }
+        }
+    }
+};
+
+struct E8Linear : Linear {
+    std::shared_ptr<E8Entry> e;
+    explicit E8Linear(std::shared_ptr<E8Entry> entry) : e(std::move(entry)) {}
+    int in() const override { return e->in; }
+    int out() const override { return e->out; }
+    void gemv(const float* x, float* y) const override {
+        thread_local std::vector<float> tmp;
+        tmp.resize(e->out);
+        for (int o = 0; o < e->out; ++o) y[o] = e->bias.empty() ? 0.f : e->bias[o];
+        for (const auto& sh : e->shells) {
+            weft::e8_polytope_linear_forward(
+                sh.q_int8.data(), sh.block_scale.data(), sh.scale_h.data(), e->scale_g.data(),
+                x, nullptr, e->out, e->in, e->num_blocks, tmp.data());
+            for (int o = 0; o < e->out; ++o) y[o] += tmp[o];
         }
     }
 };

@@ -4,43 +4,58 @@ import Mathlib
   # Formal Verification of OptimalTransportWassersteinInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of discrete optimal transport & Wasserstein cost:
+  non-negativity of transport cost, cost-matrix monotonicity, zero-cost identity,
+  and uniform cost upper-bound in terms of total transported mass.
 -/
 
 namespace Stratum.Universal.OptimalTransportWassersteinInvariants
 
-open Matrix
+/-- Non-negative discrete transport coupling `P : Fin m → Fin n → ℝ`. -/
+structure TransportPlan (m n : ℕ) where
+  plan : Fin m → Fin n → ℝ
+  h_nonneg : ∀ i j, 0 ≤ plan i j
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total linear transport cost `∑ i j, P[i, j] * cost[i, j]`. -/
+def transportCost {m n : ℕ} (cost : Fin m → Fin n → ℝ) (P : TransportPlan m n) : ℝ :=
+  ∑ i : Fin m, ∑ j : Fin n, P.plan i j * cost i j
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Source row marginal mass at index `i`. -/
+def rowMarginal {m n : ℕ} (P : TransportPlan m n) (i : Fin m) : ℝ :=
+  ∑ j : Fin n, P.plan i j
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Transport cost is non-negative whenever the ground cost matrix is non-negative. -/
+theorem transportCost_nonneg {m n : ℕ} (cost : Fin m → Fin n → ℝ) (P : TransportPlan m n)
+    (hc : ∀ i j, 0 ≤ cost i j) :
+    0 ≤ transportCost cost P := by
+  unfold transportCost
+  exact Finset.sum_nonneg fun i _ =>
+    Finset.sum_nonneg fun j _ => mul_nonneg (P.h_nonneg i j) (hc i j)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Transport cost is monotonic in the ground cost matrix. -/
+theorem transportCost_mono {m n : ℕ} (cost₁ cost₂ : Fin m → Fin n → ℝ) (P : TransportPlan m n)
+    (h_le : ∀ i j, cost₁ i j ≤ cost₂ i j) :
+    transportCost cost₁ P ≤ transportCost cost₂ P := by
+  unfold transportCost
+  refine Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => ?_
+  exact mul_le_mul_of_nonneg_left (h_le i j) (P.h_nonneg i j)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Zero ground cost yields zero transport cost for any coupling `P`. -/
+theorem transportCost_zero_cost {m n : ℕ} (P : TransportPlan m n) :
+    transportCost (fun _ _ => 0) P = 0 := by
+  unfold transportCost
+  simp
+
+/-- If `cost i j ≤ C` everywhere, total transport cost is bounded by `C * ∑ i, rowMarginal P i`. -/
+theorem transportCost_upper_bound {m n : ℕ} (cost : Fin m → Fin n → ℝ) (P : TransportPlan m n)
+    (C : ℝ) (hC : ∀ i j, cost i j ≤ C) :
+    transportCost cost P ≤ C * ∑ i : Fin m, rowMarginal P i := by
+  unfold transportCost rowMarginal
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun i _ => ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun j _ => ?_
+  rw [mul_comm C (P.plan i j)]
+  exact mul_le_mul_of_nonneg_left (hC i j) (P.h_nonneg i j)
 
 end Stratum.Universal.OptimalTransportWassersteinInvariants

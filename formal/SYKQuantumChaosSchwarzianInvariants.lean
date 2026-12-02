@@ -6,7 +6,7 @@ namespace Weft.SYK
 
 noncomputable def lyapunov (β : ℝ) : ℝ := 2 * Real.pi / β
 
-theorem mss_bound (β : ℝ) (hβ : 0 < β) : lyapunov β ≤ 2 * Real.pi * (1 / β) := by
+theorem mss_bound (β : ℝ) (_hβ : 0 < β) : lyapunov β ≤ 2 * Real.pi * (1 / β) := by
   unfold lyapunov; rw [mul_one_div]
 
 theorem lyapunov_pos (β : ℝ) (hβ : 0 < β) : 0 < lyapunov β := by

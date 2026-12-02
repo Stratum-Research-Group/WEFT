@@ -4,43 +4,72 @@ import Mathlib
   # Formal Verification of HierarchicalTrieSpeculationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of hierarchical speculative decoding tries:
+  positive node count and depth, child size strict monotonicity, and the
+  structural invariant `trieDepth t ≤ trieNodeCount t`.
 -/
 
 namespace Stratum.Universal.HierarchicalTrieSpeculationInvariants
 
-open Matrix
+/-- Recursive speculative token-drafting trie. -/
+inductive SpecTrie where
+  | node (token : ℕ) (children : List SpecTrie)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total number of token nodes in a speculative trie. -/
+def trieNodeCount : SpecTrie → ℕ
+  | .node _ children => 1 + (children.map trieNodeCount).sum
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Maximum root-to-leaf depth of a speculative trie. -/
+def trieDepth : SpecTrie → ℕ
+  | .node _ children => 1 + (children.map trieDepth).foldr max 0
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+private lemma foldr_max_le_sum {α : Type*} (f : α → ℕ) (xs : List α) :
+    (xs.map f).foldr max 0 ≤ (xs.map f).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons, List.foldr_cons, List.sum_cons]
+    exact max_le (Nat.le_add_right (f x) _) (le_trans ih (Nat.le_add_left _ (f x)))
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Every speculative trie contains at least 1 node (its root). -/
+theorem trieNodeCount_pos (t : SpecTrie) : 1 ≤ trieNodeCount t := by
+  cases t with
+  | node _ children =>
+    simp [trieNodeCount]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Every speculative trie has depth at least 1. -/
+theorem trieDepth_pos (t : SpecTrie) : 1 ≤ trieDepth t := by
+  cases t with
+  | node _ children =>
+    simp [trieDepth]
+
+mutual
+/-- Maximum trie depth never exceeds total node count. -/
+theorem trieDepth_le_nodeCount : (t : SpecTrie) → trieDepth t ≤ trieNodeCount t
+  | .node _ children => by
+    unfold trieDepth trieNodeCount
+    have h_fold : (children.map trieDepth).foldr max 0 ≤ (children.map trieDepth).sum :=
+      foldr_max_le_sum trieDepth children
+    have h_sum : (children.map trieDepth).sum ≤ (children.map trieNodeCount).sum :=
+      trieListDepth_le_nodeCount children
+    have := le_trans h_fold h_sum
+    omega
+
+private theorem trieListDepth_le_nodeCount :
+    (cs : List SpecTrie) → (cs.map trieDepth).sum ≤ (cs.map trieNodeCount).sum
+  | [] => by simp
+  | c :: cs => by
+    simp only [List.map_cons, List.sum_cons]
+    exact Nat.add_le_add (trieDepth_le_nodeCount c) (trieListDepth_le_nodeCount cs)
+end
+
+/-- Every child subtree has strictly fewer nodes than its parent node. -/
+theorem trieNodeCount_child_lt (tok : ℕ) (children : List SpecTrie) {c : SpecTrie}
+    (hc : c ∈ children) :
+    trieNodeCount c < trieNodeCount (.node tok children) := by
+  have h_le : trieNodeCount c ≤ (children.map trieNodeCount).sum :=
+    List.le_sum_of_mem (List.mem_map_of_mem hc)
+  conv_rhs => unfold trieNodeCount
+  omega
 
 end Stratum.Universal.HierarchicalTrieSpeculationInvariants

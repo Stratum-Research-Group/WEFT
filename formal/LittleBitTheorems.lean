@@ -62,4 +62,26 @@ theorem dual_path_cauchy_schwarz {E : Type*} [NormedAddCommGroup E] [InnerProduc
     @inner ℝ E _ u v ≤ ‖u‖ * ‖v‖ :=
   real_inner_le_norm u v
 
+-- Real-valued least-squares projection & residual contraction invariants (backing FIX 15)
+theorem ls_projection_residual_contraction (w_norm_sq b_norm_sq wb : ℝ) (hb : 0 < b_norm_sq) :
+    w_norm_sq - 2 * (wb / b_norm_sq) * wb + (wb / b_norm_sq) ^ 2 * b_norm_sq =
+      w_norm_sq - wb ^ 2 / b_norm_sq := by
+  have hne : b_norm_sq ≠ 0 := ne_of_gt hb
+  field_simp [hne]
+  ring
+
+theorem ls_projection_error_le_orig (w_norm_sq b_norm_sq wb : ℝ) (hb : 0 < b_norm_sq) :
+    w_norm_sq - wb ^ 2 / b_norm_sq ≤ w_norm_sq := by
+  have h_nonneg : 0 ≤ wb ^ 2 / b_norm_sq := div_nonneg (sq_nonneg wb) (le_of_lt hb)
+  linarith
+
+theorem ls_projection_norm_noninflation (w_norm_sq b_norm_sq wb : ℝ)
+    (hb : 0 < b_norm_sq) (h_cs : wb ^ 2 ≤ w_norm_sq * b_norm_sq) :
+    (wb / b_norm_sq) ^ 2 * b_norm_sq ≤ w_norm_sq := by
+  have hne : b_norm_sq ≠ 0 := ne_of_gt hb
+  have h_eq : (wb / b_norm_sq) ^ 2 * b_norm_sq = wb ^ 2 / b_norm_sq := by
+    field_simp [hne]
+  rw [h_eq]
+  exact (div_le_iff₀ hb).mpr h_cs
+
 end Weft.LittleBit

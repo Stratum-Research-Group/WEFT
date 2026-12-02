@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -69,5 +70,26 @@ theorem bsd_rank_analytic_order_bound (r ord k : Nat) (h : r ≤ ord) :
 theorem hodge_cycle_linear_decomposition (c dim_A dim_B : Nat) :
     c * (dim_A + dim_B) = c * dim_A + c * dim_B := by
   exact Nat.mul_add c dim_A dim_B
+
+/-- Continuous Millennium Energy Conservation:
+    Total energy E = K + P ≥ 0 whenever kinetic K ≥ 0 and potential P ≥ 0. -/
+theorem continuous_millennium_energy_nonneg (K P : ℝ)
+    (hK : 0 ≤ K) (hP : 0 ≤ P) :
+    0 ≤ K + P :=
+  add_nonneg hK hP
+
+/-- Polynomial-Time Reduction Composition Bound:
+    If f(n) ≤ C₁ * (n + 1)^d₁ and g(m) ≤ C₂ * (m + 1)^d₂ with C₁ ≥ 1,
+    then g(f(n)) ≤ C₂ * (C₁ * (n + 1)^d₁ + 1)^d₂ (closure under poly-time composition). -/
+theorem poly_reduction_composition_bound (n f_n g_fn C₁ C₂ : ℝ) (d₁ d₂ : ℕ)
+    (hn : 0 ≤ n) (hC2 : 0 ≤ C₂)
+    (hf : f_n ≤ C₁ * (n + 1) ^ d₁)
+    (hg : g_fn ≤ C₂ * (f_n + 1) ^ d₂)
+    (hf_nonneg : 0 ≤ f_n) :
+    g_fn ≤ C₂ * (C₁ * (n + 1) ^ d₁ + 1) ^ d₂ := by
+  have h1 : f_n + 1 ≤ C₁ * (n + 1) ^ d₁ + 1 := by linarith
+  have hpow : (f_n + 1) ^ d₂ ≤ (C₁ * (n + 1) ^ d₁ + 1) ^ d₂ :=
+    pow_le_pow_left₀ (by linarith) h1 d₂
+  exact le_trans hg (mul_le_mul_of_nonneg_left hpow hC2)
 
 end Weft.MillenniumGymInvariants

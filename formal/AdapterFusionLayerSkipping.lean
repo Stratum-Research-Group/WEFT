@@ -4,43 +4,70 @@ import Mathlib
   # Formal Verification of AdapterFusionLayerSkipping (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of multi-adapter linear fusion and residual
+  layer-skipping bounds for transformer inference.
 -/
 
 namespace Stratum.Universal.AdapterFusionLayerSkipping
 
-open Matrix
+/-- State of a fused base + dual-adapter layer at width `n`. -/
+structure AdapterState (n : ℕ) where
+  base : Fin n → ℝ
+  adapterA : Fin n → ℝ
+  adapterB : Fin n → ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Fused output of base activations plus scaled dual adapters. -/
+def fusedOutput {n : ℕ} (s : AdapterState n) (α β : ℝ) (i : Fin n) : ℝ :=
+  s.base i + α * s.adapterA i + β * s.adapterB i
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Residual layer-skipping operator: applies `delta` iff `keep = true`. -/
+def skipResidual {n : ℕ} (x delta : Fin n → ℝ) (keep : Bool) (i : Fin n) : ℝ :=
+  if keep then x i + delta i else x i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Superposition linearity of fused adapter weights over `(α₁ + α₂, β₁ + β₂)`. -/
+theorem adapter_fusion_superposition {n : ℕ} (s : AdapterState n)
+    (α₁ α₂ β₁ β₂ : ℝ) (i : Fin n) :
+    fusedOutput s (α₁ + α₂) (β₁ + β₂) i =
+      s.base i + (α₁ * s.adapterA i + β₁ * s.adapterB i) +
+        (α₂ * s.adapterA i + β₂ * s.adapterB i) := by
+  unfold fusedOutput
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Skipping a layer (`keep = false`) acts as the exact identity on activations. -/
+theorem layer_skip_identity {n : ℕ} (x delta : Fin n → ℝ) (i : Fin n) :
+    skipResidual x delta false i = x i := rfl
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Non-negative residual updates preserve or increase activation values regardless of skipping. -/
+theorem layer_acc_monotonic {n : ℕ} (x delta : Fin n → ℝ) (keep : Bool) (i : Fin n)
+    (h_nonneg : 0 ≤ delta i) :
+    x i ≤ skipResidual x delta keep i := by
+  unfold skipResidual
+  cases keep <;> simp [h_nonneg]
+
+/-- Output magnitude under layer skipping is bounded by `|x i| + |delta i|`. -/
+theorem skip_energy_bound_le {n : ℕ} (x delta : Fin n → ℝ) (keep : Bool) (i : Fin n) :
+    |skipResidual x delta keep i| ≤ |x i| + |delta i| := by
+  unfold skipResidual
+  cases keep
+  · simp [abs_nonneg]
+  · simp only [ ↓reduceIte ]
+    exact abs_add_le (x i) (delta i)
+
+/-- Convex adapter fusion preserves uniform coordinate bounds `|a i| ≤ M, |b i| ≤ M`. -/
+theorem convex_fusion_bounded {n : ℕ} (a b : Fin n → ℝ) (w₁ w₂ M : ℝ)
+    (hw₁ : 0 ≤ w₁) (hw₂ : 0 ≤ w₂) (h_sum : w₁ + w₂ = 1)
+    (ha : ∀ i, |a i| ≤ M) (hb : ∀ i, |b i| ≤ M) (i : Fin n) :
+    |w₁ * a i + w₂ * b i| ≤ M := by
+  calc
+    |w₁ * a i + w₂ * b i|
+        ≤ |w₁ * a i| + |w₂ * b i| := abs_add_le _ _
+    _ = w₁ * |a i| + w₂ * |b i| := by
+        rw [abs_mul, abs_mul, abs_of_nonneg hw₁, abs_of_nonneg hw₂]
+    _ ≤ w₁ * M + w₂ * M := add_le_add
+        (mul_le_mul_of_nonneg_left (ha i) hw₁)
+        (mul_le_mul_of_nonneg_left (hb i) hw₂)
+    _ = M := by
+        have h : w₁ * M + w₂ * M = (w₁ + w₂) * M := by ring
+        rw [h, h_sum, one_mul]
 
 end Stratum.Universal.AdapterFusionLayerSkipping

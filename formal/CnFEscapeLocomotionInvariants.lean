@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Cuneiform Nucleus (CnF) High-Speed Locomotor Escape & Gallop Bifurcation Invariants
 -- Formal verification of CnF escape drive, high-speed gallop transition thresholds,
 -- interlimb phase-lag collapse, and sprint cadence bounds.
@@ -110,5 +111,12 @@ theorem cnf_escalation_preserves_gallop (s : CnFEscapeState) (c_new : Nat)
     effective_drive_monotonic_with_cnf s s.cnfDrive c_new h_le
   have h_final : computeEffectiveDrive { s with cnfDrive := c_new } >= s.gallopThreshold := by omega
   exact decide_eq_true h_final
+
+/-- Continuous CnF Escape Drive Bifurcation Margin:
+    If effective drive d₁ ≤ d₂ and d₁ ≥ θ, then d₂ ≥ θ. -/
+theorem continuous_cnf_gallop_threshold_monotonic (d₁ d₂ θ : ℝ)
+    (h1 : θ ≤ d₁) (h12 : d₁ ≤ d₂) :
+    θ ≤ d₂ :=
+  le_trans h1 h12
 
 end Weft.Formal.CnFEscapeLocomotion

@@ -4,43 +4,72 @@ import Mathlib
   # Formal Verification of TensorTrainKVCacheInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Tensor-Train (TT) KV-cache compression:
+  rank-1 factor product bounds, zero-factor annihilation, and TT core
+  storage compression relative to dense 3-way KV tensors.
 -/
 
 namespace Stratum.Universal.TensorTrainKVCacheInvariants
 
-open Matrix
+/-- Mode dimensions `(d₁, d₂, d₃)` and TT ranks `(r₁, r₂)` for a 3-core TT KV tensor. -/
+structure TTCoreDims where
+  d1 : ℕ
+  d2 : ℕ
+  d3 : ℕ
+  r1 : ℕ
+  r2 : ℕ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Uncompressed dense 3-way tensor element count `d₁ * d₂ * d₃`. -/
+def denseTensorElems (d : TTCoreDims) : ℕ :=
+  d.d1 * d.d2 * d.d3
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Compressed Tensor-Train core element count `d₁*r₁ + r₁*d₂*r₂ + r₂*d₃`. -/
+def ttStorageElems (d : TTCoreDims) : ℕ :=
+  d.d1 * d.r1 + d.r1 * d.d2 * d.r2 + d.r2 * d.d3
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Rank-1 3-way tensor reconstruction `u[i] * v[j] * w[k]`. -/
+def ttRank1Reconstruct {d1 d2 d3 : ℕ}
+    (u : Fin d1 → ℝ) (v : Fin d2 → ℝ) (w : Fin d3 → ℝ)
+    (i : Fin d1) (j : Fin d2) (k : Fin d3) : ℝ :=
+  u i * v j * w k
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Zeroing the first TT factor annihilates the reconstructed tensor entry. -/
+theorem ttRank1_zero_factor {d1 d2 d3 : ℕ}
+    (v : Fin d2 → ℝ) (w : Fin d3 → ℝ)
+    (i : Fin d1) (j : Fin d2) (k : Fin d3) :
+    ttRank1Reconstruct (fun _ => 0) v w i j k = 0 := by
+  unfold ttRank1Reconstruct
+  simp
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Absolute value of a rank-1 TT entry factors into `|u[i]| * |v[j]| * |w[k]|`. -/
+theorem ttRank1_abs_factor {d1 d2 d3 : ℕ}
+    (u : Fin d1 → ℝ) (v : Fin d2 → ℝ) (w : Fin d3 → ℝ)
+    (i : Fin d1) (j : Fin d2) (k : Fin d3) :
+    |ttRank1Reconstruct u v w i j k| = |u i| * |v j| * |w k| := by
+  unfold ttRank1Reconstruct
+  rw [abs_mul, abs_mul]
+
+/-- Factor-wise magnitude bounds `A, B, C` imply `|u[i]*v[j]*w[k]| ≤ A * B * C`. -/
+theorem ttRank1_bounded {d1 d2 d3 : ℕ}
+    (u : Fin d1 → ℝ) (v : Fin d2 → ℝ) (w : Fin d3 → ℝ)
+    (A B C : ℝ) (i : Fin d1) (j : Fin d2) (k : Fin d3)
+    (hu : |u i| ≤ A) (hv : |v j| ≤ B) (hw : |w k| ≤ C) :
+    |ttRank1Reconstruct u v w i j k| ≤ A * B * C := by
+  rw [ttRank1_abs_factor]
+  have hB : 0 ≤ B := le_trans (abs_nonneg (v j)) hv
+  have hAB : |u i| * |v j| ≤ A * B :=
+    mul_le_mul hu hv (abs_nonneg (v j)) (le_trans (abs_nonneg (u i)) hu)
+  exact mul_le_mul hAB hw (abs_nonneg (w k)) (mul_nonneg (le_trans (abs_nonneg (u i)) hu) hB)
+
+/-- For mode dimensions `d₁, d₂, d₃ ≥ 2`, rank-1 TT storage is at most dense storage. -/
+theorem ttStorage_rank1_le_dense (d1 d2 d3 : ℕ)
+    (h1 : 2 ≤ d1) (h2 : 2 ≤ d2) (h3 : 2 ≤ d3) :
+    ttStorageElems ⟨d1, d2, d3, 1, 1⟩ ≤ denseTensorElems ⟨d1, d2, d3, 1, 1⟩ := by
+  unfold ttStorageElems denseTensorElems
+  dsimp only
+  have h12 : d1 + d2 ≤ d1 * d2 := by nlinarith
+  have h12_ge : 4 ≤ d1 * d2 := by nlinarith
+  have h123 : d1 * d2 + d3 ≤ d1 * d2 * d3 := by nlinarith
+  omega
 
 end Stratum.Universal.TensorTrainKVCacheInvariants

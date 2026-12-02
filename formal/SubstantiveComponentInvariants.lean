@@ -4,43 +4,62 @@ import Mathlib
   # Formal Verification of SubstantiveComponentInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of spectral principal-component truncation:
+  exact energy conservation `retained + residual = total`, non-negativity of
+  truncation error, and monotonic error reduction under component supersetting.
 -/
 
 namespace Stratum.Universal.SubstantiveComponentInvariants
 
-open Matrix
+/-- Non-negative squared singular-value spectrum over `n` components. -/
+structure SpectralProfile (n : ℕ) where
+  sigmaSq : Fin n → ℝ
+  h_nonneg : ∀ i, 0 ≤ sigmaSq i
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total spectral energy `∑ σᵢ²`. -/
+def totalSpectralEnergy {n : ℕ} (p : SpectralProfile n) : ℝ :=
+  ∑ i : Fin n, p.sigmaSq i
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Retained spectral energy under boolean component mask `keep`. -/
+def retainedEnergy {n : ℕ} (keep : Fin n → Bool) (p : SpectralProfile n) : ℝ :=
+  ∑ i : Fin n, if keep i then p.sigmaSq i else 0
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+/-- Truncation residual energy `∑_{keep i = false} σᵢ²`. -/
+def residualError {n : ℕ} (keep : Fin n → Bool) (p : SpectralProfile n) : ℝ :=
+  ∑ i : Fin n, if keep i then 0 else p.sigmaSq i
+
+/-- Exact spectral energy conservation: `retained + residual = total`. -/
+theorem spectral_energy_conservation {n : ℕ} (keep : Fin n → Bool) (p : SpectralProfile n) :
+    retainedEnergy keep p + residualError keep p = totalSpectralEnergy p := by
+  unfold retainedEnergy residualError totalSpectralEnergy
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  cases keep i <;> simp
+
+/-- Truncation residual energy is always non-negative. -/
+theorem residualError_nonneg {n : ℕ} (keep : Fin n → Bool) (p : SpectralProfile n) :
+    0 ≤ residualError keep p := by
+  unfold residualError
+  refine Finset.sum_nonneg fun i _ => ?_
+  cases keep i <;> simp [p.h_nonneg i]
+
+/-- Retained spectral energy never exceeds total spectral energy. -/
+theorem retainedEnergy_le_total {n : ℕ} (keep : Fin n → Bool) (p : SpectralProfile n) :
+    retainedEnergy keep p ≤ totalSpectralEnergy p := by
+  have h_cons := spectral_energy_conservation keep p
+  have h_res := residualError_nonneg keep p
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Retaining a superset of components (`keep₁ ⊆ keep₂`) never increases residual error. -/
+theorem residualError_monotone_subset {n : ℕ} (keep₁ keep₂ : Fin n → Bool)
+    (p : SpectralProfile n) (h_sub : ∀ i, keep₁ i = true → keep₂ i = true) :
+    residualError keep₂ p ≤ residualError keep₁ p := by
+  unfold residualError
+  refine Finset.sum_le_sum fun i _ => ?_
+  cases h1 : keep₁ i <;> cases h2 : keep₂ i
+  · exact le_rfl
+  · simp [p.h_nonneg i]
+  · exact absurd (h_sub i h1) (by simp [h2])
+  · exact le_rfl
 
 end Stratum.Universal.SubstantiveComponentInvariants

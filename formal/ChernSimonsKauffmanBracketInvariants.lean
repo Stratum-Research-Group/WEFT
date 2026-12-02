@@ -10,7 +10,7 @@ noncomputable def delta (A : ℝ) : ℝ := -A ^ 2 - A⁻¹ ^ 2
 theorem r1_kink (A : ℝ) (hA : A ≠ 0) : A * delta A + A⁻¹ = -A ^ 3 := by
   unfold delta; field_simp; ring
 
-theorem r2_cupcap_vanishes (A : ℝ) (hA : A ≠ 0) : A ^ 2 + A⁻¹ ^ 2 + delta A = 0 := by
+theorem r2_cupcap_vanishes (A : ℝ) (_hA : A ≠ 0) : A ^ 2 + A⁻¹ ^ 2 + delta A = 0 := by
   unfold delta; ring
 
 theorem r2_identity_coeff (A : ℝ) (hA : A ≠ 0) : A * A⁻¹ = 1 := mul_inv_cancel₀ hA

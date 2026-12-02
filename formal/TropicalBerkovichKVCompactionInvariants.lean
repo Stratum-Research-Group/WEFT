@@ -4,43 +4,59 @@ import Mathlib
   # Formal Verification of TropicalBerkovichKVCompactionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of tropical/Berkovich KV-cache compaction:
+  tropical max-aggregation bounds, non-negativity of compacted positive-part
+  attention mass, total-mass upper bounds, and mask-superset monotonicity.
 -/
 
 namespace Stratum.Universal.TropicalBerkovichKVCompactionInvariants
 
-open Matrix
+/-- Tropical max-score aggregation `a ⊕ b = max a b`. -/
+def tropScoreAdd (a b : ℝ) : ℝ :=
+  max a b
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Compacted positive-part tropical attention mass under retention mask `mask`. -/
+def tropCompactedNorm {n : ℕ} (s : Fin n → ℝ) (mask : Fin n → Bool) : ℝ :=
+  ∑ i : Fin n, if mask i then max (s i) 0 else 0
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Total uncompacted positive-part tropical attention mass. -/
+def tropTotalNorm {n : ℕ} (s : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, max (s i) 0
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Tropical max-aggregation dominates its left operand. -/
+theorem tropScoreAdd_ge_left (a b : ℝ) :
+    a ≤ tropScoreAdd a b :=
+  le_max_left a b
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Tropical max-aggregation is bounded by `M` iff both operands are bounded by `M`. -/
+theorem tropScoreAdd_le_iff (a b M : ℝ) :
+    tropScoreAdd a b ≤ M ↔ a ≤ M ∧ b ≤ M :=
+  max_le_iff
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Compacted positive-part attention mass is always non-negative. -/
+theorem tropCompactedNorm_nonneg {n : ℕ} (s : Fin n → ℝ) (mask : Fin n → Bool) :
+    0 ≤ tropCompactedNorm s mask := by
+  unfold tropCompactedNorm
+  refine Finset.sum_nonneg fun i _ => ?_
+  cases mask i <;> simp
+
+/-- Compacted attention mass never exceeds total uncompacted attention mass. -/
+theorem tropCompactedNorm_le_total {n : ℕ} (s : Fin n → ℝ) (mask : Fin n → Bool) :
+    tropCompactedNorm s mask ≤ tropTotalNorm s := by
+  unfold tropCompactedNorm tropTotalNorm
+  refine Finset.sum_le_sum fun i _ => ?_
+  cases mask i <;> simp
+
+/-- Retaining a superset of KV positions (`mask₁ ⊆ mask₂`) never decreases retained mass. -/
+theorem tropCompactedNorm_subset_mono {n : ℕ} (s : Fin n → ℝ) (mask₁ mask₂ : Fin n → Bool)
+    (h_sub : ∀ i, mask₁ i = true → mask₂ i = true) :
+    tropCompactedNorm s mask₁ ≤ tropCompactedNorm s mask₂ := by
+  unfold tropCompactedNorm
+  refine Finset.sum_le_sum fun i _ => ?_
+  cases h1 : mask₁ i <;> cases h2 : mask₂ i
+  · exact le_rfl
+  · simp
+  · exact absurd (h_sub i h1) (by simp [h2])
+  · exact le_rfl
 
 end Stratum.Universal.TropicalBerkovichKVCompactionInvariants

@@ -4,43 +4,56 @@ import Mathlib
   # Formal Verification of DiracSpectralAttentionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of 2-component Dirac spectral attention:
+  non-negativity of spinor norm, self-adjointness of the Dirac mass operator
+  `m β`, involution identity `(m β)² = m² I`, and spectral norm scaling.
 -/
 
 namespace Stratum.Universal.DiracSpectralAttentionInvariants
 
-open Matrix
+/-- 2-component Dirac spinor `(ψ₁, ψ₂)`. -/
+@[ext]
+structure DiracSpinor2 where
+  ψ₁ : ℝ
+  ψ₂ : ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Dirac mass operator `m β : (ψ₁, ψ₂) ↦ (m ψ₁, -m ψ₂)`. -/
+def diracMassOp (m : ℝ) (ψ : DiracSpinor2) : DiracSpinor2 where
+  ψ₁ := m * ψ.ψ₁
+  ψ₂ := -m * ψ.ψ₂
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Squared spinor norm `ψ₁² + ψ₂²`. -/
+def diracNormSq (ψ : DiracSpinor2) : ℝ :=
+  ψ.ψ₁ ^ 2 + ψ.ψ₂ ^ 2
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Spinor inner product `u₁ v₁ + u₂ v₂`. -/
+def diracInner (u v : DiracSpinor2) : ℝ :=
+  u.ψ₁ * v.ψ₁ + u.ψ₂ * v.ψ₂
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Squared Dirac spinor norm is always non-negative. -/
+theorem diracNormSq_nonneg (ψ : DiracSpinor2) :
+    0 ≤ diracNormSq ψ := by
+  unfold diracNormSq
+  positivity
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- The Dirac mass operator `m β` is self-adjoint with respect to `diracInner`. -/
+theorem diracMassOp_symm (m : ℝ) (u v : DiracSpinor2) :
+    diracInner (diracMassOp m u) v = diracInner u (diracMassOp m v) := by
+  unfold diracInner diracMassOp
+  dsimp only
+  ring
+
+/-- Squaring the Dirac mass operator yields scalar multiplication by `m²`: `(m β)² = m² I`. -/
+theorem diracMassOp_sq (m : ℝ) (ψ : DiracSpinor2) :
+    diracMassOp m (diracMassOp m ψ) = ⟨m ^ 2 * ψ.ψ₁, m ^ 2 * ψ.ψ₂⟩ := by
+  unfold diracMassOp
+  ext <;> dsimp only <;> ring
+
+/-- Applying `m β` scales the squared spinor norm by `m²`. -/
+theorem diracMassOp_normSq (m : ℝ) (ψ : DiracSpinor2) :
+    diracNormSq (diracMassOp m ψ) = m ^ 2 * diracNormSq ψ := by
+  unfold diracNormSq diracMassOp
+  dsimp only
+  ring
 
 end Stratum.Universal.DiracSpectralAttentionInvariants

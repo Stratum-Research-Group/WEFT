@@ -4,43 +4,62 @@ import Mathlib
   # Formal Verification of CliffordSpinorAttentionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Clifford spinor / rotor attention:
+  non-negativity of spinor norm, conjugation norm invariance, Euler's
+  multiplicative norm law `‖a * b‖² = ‖a‖² * ‖b‖²`, and norm preservation
+  under unit-spinor attention rotations.
 -/
 
 namespace Stratum.Universal.CliffordSpinorAttentionInvariants
 
-open Matrix
+/-- Clifford spinor / quaternion rotor `(w, x, y, z)`. -/
+structure QuaternionSpinor where
+  w : ℝ
+  x : ℝ
+  y : ℝ
+  z : ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Squared Euclidean norm `w² + x² + y² + z²` of a spinor. -/
+def spinorNormSq (q : QuaternionSpinor) : ℝ :=
+  q.w ^ 2 + q.x ^ 2 + q.y ^ 2 + q.z ^ 2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Spinor conjugate `(w, -x, -y, -z)`. -/
+def spinorConj (q : QuaternionSpinor) : QuaternionSpinor where
+  w := q.w
+  x := -q.x
+  y := -q.y
+  z := -q.z
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Clifford / Hamilton spinor product. -/
+def spinorMul (a b : QuaternionSpinor) : QuaternionSpinor where
+  w := a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+  x := a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y
+  y := a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x
+  z := a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Squared spinor norm is always non-negative. -/
+theorem spinorNormSq_nonneg (q : QuaternionSpinor) :
+    0 ≤ spinorNormSq q := by
+  unfold spinorNormSq
+  positivity
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Spinor conjugation preserves squared norm. -/
+theorem spinorNormSq_conj (q : QuaternionSpinor) :
+    spinorNormSq (spinorConj q) = spinorNormSq q := by
+  unfold spinorNormSq spinorConj
+  dsimp only
+  ring
+
+/-- Spinor multiplication preserves the norm multiplicatively (`‖a * b‖² = ‖a‖² * ‖b‖²`). -/
+theorem spinorNormSq_mul (a b : QuaternionSpinor) :
+    spinorNormSq (spinorMul a b) = spinorNormSq a * spinorNormSq b := by
+  unfold spinorNormSq spinorMul
+  dsimp only
+  ring
+
+/-- Unit Clifford rotors (`‖a‖² = 1`) act as exact isometries on attention spinors. -/
+theorem unit_spinor_preserves_norm (a b : QuaternionSpinor) (ha : spinorNormSq a = 1) :
+    spinorNormSq (spinorMul a b) = spinorNormSq b := by
+  rw [spinorNormSq_mul, ha, one_mul]
 
 end Stratum.Universal.CliffordSpinorAttentionInvariants

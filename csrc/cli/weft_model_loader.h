@@ -35,11 +35,16 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
         auto it = c.subbit.find(n); if (it != c.subbit.end()) return it->second;
         std::string alt = (n.size() > 7 && n.compare(n.size() - 7, 7, ".weight") == 0) ? n.substr(0, n.size() - 7) : n + ".weight";
         it = c.subbit.find(alt); return it == c.subbit.end() ? nullptr : it->second; };
+    auto find_e8 = [&](const std::string& n) -> std::shared_ptr<E8Entry> {
+        auto it = c.e8.find(n); if (it != c.e8.end()) return it->second;
+        std::string alt = (n.size() > 7 && n.compare(n.size() - 7, 7, ".weight") == 0) ? n.substr(0, n.size() - 7) : n + ".weight";
+        it = c.e8.find(alt); return it == c.e8.end() ? nullptr : it->second; };
     auto tied = [&](const std::string& n) -> std::string {
         if (const Json* t = cfg.get("tied_tensors")) if (const Json* s = t->get(n)) return s->s; return ""; };
 
     int maxl = -1; std::regex re("model\\.layers\\.(\\d+)\\.");
     for (auto& kv : c.subbit) { std::smatch m; if (std::regex_search(kv.first, m, re)) maxl = std::max(maxl, std::stoi(m[1])); }
+    for (auto& kv : c.e8) { std::smatch m; if (std::regex_search(kv.first, m, re)) maxl = std::max(maxl, std::stoi(m[1])); }
     lm.detected_layers = maxl >= 0 ? maxl + 1 : 1;
     int L = lm.detected_layers; if (max_layers > 0) L = std::min(L, max_layers);
 
@@ -51,12 +56,15 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
     lm.model.embed = c.dense_f32("model.embed_tokens.weight");
     double heads = jnum(cfg, "num_attention_heads", 0), kvh = jnum(cfg, "num_key_value_heads", heads);
     double hd = jnum(cfg, "head_dim", heads ? (double)k.hidden / heads : 0);
-    auto q0 = find_sub("model.layers.0.self_attn.q_proj.weight"), k0 = find_sub("model.layers.0.self_attn.k_proj.weight");
-    if (!q0 || !k0) throw std::runtime_error("layer 0 q/k projections missing");
-    if (!(hd && heads && kvh && heads * hd == q0->out && kvh * hd == k0->out)) {  // same fallback as serve_any._heads
+    auto q0_sub = find_sub("model.layers.0.self_attn.q_proj.weight"), k0_sub = find_sub("model.layers.0.self_attn.k_proj.weight");
+    auto q0_e8 = find_e8("model.layers.0.self_attn.q_proj.weight"), k0_e8 = find_e8("model.layers.0.self_attn.k_proj.weight");
+    int q0_out = q0_sub ? q0_sub->out : (q0_e8 ? q0_e8->out : 0);
+    int k0_out = k0_sub ? k0_sub->out : (k0_e8 ? k0_e8->out : 0);
+    if (!q0_out || !k0_out) throw std::runtime_error("layer 0 q/k projections missing");
+    if (!(hd && heads && kvh && heads * hd == q0_out && kvh * hd == k0_out)) {  // same fallback as serve_any._heads
         bool ok = false;
-        for (int h : {256, 128, 96, 64, 32}) if (q0->out % h == 0 && k0->out % h == 0 && (q0->out / h) % (k0->out / h) == 0) {
-            heads = q0->out / h; kvh = k0->out / h; hd = h; ok = true; break; }
+        for (int h : {256, 128, 96, 64, 32}) if (q0_out % h == 0 && k0_out % h == 0 && (q0_out / h) % (k0_out / h) == 0) {
+            heads = q0_out / h; kvh = k0_out / h; hd = h; ok = true; break; }
         if (!ok) throw std::runtime_error("cannot infer head layout");
     }
     k.heads = (int)heads; k.kv_heads = (int)kvh; k.head_dim = (int)hd;
@@ -120,6 +128,7 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
         std::cerr << "[WARN] " << msg << "\n";
     }
     auto lin = [&](const std::string& n) -> std::unique_ptr<Linear> {
+        if (auto e = find_e8(n)) return std::make_unique<E8Linear>(e);
         auto s = find_sub(n); if (!s) throw std::runtime_error("missing factorized tensor " + n);
         return std::make_unique<SubbitLinear>(s); };
     auto opt = [&](const std::string& n) { return c.dense.count(n) ? c.dense_f32(n) : std::vector<float>(); };

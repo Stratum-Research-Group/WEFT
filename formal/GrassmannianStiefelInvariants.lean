@@ -4,43 +4,83 @@ import Mathlib
   # Formal Verification of GrassmannianStiefelInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Stiefel frames `V_k(ℝ^n)` and Grassmannian
+  subspace projections: column unit-norm & orthogonality, projection
+  coefficient idempotence, and Parseval subspace energy identity.
 -/
 
 namespace Stratum.Universal.GrassmannianStiefelInvariants
 
-open Matrix
+/-- Orthonormal `k`-frame in `ℝ^n` (element of the Stiefel manifold `V_k(ℝ^n)`). -/
+structure StiefelFrame (n k : ℕ) where
+  cols : Fin k → Fin n → ℝ
+  h_orthonormal : ∀ i j : Fin k, (∑ r : Fin n, cols i r * cols j r) = if i = j then 1 else 0
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Orthogonal projection coordinate `⟨u_j, x⟩` onto the `j`-th Stiefel basis vector. -/
+def stiefelCoeff {n k : ℕ} (U : StiefelFrame n k) (x : Fin n → ℝ) (j : Fin k) : ℝ :=
+  ∑ s : Fin n, U.cols j s * x s
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Orthogonal projection of `x ∈ ℝ^n` onto the `k`-dimensional Grassmannian subspace `span(U)`. -/
+def stiefelProject {n k : ℕ} (U : StiefelFrame n k) (x : Fin n → ℝ) (r : Fin n) : ℝ :=
+  ∑ j : Fin k, stiefelCoeff U x j * U.cols j r
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Every column of a Stiefel frame has unit Euclidean norm. -/
+theorem stiefel_col_unit_norm {n k : ℕ} (U : StiefelFrame n k) (i : Fin k) :
+    ∑ r : Fin n, (U.cols i r) ^ 2 = 1 := by
+  have h := U.h_orthonormal i i
+  simp only [↓reduceIte] at h
+  simpa [sq] using h
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Distinct columns of a Stiefel frame are strictly orthogonal. -/
+theorem stiefel_col_orthogonal {n k : ℕ} (U : StiefelFrame n k) {i j : Fin k} (hij : i ≠ j) :
+    ∑ r : Fin n, U.cols i r * U.cols j r = 0 := by
+  have h := U.h_orthonormal i j
+  simp [hij] at h
+  exact h
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Projecting onto `span(U)` preserves all Stiefel frame coefficients (idempotence). -/
+theorem stiefel_project_idempotent_coeff {n k : ℕ} (U : StiefelFrame n k)
+    (x : Fin n → ℝ) (i : Fin k) :
+    stiefelCoeff U (stiefelProject U x) i = stiefelCoeff U x i := by
+  unfold stiefelCoeff stiefelProject
+  simp_rw [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  have h_term : ∀ j : Fin k,
+      ∑ s : Fin n, U.cols i s * (stiefelCoeff U x j * U.cols j s) =
+        stiefelCoeff U x j * (if i = j then 1 else 0) := by
+    intro j
+    calc
+      ∑ s : Fin n, U.cols i s * (stiefelCoeff U x j * U.cols j s)
+          = stiefelCoeff U x j * ∑ s : Fin n, U.cols i s * U.cols j s := by
+            rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun s _ => by ring
+      _ = stiefelCoeff U x j * (if i = j then 1 else 0) := by
+            rw [U.h_orthonormal i j]
+  simp_rw [h_term]
+  simp [stiefelCoeff]
+
+/-- Parseval identity on the Grassmannian subspace: `‖P_U(x)‖² = ∑_j ⟨u_j, x⟩²`. -/
+theorem stiefel_project_energy {n k : ℕ} (U : StiefelFrame n k) (x : Fin n → ℝ) :
+    ∑ r : Fin n, (stiefelProject U x r) ^ 2 = ∑ j : Fin k, (stiefelCoeff U x j) ^ 2 := by
+  have h_eq : ∑ r : Fin n, (stiefelProject U x r) ^ 2 =
+      ∑ j : Fin k, stiefelCoeff U x j * stiefelCoeff U (stiefelProject U x) j := by
+    unfold stiefelCoeff
+    calc
+      ∑ r : Fin n, (stiefelProject U x r) ^ 2
+          = ∑ r : Fin n, (∑ j : Fin k, stiefelCoeff U x j * U.cols j r) *
+              stiefelProject U x r := by
+            refine Finset.sum_congr rfl fun r _ => ?_
+            unfold stiefelProject
+            ring
+      _ = ∑ j : Fin k, ∑ r : Fin n, stiefelCoeff U x j * U.cols j r * stiefelProject U x r := by
+            simp_rw [Finset.sum_mul]
+            rw [Finset.sum_comm]
+      _ = ∑ j : Fin k, stiefelCoeff U x j * ∑ r : Fin n, U.cols j r * stiefelProject U x r := by
+            refine Finset.sum_congr rfl fun j _ => ?_
+            rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun r _ => by ring
+  rw [h_eq]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [stiefel_project_idempotent_coeff U x j, sq]
 
 end Stratum.Universal.GrassmannianStiefelInvariants

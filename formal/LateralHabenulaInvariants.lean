@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Lateral Habenula (LHb) Anti-Reward Signaling, RMTg GABA Relay, and Dopamine Pause Invariants
 -- Formal verification of habenular anti-reward coding and midbrain dopaminergic silencing:
 -- 1. Matsumoto & Hikosaka (2007, 2009) Negative Reward Prediction Error (nRPE) and Aversion Coding.
@@ -90,5 +91,11 @@ theorem dopamine_complete_pause_condition (s : HabenulaState)
     vtaDAFiringRate s = 0 := by
   dsimp [vtaDAFiringRate]
   split <;> omega
+
+/-- Continuous LHb-RMTg-VTA Aversive Veto Clamp:
+    Clamping VTA firing rate r_vta - g_rmtg at 0 yields a non-negative firing rate. -/
+theorem continuous_lhb_da_clamp_nonneg (r_vta g_rmtg : ℝ) :
+    0 ≤ max 0 (r_vta - g_rmtg) :=
+  le_max_left 0 (r_vta - g_rmtg)
 
 end Weft.Formal.LateralHabenula

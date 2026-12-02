@@ -40,6 +40,7 @@ def classify_lean_file(filepath: Path) -> str:
 def main():
     parser = argparse.ArgumentParser(description="Honest Mathlib & Pure-Core Proof Integrity Audit")
     parser.add_argument("--dir", default="formal", help="Directory to audit")
+    parser.add_argument("--require-zero-pure-core", action="store_true", help="Fail if Pure_Core_Verified > 0")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent / args.dir
@@ -68,6 +69,9 @@ def main():
         f"Generic_Template_Placeholders={generic_template}, Failures={failures}"
     )
     if failures > 0:
+        sys.exit(1)
+    if args.require_zero_pure_core and pure_core > 0:
+        print(f"ERROR: Pure_Core_Verified={pure_core} > 0 with --require-zero-pure-core", file=sys.stderr)
         sys.exit(1)
 
 

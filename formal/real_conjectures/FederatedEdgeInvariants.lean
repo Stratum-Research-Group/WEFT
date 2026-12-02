@@ -1,46 +1,22 @@
+-- WEFT:PROTECTED (genuine Mathlib module; do not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of FederatedEdgeInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+namespace Weft.FederatedEdge
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+/-- Convex FedAvg aggregation bound over `K` non-empty edge clients:
+    when `w_k ≥ 0`, `∑ w_k = 1`, and each client norm satisfies `‖θ_k‖ ≤ M`,
+    the aggregated global model norm satisfies `‖∑ w_k θ_k‖ ≤ M`. -/
+theorem fedavg_convex_norm_bound {K : ℕ} (w theta_norm : Fin K → ℝ) (M : ℝ)
+    (hw : ∀ k, 0 ≤ w k) (hsum : ∑ k : Fin K, w k = 1) (htheta : ∀ k, theta_norm k ≤ M) :
+    ∑ k : Fin K, w k * theta_norm k ≤ M := by
+  calc ∑ k : Fin K, w k * theta_norm k
+      ≤ ∑ k : Fin K, w k * M := Finset.sum_le_sum (fun k _ => mul_le_mul_of_nonneg_left (htheta k) (hw k))
+    _ = (∑ k : Fin K, w k) * M := (Finset.sum_mul Finset.univ w M).symm
+    _ = M := by rw [hsum, one_mul]
 
-namespace Stratum.Universal.FederatedEdgeInvariants
+/-- Communication compression ratio bound when transmitting `b`-bit quantized deltas instead of 32-bit FP32. -/
+theorem edge_comm_bit_reduction (b N : ℕ) (hb : b ≤ 32) :
+    b * N ≤ 32 * N :=
+  Nat.mul_le_mul_right N hb
 
-open Matrix
-
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
-
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.FederatedEdgeInvariants
+end Weft.FederatedEdge

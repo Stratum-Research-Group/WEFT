@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of AdicHuberInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Huber adic-ring valuations:
+  ultrametric strong triangle inequality, additive commutativity, two-layer
+  residual ultrametric bounds, and power-boundedness stability `|a| ≤ 1 → |a^k| ≤ 1`.
 -/
 
 namespace Stratum.Universal.AdicHuberInvariants
 
-open Matrix
+/-- Multiplicative ultrametric Huber valuation on `ℤ`. -/
+structure HuberRingValuation where
+  v : ℤ → ℝ
+  h_nonneg : ∀ x, 0 ≤ v x
+  h_one : v 1 = 1
+  h_ultra : ∀ x y, v (x + y) ≤ max (v x) (v y)
+  h_mul : ∀ x y, v (x * y) = v x * v y
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Strong ultrametric triangle inequality `v(x + y) ≤ max (v x) (v y)`. -/
+theorem ultrametric_strong_triangle (H : HuberRingValuation) (x y : ℤ) :
+    H.v (x + y) ≤ max (H.v x) (H.v y) :=
+  H.h_ultra x y
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Valuation invariance under additive commutativity `v(x + y) = v(y + x)`. -/
+theorem ultrametric_add_comm (H : HuberRingValuation) (x y : ℤ) :
+    H.v (x + y) = H.v (y + x) := by
+  rw [add_comm]
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Two-layer residual perturbation stays bounded by the maximum of signal and residuals. -/
+theorem two_layer_residual_bounded (H : HuberRingValuation) (x e₁ e₂ : ℤ) :
+    H.v (x + e₁ + e₂) ≤ max (H.v x) (max (H.v e₁) (H.v e₂)) := by
+  calc
+    H.v (x + e₁ + e₂) ≤ max (H.v (x + e₁)) (H.v e₂) := H.h_ultra (x + e₁) e₂
+    _ ≤ max (max (H.v x) (H.v e₁)) (H.v e₂) := max_le_max_right _ (H.h_ultra x e₁)
+    _ = max (H.v x) (max (H.v e₁) (H.v e₂)) := max_assoc _ _ _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Power-bounded elements (`v(a) ≤ 1`) remain bounded by `1` for all powers `a^k`. -/
+theorem power_bounded_stable (H : HuberRingValuation) (a : ℤ) (ha : H.v a ≤ 1) (k : ℕ) :
+    H.v (a ^ k) ≤ 1 := by
+  induction k with
+  | zero =>
+    simp [H.h_one]
+  | succ k ih =>
+    rw [pow_succ, H.h_mul]
+    exact mul_le_one₀ ih (H.h_nonneg a) ha
 
 end Stratum.Universal.AdicHuberInvariants

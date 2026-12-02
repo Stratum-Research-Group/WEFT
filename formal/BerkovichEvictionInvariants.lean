@@ -4,43 +4,70 @@ import Mathlib
   # Formal Verification of BerkovichEvictionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Berkovich ultrametric tree eviction:
+  non-negativity of evicted cache weight, total weight conservation bound,
+  monotonicity of eviction in the radius threshold `r`, and ultrametric ball nesting.
 -/
 
 namespace Stratum.Universal.BerkovichEvictionInvariants
 
-open Matrix
+/-- Node in a Berkovich ultrametric KV-cache tree with radius and importance weight. -/
+structure BerkovichNode where
+  radius : ℝ
+  weight : ℝ
+  h_r : 0 ≤ radius
+  h_w : 0 ≤ weight
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Ultrametric closed ball membership predicate `dist ≤ centerRadius`. -/
+noncomputable def ultrametricBallContains (centerRadius nodeDist : ℝ) : Bool :=
+  @decide (nodeDist ≤ centerRadius) (Classical.propDecidable _)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Total weight of nodes evicted below radius threshold `r`. -/
+noncomputable def evictedWeight {n : ℕ} (r : ℝ) (nodes : Fin n → BerkovichNode) : ℝ :=
+  ∑ i : Fin n,
+    if @decide ((nodes i).radius < r) (Classical.propDecidable _) then (nodes i).weight else 0
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Total weight across all `n` nodes in the Berkovich cache. -/
+def totalBerkovichWeight {n : ℕ} (nodes : Fin n → BerkovichNode) : ℝ :=
+  ∑ i : Fin n, (nodes i).weight
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Evicted cache weight is always non-negative. -/
+theorem evictedWeight_nonneg {n : ℕ} (r : ℝ) (nodes : Fin n → BerkovichNode) :
+    0 ≤ evictedWeight r nodes := by
+  unfold evictedWeight
+  refine Finset.sum_nonneg fun i _ => ?_
+  split_ifs
+  · exact (nodes i).h_w
+  · exact le_rfl
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Evicted weight never exceeds total Berkovich cache weight. -/
+theorem evictedWeight_le_total {n : ℕ} (r : ℝ) (nodes : Fin n → BerkovichNode) :
+    evictedWeight r nodes ≤ totalBerkovichWeight nodes := by
+  unfold evictedWeight totalBerkovichWeight
+  refine Finset.sum_le_sum fun i _ => ?_
+  split_ifs
+  · exact le_rfl
+  · exact (nodes i).h_w
+
+/-- Increasing the eviction radius threshold (`r₁ ≤ r₂`) never decreases evicted weight. -/
+theorem evictedWeight_monotone {n : ℕ} {r₁ r₂ : ℝ} (hr : r₁ ≤ r₂)
+    (nodes : Fin n → BerkovichNode) :
+    evictedWeight r₁ nodes ≤ evictedWeight r₂ nodes := by
+  unfold evictedWeight
+  refine Finset.sum_le_sum fun i _ => ?_
+  split_ifs with h1 h2 h2
+  · exact le_rfl
+  · simp only [decide_eq_true_eq] at h1 h2
+    exact absurd (lt_of_lt_of_le h1 hr) h2
+  · exact (nodes i).h_w
+  · exact le_rfl
+
+/-- Ultrametric closed balls are nested: `r₁ ≤ r₂` implies `B(x, r₁) ⊆ B(x, r₂)`. -/
+theorem ultrametric_ball_nesting {r₁ r₂ d : ℝ} (hr : r₁ ≤ r₂)
+    (h_in : ultrametricBallContains r₁ d = true) :
+    ultrametricBallContains r₂ d = true := by
+  unfold ultrametricBallContains at h_in ⊢
+  simp only [decide_eq_true_eq] at h_in ⊢
+  exact le_trans h_in hr
 
 end Stratum.Universal.BerkovichEvictionInvariants

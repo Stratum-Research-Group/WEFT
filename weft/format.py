@@ -119,6 +119,62 @@ def _try_triton_subbit_forward(
             tl.store(out_ptr + m_offs, val, mask=m_mask)
 
         @triton.jit
+        def _subbit_v_gemv_2path_kernel(
+            x_ptr, g0_ptr, v0_ptr, l0_ptr, g1_ptr, v1_ptr, l1_ptr, z_ptr,
+            K_in, R, W, SPLIT_K: tl.constexpr, BLOCK_K: tl.constexpr,
+        ):
+            p_idx = tl.program_id(0)
+            w_idx = tl.program_id(1)
+            sk = tl.program_id(2)
+            bits = tl.arange(0, 32)
+            r_offs = w_idx * 32 + bits
+            r_mask = r_offs < R
+            g_ptr = g0_ptr if p_idx == 0 else g1_ptr
+            v_ptr = v0_ptr if p_idx == 0 else v1_ptr
+            l_ptr = l0_ptr if p_idx == 0 else l1_ptr
+            l_val = tl.load(l_ptr + r_offs, mask=r_mask, other=0.0).to(tl.float32)
+            chunk = tl.cdiv(K_in, SPLIT_K)
+            k_start = sk * chunk
+            k_end = tl.minimum(k_start + chunk, K_in)
+            acc = tl.zeros((32,), dtype=tl.float32)
+            for k_base in range(k_start, k_end, BLOCK_K):
+                k_offs = k_base + tl.arange(0, BLOCK_K)
+                k_mask = k_offs < k_end
+                xv = tl.load(x_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                gv = tl.load(g_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                xg = xv * gv
+                vw = tl.load(v_ptr + k_offs * W + w_idx, mask=k_mask, other=0).to(tl.int32)
+                ubits = ((vw[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0
+                acc += tl.sum(xg[:, None] * ubits, axis=0)
+            tl.atomic_add(z_ptr + p_idx * R + r_offs, acc * l_val, mask=r_mask)
+
+        @triton.jit
+        def _subbit_u_gemv_2path_kernel(
+            z_ptr, u0_ptr, h0_ptr, u1_ptr, h1_ptr, out_ptr,
+            M, R, W, BLOCK_M: tl.constexpr,
+        ):
+            m_blk = tl.program_id(0)
+            m_offs = m_blk * BLOCK_M + tl.arange(0, BLOCK_M)
+            m_mask = m_offs < M
+            bits = tl.arange(0, 32)
+            acc0 = tl.zeros((BLOCK_M,), dtype=tl.float32)
+            acc1 = tl.zeros((BLOCK_M,), dtype=tl.float32)
+            for w_idx in range(0, W):
+                r_offs = w_idx * 32 + bits
+                r_mask = r_offs < R
+                zv0 = tl.load(z_ptr + r_offs, mask=r_mask, other=0.0).to(tl.float32)
+                zv1 = tl.load(z_ptr + R + r_offs, mask=r_mask, other=0.0).to(tl.float32)
+                uw0 = tl.load(u0_ptr + m_offs * W + w_idx, mask=m_mask, other=0).to(tl.int32)
+                uw1 = tl.load(u1_ptr + m_offs * W + w_idx, mask=m_mask, other=0).to(tl.int32)
+                ub0 = tl.where(r_mask[None, :], ((uw0[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0, 0.0)
+                ub1 = tl.where(r_mask[None, :], ((uw1[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0, 0.0)
+                acc0 += tl.sum(ub0 * zv0[None, :], axis=1)
+                acc1 += tl.sum(ub1 * zv1[None, :], axis=1)
+            hv0 = tl.load(h0_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+            hv1 = tl.load(h1_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+            tl.store(out_ptr + m_offs, acc0 * hv0 + acc1 * hv1, mask=m_mask)
+
+        @triton.jit
         def _subbit_v_gemm_kernel(
             x_ptr, g_ptr, v_ptr, l_ptr, z_ptr,
             B, K_in, R, W, BLOCK_B: tl.constexpr, BLOCK_K: tl.constexpr,
@@ -176,6 +232,8 @@ def _try_triton_subbit_forward(
 
         _try_triton_subbit_forward._v_gemv = _subbit_v_gemv_kernel
         _try_triton_subbit_forward._u_gemv = _subbit_u_gemv_kernel
+        _try_triton_subbit_forward._v_gemv_2p = _subbit_v_gemv_2path_kernel
+        _try_triton_subbit_forward._u_gemv_2p = _subbit_u_gemv_2path_kernel
         _try_triton_subbit_forward._v_gemm = _subbit_v_gemm_kernel
         _try_triton_subbit_forward._u_gemm = _subbit_u_gemm_kernel
 
@@ -183,6 +241,39 @@ def _try_triton_subbit_forward(
     W = (rank + 31) // 32
     xc = x_2d.contiguous()
     out = torch.empty((B, out_features), device=x_2d.device, dtype=torch.float32)
+    if B == 1 and num_paths == 2:
+        z_cache = getattr(_try_triton_subbit_forward, "_z_cache", None)
+        if z_cache is None:
+            z_cache = {}
+            _try_triton_subbit_forward._z_cache = z_cache
+        z_key = (str(x_2d.device), rank, 2)
+        z2 = z_cache.get(z_key)
+        if z2 is None:
+            z2 = torch.empty((2, rank), device=x_2d.device, dtype=torch.float32)
+            z_cache[z_key] = z2
+        z2.zero_()
+        up0 = u_packed[0] if u_packed[0].is_contiguous() else u_packed[0].contiguous()
+        vp0 = v_packed[0] if v_packed[0].is_contiguous() else v_packed[0].contiguous()
+        gp0 = scale_g[0] if scale_g[0].is_contiguous() else scale_g[0].contiguous()
+        lp0 = scale_l[0] if scale_l[0].is_contiguous() else scale_l[0].contiguous()
+        hp0 = scale_h[0] if scale_h[0].is_contiguous() else scale_h[0].contiguous()
+        up1 = u_packed[1] if u_packed[1].is_contiguous() else u_packed[1].contiguous()
+        vp1 = v_packed[1] if v_packed[1].is_contiguous() else v_packed[1].contiguous()
+        gp1 = scale_g[1] if scale_g[1].is_contiguous() else scale_g[1].contiguous()
+        lp1 = scale_l[1] if scale_l[1].is_contiguous() else scale_l[1].contiguous()
+        hp1 = scale_h[1] if scale_h[1].is_contiguous() else scale_h[1].contiguous()
+        SPLIT_K = 16
+        _try_triton_subbit_forward._v_gemv_2p[(2, W, SPLIT_K)](
+            xc, gp0, vp0, lp0, gp1, vp1, lp1, z2,
+            in_features, rank, W, SPLIT_K=SPLIT_K, BLOCK_K=64,
+        )
+        _try_triton_subbit_forward._u_gemv_2p[(triton.cdiv(out_features, 64),)](
+            z2, up0, hp0, up1, hp1, out,
+            out_features, rank, W, BLOCK_M=64,
+        )
+        if bias is not None:
+            out = out + bias.float().unsqueeze(0)
+        return out
     if B == 1:
         z_cache = getattr(_try_triton_subbit_forward, "_z_cache", None)
         if z_cache is None:

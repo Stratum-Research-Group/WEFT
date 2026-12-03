@@ -206,12 +206,13 @@ def _get_rope_cos_sin(
     max_pos = max(512, needed_len)
     if cached is not None:
         max_pos = max(max_pos, cached[0].shape[0] * 2)
-    inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device, dtype=torch.float32) / dim))
-    t = torch.arange(0, max_pos, device=device, dtype=torch.float32)
-    freqs = torch.outer(t, inv_freq)
-    emb = torch.cat((freqs, freqs), dim=-1)
-    cos_t = emb.cos().to(dtype)
-    sin_t = emb.sin().to(dtype)
+    with torch.inference_mode(False), torch.no_grad():
+        inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device, dtype=torch.float32) / dim))
+        t = torch.arange(0, max_pos, device=device, dtype=torch.float32)
+        freqs = torch.outer(t, inv_freq)
+        emb = torch.cat((freqs, freqs), dim=-1)
+        cos_t = emb.cos().to(dtype)
+        sin_t = emb.sin().to(dtype)
     _ROPE_TABLE_CACHE[key] = (cos_t, sin_t)
     return cos_t, sin_t
 
@@ -516,6 +517,7 @@ class UniversalSubBitModel(nn.Module):
         input_ids: torch.Tensor,
         kv_cache: Optional[Dict[int, Tuple[torch.Tensor, torch.Tensor]]] = None,
         trace: Optional[Dict[str, torch.Tensor]] = None,
+        last_only: bool = False,
     ) -> Tuple[torch.Tensor, Dict[int, Tuple[torch.Tensor, torch.Tensor]]]:
         """
         Complete multi-layer forward pass with causal attention, RoPE, config-driven
@@ -602,6 +604,8 @@ class UniversalSubBitModel(nn.Module):
             if trace is not None:
                 trace[f"layer{l}.out"] = h.detach().clone()
 
+        if last_only and trace is None and h.shape[1] > 1:
+            h = h[:, -1:, :]
         h = self._norm_w(h, self.get_dense("model.norm.weight"), eps, norm_offset)
         if trace is not None:
             trace["final_norm"] = h.detach().clone()
@@ -768,7 +772,7 @@ class UniversalSubBitModel(nn.Module):
         if max_new_tokens <= 0:
             return input_ids.clone()
         curr_ids = input_ids.clone()
-        logits, kv_cache = self.forward(curr_ids, kv_cache=None)
+        logits, kv_cache = self.forward(curr_ids, kv_cache=None, last_only=True)
         next_id = torch.argmax(logits[:, -1, :], dim=-1, keepdim=True)
         curr_ids = torch.cat([curr_ids, next_id], dim=-1)
         if max_new_tokens == 1:

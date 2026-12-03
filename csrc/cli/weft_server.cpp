@@ -9,12 +9,20 @@
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <atomic>
+#include <csignal>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <netinet/in.h>
 #include <unistd.h>
 #include <cerrno>
 #include <charconv>
+
+static std::atomic<bool> g_server_running{true};
+static void weft_signal_handler(int) {
+    g_server_running.store(false, std::memory_order_relaxed);
+}
 
 static inline bool weft_send_all(int fd, const char* data, size_t len) {
     size_t sent = 0;
@@ -245,12 +253,24 @@ int main(int argc, char* argv[]) {
     }
 
     listen(server_fd, 64);
+    std::signal(SIGINT, weft_signal_handler);
+    std::signal(SIGTERM, weft_signal_handler);
     std::cout << "[SERVER] Native C++ Server listening on http://127.0.0.1:" << port << std::endl;
     std::cout << "[SERVER] Ready for OpenAI-compatible /v1/chat/completions requests" << std::endl;
 
-    while (true) {
+    while (g_server_running.load(std::memory_order_relaxed)) {
+        struct pollfd pfd{server_fd, POLLIN, 0};
+        int pr = poll(&pfd, 1, 250);
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (pr == 0) continue;
         int client_socket = accept(server_fd, nullptr, nullptr);
-        if (client_socket < 0) break;
+        if (client_socket < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
 
         worker_pool.enqueue([client_socket, mmapped_weights, d_model, &loaded_adapters, &adapters_mtx]() {
         struct timeval tv{};

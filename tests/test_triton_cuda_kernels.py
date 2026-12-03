@@ -160,6 +160,12 @@ def test_serve_any_cudagraph_parity(tmp_path):
     assert torch.equal(out_eager2, out_graph2)
     assert len(m._cuda_graph_cache) == 1
 
+    # Verify last_only=True matches full prefill logits[:, -1:, :]
+    logits_full, _ = m.forward(ids2, kv_cache=None, last_only=False)
+    logits_last, _ = m.forward(ids2, kv_cache=None, last_only=True)
+    assert logits_last.shape == (1, 1, 128)
+    assert torch.allclose(logits_full[:, -1:, :], logits_last, atol=1e-4)
+
 
 @requires_cuda_triton
 def test_leech24_chunked_nearest_golay():

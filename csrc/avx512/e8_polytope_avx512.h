@@ -99,6 +99,71 @@ inline void e8_polytope_linear_forward(
         x_scaled[i] = x_in[i] * scale_g[i];
     }
 
+#if defined(__AVX512F__)
+    const int64_t d_even = (d_out / 2) * 2;
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static) if (d_out * num_blocks >= 4096)
+#endif
+    for (int64_t o = 0; o < d_even; o += 2) {
+        const int8_t* q_row0 = q_int8 + o * padded_in;
+        const int8_t* q_row1 = q_row0 + padded_in;
+        const float* bs_row0 = block_scale + o * num_blocks;
+        const float* bs_row1 = bs_row0 + num_blocks;
+        int64_t b = 0;
+        __m512 vacc0 = _mm512_setzero_ps();
+        __m512 vacc1 = _mm512_setzero_ps();
+        const __m512 half = _mm512_set1_ps(0.5f);
+        for (; b + 2 <= num_blocks; b += 2) {
+            __m512 xv = _mm512_loadu_ps(x_scaled.data() + b * 8);
+            __m512 qf0 = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_cvtepi8_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q_row0 + b * 8)))), half);
+            __m512 qf1 = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_cvtepi8_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q_row1 + b * 8)))), half);
+            __m512 vb0 = _mm512_mask_blend_ps(0xFF00u, _mm512_set1_ps(bs_row0[b]), _mm512_set1_ps(bs_row0[b + 1]));
+            __m512 vb1 = _mm512_mask_blend_ps(0xFF00u, _mm512_set1_ps(bs_row1[b]), _mm512_set1_ps(bs_row1[b + 1]));
+            vacc0 = _mm512_fmadd_ps(_mm512_mul_ps(qf0, vb0), xv, vacc0);
+            vacc1 = _mm512_fmadd_ps(_mm512_mul_ps(qf1, vb1), xv, vacc1);
+        }
+        float row_acc0 = _mm512_reduce_add_ps(vacc0);
+        float row_acc1 = _mm512_reduce_add_ps(vacc1);
+        for (; b < num_blocks; ++b) {
+            float bsum0 = 0.0f, bsum1 = 0.0f;
+            for (int k = 0; k < 8; ++k) {
+                float xk = x_scaled[b * 8 + k];
+                bsum0 += 0.5f * static_cast<float>(q_row0[b * 8 + k]) * xk;
+                bsum1 += 0.5f * static_cast<float>(q_row1[b * 8 + k]) * xk;
+            }
+            row_acc0 += bsum0 * bs_row0[b];
+            row_acc1 += bsum1 * bs_row1[b];
+        }
+        float val0 = row_acc0 * scale_h[o];
+        float val1 = row_acc1 * scale_h[o + 1];
+        if (bias_opt) { val0 += bias_opt[o]; val1 += bias_opt[o + 1]; }
+        y_out[o] = val0;
+        y_out[o + 1] = val1;
+    }
+    if (d_even < d_out) {
+        int64_t o = d_even;
+        const int8_t* q_row = q_int8 + o * padded_in;
+        const float* bs_row = block_scale + o * num_blocks;
+        int64_t b = 0;
+        __m512 vacc = _mm512_setzero_ps();
+        const __m512 half = _mm512_set1_ps(0.5f);
+        for (; b + 2 <= num_blocks; b += 2) {
+            __m512 xv = _mm512_loadu_ps(x_scaled.data() + b * 8);
+            __m512 qf = _mm512_mul_ps(_mm512_cvtepi32_ps(_mm512_cvtepi8_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(q_row + b * 8)))), half);
+            __m512 vb = _mm512_mask_blend_ps(0xFF00u, _mm512_set1_ps(bs_row[b]), _mm512_set1_ps(bs_row[b + 1]));
+            vacc = _mm512_fmadd_ps(_mm512_mul_ps(qf, vb), xv, vacc);
+        }
+        float row_acc = _mm512_reduce_add_ps(vacc);
+        for (; b < num_blocks; ++b) {
+            float bsum = 0.0f;
+            for (int k = 0; k < 8; ++k) bsum += 0.5f * static_cast<float>(q_row[b * 8 + k]) * x_scaled[b * 8 + k];
+            row_acc += bsum * bs_row[b];
+        }
+        float val = row_acc * scale_h[o];
+        if (bias_opt) val += bias_opt[o];
+        y_out[o] = val;
+    }
+#else
 #if defined(_OPENMP)
 #pragma omp parallel for schedule(static) if (d_out * num_blocks >= 4096)
 #endif
@@ -106,35 +171,6 @@ inline void e8_polytope_linear_forward(
         const int8_t* q_row = q_int8 + o * padded_in;
         const float* bs_row = block_scale + o * num_blocks;
         float row_acc = 0.0f;
-
-#if defined(__AVX512F__)
-        int64_t b = 0;
-        __m512 vacc = _mm512_setzero_ps();
-        const __m512 half = _mm512_set1_ps(0.5f);
-        for (; b + 2 <= num_blocks; b += 2) {
-            __m128i qi8 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(q_row + b * 8));
-            __m512i qi32 = _mm512_cvtepi8_epi32(qi8);
-            __m512 qf = _mm512_mul_ps(_mm512_cvtepi32_ps(qi32), half);
-            __m512 xv = _mm512_loadu_ps(x_scaled.data() + b * 8);
-            alignas(64) float bscales[16];
-            float bs0 = bs_row[b];
-            float bs1 = bs_row[b + 1];
-            for (int k = 0; k < 8; ++k) {
-                bscales[k] = bs0;
-                bscales[k + 8] = bs1;
-            }
-            __m512 vb = _mm512_load_ps(bscales);
-            vacc = _mm512_fmadd_ps(_mm512_mul_ps(qf, vb), xv, vacc);
-        }
-        row_acc = _mm512_reduce_add_ps(vacc);
-        for (; b < num_blocks; ++b) {
-            float bsum = 0.0f;
-            for (int k = 0; k < 8; ++k) {
-                bsum += 0.5f * static_cast<float>(q_row[b * 8 + k]) * x_scaled[b * 8 + k];
-            }
-            row_acc += bsum * bs_row[b];
-        }
-#else
         for (int64_t b = 0; b < num_blocks; ++b) {
             float bsum = 0.0f;
             for (int k = 0; k < 8; ++k) {
@@ -142,11 +178,11 @@ inline void e8_polytope_linear_forward(
             }
             row_acc += bsum * bs_row[b];
         }
-#endif
         float val = row_acc * scale_h[o];
         if (bias_opt) val += bias_opt[o];
         y_out[o] = val;
     }
+#endif
 }
 
 /**

@@ -1246,7 +1246,7 @@ def _try_triton_e8_packed_gemv(
         if not hasattr(_try_triton_e8_packed_gemv, "_kernel_u8_rowtiled"):
             @triton.jit
             def _e8_packed_u8_gemv_rowtiled_kernel(
-                x_ptr, p_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, out_ptr,
+                x_ptr, p_u32_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, out_ptr,
                 M, K_in, num_blocks, ng, bs_cols,
                 BLOCK_M: tl.constexpr, BLOCK_BLK: tl.constexpr, IS_U4: tl.constexpr,
             ):
@@ -1254,27 +1254,19 @@ def _try_triton_e8_packed_gemv(
                 m_offs = pid * BLOCK_M + tl.arange(0, BLOCK_M)
                 m_mask = m_offs < M
                 acc = tl.zeros((BLOCK_M,), dtype=tl.float32)
-                p_sub = tl.arange(0, 4)
+                c8 = tl.arange(0, 8)
+                nib_shifts = c8 * 4
                 for blk_base in range(0, num_blocks, BLOCK_BLK):
                     blk_offs = blk_base + tl.arange(0, BLOCK_BLK)
                     blk_mask = blk_offs < num_blocks
-                    k0_offs = blk_offs[:, None] * 8 + p_sub[None, :] * 2
-                    k1_offs = k0_offs + 1
-                    m0 = (k0_offs < K_in) & blk_mask[:, None]
-                    m1 = (k1_offs < K_in) & blk_mask[:, None]
-                    xs0 = tl.load(x_ptr + k0_offs, mask=m0, other=0.0).to(tl.float32) * tl.load(sg_ptr + k0_offs, mask=m0, other=0.0).to(tl.float32)
-                    xs1 = tl.load(x_ptr + k1_offs, mask=m1, other=0.0).to(tl.float32) * tl.load(sg_ptr + k1_offs, mask=m1, other=0.0).to(tl.float32)
+                    k_offs = blk_offs[:, None] * 8 + c8[None, :]
+                    km = (k_offs < K_in) & blk_mask[:, None]
+                    xs = tl.load(x_ptr + k_offs, mask=km, other=0.0).to(tl.float32) * tl.load(sg_ptr + k_offs, mask=km, other=0.0).to(tl.float32)
 
-                    pb_offs = m_offs[:, None, None] * (num_blocks * 4) + blk_offs[None, :, None] * 4 + p_sub[None, None, :]
-                    pb_mask = m_mask[:, None, None] & blk_mask[None, :, None]
-                    bval = tl.load(p_ptr + pb_offs, mask=pb_mask, other=0).to(tl.int32)
-                    lo = ((bval & 0x0F) << 28) >> 28
-                    hi = (((bval >> 4) & 0x0F) << 28) >> 28
-                    blk_dots = tl.sum(
-                        (lo.to(tl.float32) * xs0[None, :, :] + hi.to(tl.float32) * xs1[None, :, :]) * 0.5,
-                        axis=2,
-                    )
                     rb_mask = m_mask[:, None] & blk_mask[None, :]
+                    p_words = tl.load(p_u32_ptr + m_offs[:, None] * num_blocks + blk_offs[None, :], mask=rb_mask, other=0).to(tl.int32)
+                    nibs = (((p_words[:, :, None] >> nib_shifts[None, None, :]) & 0x0F) << 28) >> 28
+                    blk_dots = tl.sum(nibs.to(tl.float32) * xs[None, :, :] * 0.5, axis=2)
                     if IS_U4:
                         bs_offs = m_offs[:, None] * bs_cols + (blk_offs[None, :] // 2)
                         bs_byte = tl.load(bs_ptr + bs_offs, mask=rb_mask, other=0).to(tl.int32)
@@ -1350,13 +1342,14 @@ def _try_triton_e8_packed_gemv(
         shc = scale_h if scale_h.is_contiguous() else scale_h.contiguous()
         sgc = scale_g if scale_g.is_contiguous() else scale_g.contiguous()
         y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
+        pc_u32 = pc.view(torch.int32)
         if batch == 1:
             BLOCK_M = 32
             BLOCK_BLK = 8
             grid = (triton.cdiv(out_features, BLOCK_M),)
             _try_triton_e8_packed_gemv._kernel_u8_rowtiled[grid](
                 xc,
-                pc,
+                pc_u32,
                 bs_flat,
                 ssc,
                 shc,
@@ -1375,7 +1368,6 @@ def _try_triton_e8_packed_gemv(
             BLOCK_B = 16
             BLOCK_M = 16
             grid = (triton.cdiv(batch, BLOCK_B), triton.cdiv(out_features, BLOCK_M))
-            pc_u32 = pc.view(torch.int32)
             _try_triton_e8_packed_gemv._kernel_u8_tiled[grid](
                 xc,
                 pc_u32,

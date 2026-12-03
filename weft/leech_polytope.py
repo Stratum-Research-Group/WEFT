@@ -230,12 +230,14 @@ class Leech24PolytopeLinear(nn.Module):
         if (
             not torch.is_grad_enabled()
             and x.device.type == "cuda"
-            and x.ndim == 2
-            and x.shape[0] >= 1
+            and x.ndim >= 2
+            and x.numel() > 0
             and self.packed_leech_points is not None
         ):
+            orig_prefix = x.shape[:-1]
+            x_2d = x if x.ndim == 2 else x.reshape(-1, x.shape[-1])
             y_triton = _try_triton_leech24_packed_gemm(
-                x,
+                x_2d,
                 self.packed_leech_points,
                 self.block_scale if self.bs_u8 is None else self.bs_u8,
                 self.scale_h,
@@ -256,7 +258,7 @@ class Leech24PolytopeLinear(nn.Module):
                     ebs = getattr(self, self.extra_bs_u8[idx])
                     ess = getattr(self, self.extra_super_scale[idx])
                     y_ex = _try_triton_leech24_packed_gemm(
-                        x,
+                        x_2d,
                         ep,
                         self.extra_block_scale[idx] if ebs is None else ebs,
                         self.extra_scale_h[idx],
@@ -273,7 +275,7 @@ class Leech24PolytopeLinear(nn.Module):
                         break
                     y_triton = y_triton + y_ex
                 if y_triton is not None:
-                    return y_triton
+                    return y_triton if x.ndim == 2 else y_triton.reshape(*orig_prefix, self.out_features)
         if (
             self.num_shells == 1
             and not torch.is_grad_enabled()

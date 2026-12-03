@@ -160,12 +160,12 @@ def convert_checkpoint(
     print(f"Conversion complete in {duration:.2f}s. Saved to {output_path}.")
 
 
-def benchmark_model(weft_path: str):
+def benchmark_model(weft_path: str, verify_checksum: bool = True):
     if not os.path.exists(weft_path):
         print(f"Error: Model not found: {weft_path}")
         sys.exit(1)
 
-    container = WeftModelContainer.load(weft_path)
+    container = WeftModelContainer.load(weft_path, verify_checksum=verify_checksum)
     total_layers = len(container.tensors) + len(container.e8_layers)
     print(f"Benchmarking inference latency on {total_layers} layers from {weft_path}...")
 
@@ -188,13 +188,13 @@ def benchmark_model(weft_path: str):
         print(f"CPU Forward Latency (mean across sample layers): {sum(times_cpu) / len(times_cpu):.3f} ms / projection")
 
 
-def chat_interactive(weft_path: str, device: str = "cpu", packed_runtime: bool = False):
+def chat_interactive(weft_path: str, device: str = "cpu", packed_runtime: bool = False, verify_checksum: bool = True):
     if not os.path.exists(weft_path):
         print(f"Error: Model not found: {weft_path}")
         sys.exit(1)
 
     print(f"Loading {weft_path} onto {device} (packed_runtime={packed_runtime})...")
-    container = WeftModelContainer.load(weft_path, keep_packed_embeddings=packed_runtime)
+    container = WeftModelContainer.load(weft_path, keep_packed_embeddings=packed_runtime, verify_checksum=verify_checksum)
     print(f"Model loaded successfully ({len(container.tensors)} sub-bit layers active).")
     print("=" * 60)
     print("  WEFT SUB-BIT INTERACTIVE TERMINAL (Type 'exit' to quit)")
@@ -238,13 +238,13 @@ def chat_interactive(weft_path: str, device: str = "cpu", packed_runtime: bool =
             break
 
 
-def evaluate_model(weft_path: str, num_samples: int = 10):
+def evaluate_model(weft_path: str, num_samples: int = 10, verify_checksum: bool = True):
     if not os.path.exists(weft_path):
         print(f"Error: Model not found: {weft_path}")
         sys.exit(1)
 
     print(f"Loading {weft_path} for perplexity and cross-entropy evaluation...")
-    container = WeftModelContainer.load(weft_path)
+    container = WeftModelContainer.load(weft_path, verify_checksum=verify_checksum)
     
     losses = []
     cos_sims = []
@@ -321,17 +321,20 @@ def main():
     # Bench
     bench_parser = subparsers.add_parser("bench", help="Benchmark .weft model inference")
     bench_parser.add_argument("model_path", type=str, help="Path to .weft file")
+    bench_parser.add_argument("--no-verify-checksum", action="store_true", help="Skip CRC32 check and mmap payload for faster load")
 
     # Chat
     chat_parser = subparsers.add_parser("chat", help="Interactive terminal chat with .weft model")
     chat_parser.add_argument("--model", "-m", type=str, required=True, help="Path to .weft model")
     chat_parser.add_argument("--device", "-d", type=str, default="cuda" if torch.cuda.is_available() else "cpu", help="Device (cuda or cpu)")
     chat_parser.add_argument("--packed-runtime", action="store_true", help="Keep int4/u8/embedding weights packed at runtime")
+    chat_parser.add_argument("--no-verify-checksum", action="store_true", help="Skip CRC32 check and mmap payload for faster load")
 
     # Eval
     eval_parser = subparsers.add_parser("eval", help="Evaluate .weft model perplexity and loss")
     eval_parser.add_argument("--model", "-m", type=str, required=True, help="Path to .weft model")
     eval_parser.add_argument("--samples", "-s", type=int, default=10, help="Number of layers to sample")
+    eval_parser.add_argument("--no-verify-checksum", action="store_true", help="Skip CRC32 check and mmap payload for faster load")
 
     # Sync-HF
     sync_parser = subparsers.add_parser("sync-hf", help="Synchronize model fleet to Hugging Face Hub")
@@ -369,11 +372,11 @@ def main():
             compress_entropy=args.compress_entropy,
         )
     elif args.command == "bench":
-        benchmark_model(args.model_path)
+        benchmark_model(args.model_path, verify_checksum=not args.no_verify_checksum)
     elif args.command == "chat":
-        chat_interactive(args.model, args.device, packed_runtime=args.packed_runtime)
+        chat_interactive(args.model, args.device, packed_runtime=args.packed_runtime, verify_checksum=not args.no_verify_checksum)
     elif args.command == "eval":
-        evaluate_model(args.model, args.samples)
+        evaluate_model(args.model, args.samples, verify_checksum=not args.no_verify_checksum)
     elif args.command == "sync-hf":
         import subprocess
         dry_flag = "--dry-run" if args.dry_run else ""

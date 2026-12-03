@@ -1025,6 +1025,7 @@ class WeftModelContainer:
 
             if verify_checksum:
                 raw_payload = f.read()
+                base_off = 0
                 if minor >= 1:
                     actual = zlib.crc32(raw_payload) & 0xFFFFFFFF
                     if actual != checksum:
@@ -1033,7 +1034,8 @@ class WeftModelContainer:
                         )
             else:
                 mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
-                raw_payload = memoryview(mm)[payload_start:]
+                raw_payload = mm
+                base_off = payload_start
 
             container = cls(metadata=metadata)
 
@@ -1064,7 +1066,7 @@ class WeftModelContainer:
                 if max_w > 1:
                     def _decomp(span: tuple[int, int]) -> tuple[tuple[int, int], bytearray]:
                         off, ln = span
-                        return span, bytearray(zlib.decompress(raw_payload[off: off + ln]))
+                        return span, bytearray(zlib.decompress(raw_payload[base_off + off: base_off + off + ln]))
 
                     with ThreadPoolExecutor(max_workers=max_w) as pool:
                         for span, raw_b in pool.map(_decomp, comp_tasks):
@@ -1074,13 +1076,13 @@ class WeftModelContainer:
                 span = (info["offset"], info["length"])
                 if span in decompressed_cache:
                     return decompressed_cache[span]
-                chunk = raw_payload[span[0]: span[0] + span[1]]
+                chunk = raw_payload[base_off + span[0]: base_off + span[0] + span[1]]
                 return bytearray(zlib.decompress(chunk)) if info.get("compressed") else chunk
 
             for entry in table:
                 name = entry["name"]
                 if entry.get("kind") == "dense":
-                    chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
+                    chunk = raw_payload[base_off + entry["offset"]: base_off + entry["offset"] + entry["length"]]
                     container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
                     continue
                 if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
@@ -1100,7 +1102,7 @@ class WeftModelContainer:
                     bias_data = None
                     if entry.get("has_bias"):
                         b_info = entry["bias_info"]
-                        chunk = raw_payload[b_info["offset"]: b_info["offset"] + b_info["length"]]
+                        chunk = raw_payload[base_off + b_info["offset"]: base_off + b_info["offset"] + b_info["length"]]
                         bias_data = np.frombuffer(chunk, dtype=np.dtype(b_info["dtype"])).reshape(b_info["shape"]).copy()
                     container.e8_layers[name] = {
                         "kind": entry.get("kind", "e8_polytope"),
@@ -1129,7 +1131,7 @@ class WeftModelContainer:
                     path_dict = {}
                     for key in ["u_packed", "v_packed", "scale_h", "scale_l", "scale_g"]:
                         info = p_info[key]
-                        chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
+                        chunk = raw_payload[base_off + info["offset"]: base_off + info["offset"] + info["length"]]
                         if info["compressed"]:
                             chunk = zlib.decompress(chunk)
                         arr = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
@@ -1139,7 +1141,7 @@ class WeftModelContainer:
                 bias_data = None
                 if entry["has_bias"]:
                     b_info = entry["bias_info"]
-                    chunk = raw_payload[b_info["offset"]: b_info["offset"] + b_info["length"]]
+                    chunk = raw_payload[base_off + b_info["offset"]: base_off + b_info["offset"] + b_info["length"]]
                     bias_data = np.frombuffer(chunk, dtype=np.dtype(b_info["dtype"])).reshape(b_info["shape"]).copy()
 
                 container.tensors[name] = {
@@ -1172,8 +1174,6 @@ class WeftModelContainer:
 
             return container
         finally:
-            if isinstance(raw_payload, memoryview):
-                raw_payload.release()
             if mm is not None:
                 mm.close()
             f.close()

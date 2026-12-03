@@ -331,20 +331,14 @@ struct Container {
                 ee->num_blocks = nb24 * 3;  // 24D block = 3 consecutive 8D sub-blocks sharing block_scale
                 bool packed4 = e.has("packed_int4") && e.at("packed_int4").b;
                 const size_t total_q = (size_t)ee->out * nb24 * 24;
-                auto rd_q24 = [&](const Json& info) -> std::vector<int8_t> {
-                    std::vector<uint8_t> raw = rd_bytes(info, packed4 ? total_q / 2 : total_q);
-                    std::vector<int8_t> out_q(total_q);
+                auto load_q24 = [&](E8Shell& sh, const Json& info) {
                     if (packed4) {
-                        for (size_t i = 0; i < raw.size(); ++i) {
-                            uint8_t byte = raw[i];
-                            int8_t lo = (int8_t)(byte & 0x0Fu); if (lo >= 8) lo -= 16;
-                            int8_t hi = (int8_t)((byte >> 4) & 0x0Fu); if (hi >= 8) hi -= 16;
-                            out_q[2 * i] = lo; out_q[2 * i + 1] = hi;
-                        }
+                        sh.q_packed4 = rd_bytes(info, total_q / 2);
                     } else {
-                        memcpy(out_q.data(), raw.data(), raw.size());
+                        sh.q_int8.resize(total_q);
+                        std::vector<uint8_t> raw = rd_bytes(info, total_q);
+                        memcpy(sh.q_int8.data(), raw.data(), raw.size());
                     }
-                    return out_q;
                 };
                 bool is_u4 = e.has("u4_scales") && e.at("u4_scales").b;
                 size_t bs_cols24 = is_u4 ? (size_t)((nb24 + 1) / 2) : (size_t)nb24;
@@ -367,7 +361,7 @@ struct Container {
                 };
                 const Json& bufs = e.at("buffers");
                 E8Shell s0;
-                s0.q_int8 = rd_q24(bufs.at("q_int8"));
+                load_q24(s0, bufs.at("q_int8"));
                 load_bs24(s0, bufs.at("block_scale"), bufs.get("super_scale"));
                 s0.scale_h = rd_f16_vec(bufs.at("scale_h"), (size_t)ee->out);
                 ee->shells.push_back(std::move(s0));
@@ -382,7 +376,7 @@ struct Container {
                 if (const Json* es = e.get("extra_shells"); es && es->t == Json::Arr) {
                     for (const Json& sh : es->a) {
                         E8Shell sx;
-                        sx.q_int8 = rd_q24(sh.at("q_data"));
+                        load_q24(sx, sh.at("q_data"));
                         load_bs24(sx, sh.at("block_scale"), sh.get("super_scale"));
                         sx.scale_h = rd_f16_vec(sh.at("scale_h"), (size_t)ee->out);
                         ee->shells.push_back(std::move(sx));
@@ -664,6 +658,33 @@ struct E8Linear : Linear {
             }
             float* tmp_ptr = tmp.data();
             const bool packed_bs = (!sh.bs_u8.empty() && !sh.super_scale.empty());
+            if (!sh.q_packed4.empty()) {
+                const int scale_mode = !packed_bs ? 0
+                    : (sh.is_leech24 ? (sh.u4_scales ? 4 : 3) : (sh.u4_scales ? 2 : 1));
+                const int nb24 = e->num_blocks / 3;
+                const int ng = (scale_mode >= 3) ? ((nb24 + 7) / 8) : ((e->num_blocks + 7) / 8);
+                const size_t bs_cols = (scale_mode == 1) ? (size_t)e->num_blocks
+                    : (scale_mode == 2) ? (size_t)((e->num_blocks + 1) / 2)
+                    : (scale_mode == 3) ? (size_t)nb24
+                    : (scale_mode == 4) ? (size_t)((nb24 + 1) / 2) : 0;
+                run_rows([&, tmp_ptr](int r0, int r1) {
+                    weft::e8_polytope_packed4_scaled_forward(
+                        sh.q_packed4.data() + (size_t)r0 * e->num_blocks * 4,
+                        packed_bs ? nullptr : (sh.block_scale.data() + (size_t)r0 * e->num_blocks),
+                        packed_bs ? (sh.bs_u8.data() + (size_t)r0 * bs_cols) : nullptr,
+                        packed_bs ? (sh.super_scale.data() + (size_t)r0 * ng) : nullptr,
+                        scale_mode,
+                        sh.scale_h.data() + r0,
+                        xg_ptr,
+                        nullptr,
+                        r1 - r0,
+                        e->in,
+                        e->num_blocks,
+                        tmp_ptr + r0);
+                });
+                for (int o = 0; o < e->out; ++o) y[o] += tmp[o];
+                continue;
+            }
             run_rows([&, tmp_ptr](int r0, int r1) {
                 const float* bs_ptr = sh.block_scale.data() + (size_t)r0 * e->num_blocks;
                 thread_local std::vector<float> row_bs;

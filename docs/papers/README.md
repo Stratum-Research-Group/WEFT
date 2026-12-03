@@ -21,3 +21,4 @@
 19. [LEECH24_U4_SCALES_ROWTILED_AND_MT_CPP_BENCH.md](LEECH24_U4_SCALES_ROWTILED_AND_MT_CPP_BENCH.md) — Leech-24 `u4_scales`, row-tiled GEMV, zero-sync GPU calib (`10.3s`), & 1.5B `e8_ldlq` (`4.76 BPW`)
 20. [PERSISTENT_CPP_ROWPOOL_LEECH24_LDLQ_AND_SENSITIVITY_1_5B.md](PERSISTENT_CPP_ROWPOOL_LEECH24_LDLQ_AND_SENSITIVITY_1_5B.md) — Persistent C++ `RowPool` (`1.21 tok/s`), `leech24_ldlq`, & `1.5B` sensitivity/load profile
 21. [AVX512_PACKED4_MMAP_AND_INFERENCE_MODE.md](AVX512_PACKED4_MMAP_AND_INFERENCE_MODE.md) — Inline AVX-512 `packed_int4` GEMV (`530.63 tok/s` 4L-1024), `mmap` load, & `@torch.inference_mode()`
+22. [TRITON_3D_DISPATCH_AND_INLINE_AVX512_SCALED_PACKED4.md](TRITON_3D_DISPATCH_AND_INLINE_AVX512_SCALED_PACKED4.md) — 3D Triton dispatch (`3.88×` CUDA `264.3 tok/s`), inline AVX-512 scaled packed-4 (`633.0 tok/s`), & `--no-verify-checksum`

@@ -231,14 +231,16 @@ class E8PolytopeLinear(nn.Module):
         if (
             not torch.is_grad_enabled()
             and x.device.type == "cuda"
-            and x.ndim == 2
-            and x.shape[0] >= 1
+            and x.ndim >= 2
+            and x.numel() > 0
             and self.packed_e8_points is not None
         ):
+            orig_prefix = x.shape[:-1]
+            x_2d = x if x.ndim == 2 else x.reshape(-1, x.shape[-1])
             bs0 = self.block_scale if self.bs_u8 is None else self.bs_u8
             ss0 = self.super_scale
             y_triton = _try_triton_e8_packed_gemv(
-                x,
+                x_2d,
                 self.packed_e8_points,
                 bs0,
                 self.scale_h,
@@ -259,7 +261,7 @@ class E8PolytopeLinear(nn.Module):
                     ebs = getattr(self, self.extra_bs_u8[idx])
                     ess = getattr(self, self.extra_super_scale[idx])
                     y_extra = _try_triton_e8_packed_gemv(
-                        x,
+                        x_2d,
                         ep,
                         self.extra_block_scale[idx] if ebs is None else ebs,
                         self.extra_scale_h[idx],
@@ -276,7 +278,7 @@ class E8PolytopeLinear(nn.Module):
                         break
                     y_triton = y_triton + y_extra
                 if y_triton is not None:
-                    return y_triton
+                    return y_triton if x.ndim == 2 else y_triton.reshape(*orig_prefix, self.out_features)
         w = self.reconstruct_weight().to(x.dtype)
         b = self.bias.to(x.dtype) if self.bias is not None else None
         return torch.nn.functional.linear(x, w, b)
@@ -796,11 +798,13 @@ class E8Codebook1BPWLinear(nn.Module):
         if (
             not torch.is_grad_enabled()
             and x.device.type == "cuda"
-            and x.ndim == 2
-            and x.shape[0] >= 1
+            and x.ndim >= 2
+            and x.numel() > 0
         ):
+            orig_prefix = x.shape[:-1]
+            x_2d = x if x.ndim == 2 else x.reshape(-1, x.shape[-1])
             y_triton = _try_triton_e8_1bpw_gemv(
-                x,
+                x_2d,
                 self.root_idx,
                 self.bs_u8,
                 self.super_scale,
@@ -815,7 +819,7 @@ class E8Codebook1BPWLinear(nn.Module):
             if y_triton is not None:
                 for idx in range(len(self.extra_root_idx)):
                     y_extra = _try_triton_e8_1bpw_gemv(
-                        x,
+                        x_2d,
                         getattr(self, self.extra_root_idx[idx]),
                         getattr(self, self.extra_bs_u8[idx]),
                         getattr(self, self.extra_super_scale[idx]),
@@ -832,7 +836,7 @@ class E8Codebook1BPWLinear(nn.Module):
                         break
                     y_triton = y_triton + y_extra
                 if y_triton is not None:
-                    return y_triton
+                    return y_triton if x.ndim == 2 else y_triton.reshape(*orig_prefix, self.out_features)
         w = self.reconstruct_weight().to(x.dtype)
         b = self.bias.to(x.dtype) if self.bias is not None else None
         return torch.nn.functional.linear(x, w, b)

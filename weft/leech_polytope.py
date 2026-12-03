@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Optional
 import torch
 import torch.nn as nn
+from weft.incoherence_rotation import apply_incoherence_transform
 
 
 # 12x12 circulant parity submatrix P from the quadratic-residue extended Golay code G_24 = [I_12 | P]
@@ -360,8 +361,6 @@ class IncoherentLeech24Linear(nn.Module):
         return self.base_l24.bits_per_weight()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        from weft.incoherence_rotation import apply_incoherence_transform
-
         x_rot = apply_incoherence_transform(
             x, self.signs_in, block_dim=self.block_dim, smooth_scales=self.smooth_scales
         )

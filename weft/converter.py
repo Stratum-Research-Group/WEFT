@@ -16,6 +16,17 @@ from weft.format import WeftSubBitLinear, WeftModelContainer
 SKIP_FACTORIZE_TERMS = ("embed", "wte", "wpe", "lm_head", "score")
 MAX_NORM_RATIO = 2.0   # reconstructed/original Frobenius norm above this means scales and bitboards disagree
 MIN_NORM_RATIO = 0.2   # below this is legal for noise-like matrices (measured 0.17-0.87), so warn only
+_EMPTY_CACHE_COUNTER = 0
+
+
+def _maybe_empty_cache() -> None:
+    """Throttle CUDA cache flushes during multi-layer conversion to avoid per-layer sync overhead."""
+    global _EMPTY_CACHE_COUNTER
+    if not torch.cuda.is_available():
+        return
+    _EMPTY_CACHE_COUNTER += 1
+    if (_EMPTY_CACHE_COUNTER & 7) == 0:
+        torch.cuda.empty_cache()
 
 
 def is_dense_tensor(key: str, tensor: torch.Tensor) -> bool:
@@ -358,7 +369,7 @@ def convert_model_to_weft(
                         lc = quantize_linear_e8_incoherent(wc, bias=bc, hessian_diag=hc, pack_int4=pack_int4, num_shells=layer_shells, seed=0)
                     parts.append(lc.cpu())
                     del wc, bc, hc, lc
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
 
                 if quant_mode == "e8":
                     full_l = E8PolytopeLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells, pack_int4=pack_int4)
@@ -405,7 +416,7 @@ def convert_model_to_weft(
                 container.add_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
             elif quant_mode == "e8_incoherent":
                 from weft.e8_polytope import quantize_linear_e8_incoherent
@@ -415,7 +426,7 @@ def convert_model_to_weft(
                 container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
             elif quant_mode == "e8_ldlq":
                 from weft.calibration import refit_polytope_scales_adamw
@@ -432,7 +443,7 @@ def convert_model_to_weft(
                 container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
             elif quant_mode == "e8_1bpw":
                 from weft.e8_polytope import E8Codebook1BPWLinear, quantize_linear_e8_1bpw
@@ -448,7 +459,7 @@ def convert_model_to_weft(
                         hc = h_diag.to("cuda") if h_diag is not None else None
                         parts.append(quantize_linear_e8_1bpw(wc, bias=bc, hessian_diag=hc, num_shells=layer_shells, u4_scales=u4_scales).cpu())
                         del wc, bc, hc
-                        torch.cuda.empty_cache()
+                        _maybe_empty_cache()
                     full_l = E8Codebook1BPWLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells, u4_scales=u4_scales)
                     full_l.root_idx.copy_(torch.cat([p.root_idx for p in parts], dim=0))
                     full_l.bs_u8.copy_(torch.cat([p.bs_u8 for p in parts], dim=0))
@@ -470,7 +481,7 @@ def convert_model_to_weft(
                 container.add_e8_1bpw_linear(layer_name, e8_layer)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
             elif quant_mode == "e8_1bpw_ldlq":
                 from weft.calibration import refit_polytope_scales_adamw
@@ -492,7 +503,7 @@ def convert_model_to_weft(
                             ).cpu()
                         )
                         del wc, bc, xc
-                        torch.cuda.empty_cache()
+                        _maybe_empty_cache()
                     full_b = E8Codebook1BPWLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells, u4_scales=u4_scales)
                     full_b.root_idx.copy_(torch.cat([p.base_1bpw.root_idx for p in parts], dim=0))
                     full_b.bs_u8.copy_(torch.cat([p.base_1bpw.bs_u8 for p in parts], dim=0))
@@ -528,7 +539,7 @@ def convert_model_to_weft(
                 container.add_incoherent_e8_1bpw_linear(layer_name, e8_layer)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
             elif quant_mode == "leech24":
                 from weft.calibration import refit_polytope_scales_adamw
@@ -545,7 +556,7 @@ def convert_model_to_weft(
                 container.add_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, l24_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
             elif quant_mode in ("leech24_incoherent", "leech24_ldlq"):
                 from weft.calibration import compute_smoothquant_scales, refit_polytope_scales_adamw
@@ -583,7 +594,7 @@ def convert_model_to_weft(
                 container.add_incoherent_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, l24_layer
-                    torch.cuda.empty_cache()
+                    _maybe_empty_cache()
                 continue
 
             if certify_intervals:

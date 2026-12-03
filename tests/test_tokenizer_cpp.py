@@ -207,15 +207,19 @@ def test_server_text_and_chat(tmp_path):
             results = list(ex.map(_hit, range(6)))
         assert all(c == 200 and ok for c, ok in results), results
 
-        # Verify HTTP/1.1 Keep-Alive connection reuse on /health
+        # Verify HTTP/1.1 Keep-Alive connection reuse on /health and /v1/models
         import http.client
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-        for _ in range(3):
-            conn.request("GET", "/health", headers={"Connection": "keep-alive"})
+        for route in ("/health", "/v1/models", "/health"):
+            conn.request("GET", route, headers={"Connection": "keep-alive"})
             r = conn.getresponse()
-            assert r.status == 200 and json.loads(r.read())["status"] == "healthy"
+            data = json.loads(r.read())
+            assert r.status == 200 and data
             assert r.getheader("Connection", "").lower() == "keep-alive"
         conn.close()
+        # Verify graceful SIGTERM shutdown exits cleanly (rc == 0)
+        p.terminate()
+        assert p.wait(timeout=5) == 0
     finally:
         p.kill()
 

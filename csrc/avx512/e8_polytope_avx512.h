@@ -185,6 +185,21 @@ inline void e8_polytope_linear_forward(
 #endif
 }
 
+template <int SCALE_MODE>
+inline void e8_polytope_packed4_scaled_forward_impl(
+    const uint8_t* q_packed4,
+    const float* block_scale,
+    const uint8_t* bs_packed,
+    const float* super_scale,
+    const float* scale_h,
+    const float* x_scaled,
+    const float* bias_opt,
+    int64_t d_out,
+    int64_t d_in,
+    int64_t num_blocks,
+    float* y_out
+);
+
 /**
  * Evaluates packed 4-bit nibble E8PolytopeLinear forward pass without expanding to int8:
  *   q_packed4: [d_out, num_blocks * 4] (low nibble = even weight, high nibble = odd weight, signed 4-bit)
@@ -201,68 +216,9 @@ inline void e8_polytope_packed4_forward(
     int64_t num_blocks,
     float* y_out
 ) {
-    (void)d_in;
-    const int64_t row_bytes = num_blocks * 4;
-#if defined(_OPENMP)
-#pragma omp parallel for schedule(static) if (d_out * num_blocks >= 4096)
-#endif
-    for (int64_t o = 0; o < d_out; ++o) {
-        const uint8_t* p_row = q_packed4 + o * row_bytes;
-        const float* bs_row = block_scale + o * num_blocks;
-        float row_acc = 0.0f;
-
-#if defined(__AVX512F__)
-        int64_t b = 0;
-        __m512 vacc = _mm512_setzero_ps();
-        const __m512 half = _mm512_set1_ps(0.5f);
-        const __m512i mask_lo = _mm512_set1_epi32(0x0F);
-        const __m512i shift_perm = _mm512_set_epi32(
-            15, 15, 14, 14, 13, 13, 12, 12, 11, 11, 10, 10, 9, 9, 8, 8
-        );
-        (void)shift_perm;
-        for (; b + 2 <= num_blocks; b += 2) {
-            uint64_t p8 = 0;
-            std::memcpy(&p8, p_row + b * 4, 8);
-            __m128i bytes8 = _mm_cvtsi64_si128(static_cast<long long>(p8));
-            __m128i lo_nib = _mm_and_si128(bytes8, _mm_set1_epi8(0x0F));
-            __m128i hi_nib = _mm_and_si128(_mm_srli_epi16(bytes8, 4), _mm_set1_epi8(0x0F));
-            __m128i interleaved = _mm_unpacklo_epi8(lo_nib, hi_nib);  // 16 signed-4bit nibbles in low 4 bits
-            __m512i qi32 = _mm512_srai_epi32(_mm512_slli_epi32(_mm512_cvtepu8_epi32(interleaved), 28), 28);
-            (void)mask_lo;
-            __m512 qf = _mm512_mul_ps(_mm512_cvtepi32_ps(qi32), half);
-            __m512 xv = _mm512_loadu_ps(x_scaled + b * 8);
-            __m512 vb = _mm512_mask_blend_ps(0xFF00u, _mm512_set1_ps(bs_row[b]), _mm512_set1_ps(bs_row[b + 1]));
-            vacc = _mm512_fmadd_ps(_mm512_mul_ps(qf, vb), xv, vacc);
-        }
-        row_acc = _mm512_reduce_add_ps(vacc);
-        for (; b < num_blocks; ++b) {
-            float bsum = 0.0f;
-            for (int i = 0; i < 4; ++i) {
-                uint8_t byte_v = p_row[b * 4 + i];
-                int8_t lo = static_cast<int8_t>(byte_v & 0x0Fu); if (lo >= 8) lo -= 16;
-                int8_t hi = static_cast<int8_t>((byte_v >> 4) & 0x0Fu); if (hi >= 8) hi -= 16;
-                bsum += 0.5f * static_cast<float>(lo) * x_scaled[b * 8 + 2 * i];
-                bsum += 0.5f * static_cast<float>(hi) * x_scaled[b * 8 + 2 * i + 1];
-            }
-            row_acc += bsum * bs_row[b];
-        }
-#else
-        for (int64_t b = 0; b < num_blocks; ++b) {
-            float bsum = 0.0f;
-            for (int i = 0; i < 4; ++i) {
-                uint8_t byte_v = p_row[b * 4 + i];
-                int8_t lo = static_cast<int8_t>(byte_v & 0x0Fu); if (lo >= 8) lo -= 16;
-                int8_t hi = static_cast<int8_t>((byte_v >> 4) & 0x0Fu); if (hi >= 8) hi -= 16;
-                bsum += 0.5f * static_cast<float>(lo) * x_scaled[b * 8 + 2 * i];
-                bsum += 0.5f * static_cast<float>(hi) * x_scaled[b * 8 + 2 * i + 1];
-            }
-            row_acc += bsum * bs_row[b];
-        }
-#endif
-        float val = row_acc * scale_h[o];
-        if (bias_opt) val += bias_opt[o];
-        y_out[o] = val;
-    }
+    e8_polytope_packed4_scaled_forward_impl<0>(
+        q_packed4, block_scale, nullptr, nullptr, scale_h, x_scaled, bias_opt, d_out, d_in, num_blocks, y_out
+    );
 }
 
 /**

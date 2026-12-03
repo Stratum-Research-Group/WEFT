@@ -19,7 +19,7 @@ from weft.converter import convert_model_to_weft
 from weft.serve_any import UniversalSubBitModel
 
 
-def bench_mode(quant_mode: str, device: str, max_new_tokens: int, hidden: int = 1024, layers: int = 4) -> dict:
+def bench_mode(quant_mode: str, device: str, max_new_tokens: int, prompt_len: int = 64, hidden: int = 1024, layers: int = 4) -> dict:
     torch.manual_seed(0)
     cfg = transformers.LlamaConfig(
         vocab_size=32000,
@@ -52,6 +52,17 @@ def bench_mode(quant_mode: str, device: str, max_new_tokens: int, hidden: int = 
         if use_cg:
             torch.cuda.synchronize()
         dt = time.perf_counter() - t0
+
+        p_ids = torch.randint(0, 32000, (1, prompt_len), device=device)
+        with torch.inference_mode():
+            _ = m.forward(p_ids, kv_cache=None, last_only=True)
+            if use_cg:
+                torch.cuda.synchronize()
+            tp0 = time.perf_counter()
+            _ = m.forward(p_ids, kv_cache=None, last_only=True)
+            if use_cg:
+                torch.cuda.synchronize()
+            dt_pf = time.perf_counter() - tp0
     return {
         "quant_mode": quant_mode,
         "device": device,
@@ -60,16 +71,19 @@ def bench_mode(quant_mode: str, device: str, max_new_tokens: int, hidden: int = 
         "tokens": max_new_tokens,
         "tok_per_s": round(max_new_tokens / dt, 2),
         "ms_per_tok": round((dt * 1000.0) / max_new_tokens, 2),
+        "prefill_len": prompt_len,
+        "prefill_tok_per_s": round(prompt_len / dt_pf, 2),
     }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark WEFT 4L-1024 decode throughput.")
-    parser.add_argument("--modes", nargs="+", default=["subbit", "e8_ldlq", "leech24_ldlq"])
+    parser = argparse.ArgumentParser(description="Benchmark WEFT 4L-1024 decode & prefill throughput.")
+    parser.add_argument("--modes", nargs="+", default=["subbit", "e8_ldlq", "e8_1bpw_ldlq", "leech24_ldlq"])
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--tokens", type=int, default=32)
+    parser.add_argument("--prompt-len", type=int, default=64)
     args = parser.parse_args()
-    results = [bench_mode(qm, args.device, args.tokens) for qm in args.modes]
+    results = [bench_mode(qm, args.device, args.tokens, prompt_len=args.prompt_len) for qm in args.modes]
     print(json.dumps(results, indent=2))
 
 

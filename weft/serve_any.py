@@ -547,12 +547,17 @@ class UniversalSubBitModel(nn.Module):
         use_gelu = a["gelu"]
         attn_scale_cfg = a["attn_scale"]
 
+        specs = self._get_layer_specs()
+        num_specs = len(specs)
+        final_norm_w = self.get_dense("model.norm.weight")
+        h_attn_pre = None
         for l, (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj,
-                four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(self._get_layer_specs()):
+                four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(specs):
             residual = h
             h_mlp_pre = None
             if q_proj is not None and k_proj is not None and v_proj is not None:
-                h_attn = self._norm_w(h, in_norm_w, eps, norm_offset)
+                h_attn = h_attn_pre if h_attn_pre is not None else self._norm_w(h, in_norm_w, eps, norm_offset)
+                h_attn_pre = None
                 q = q_proj(h_attn)
                 k = k_proj(h_attn)
                 v = v_proj(h_attn)
@@ -600,13 +605,24 @@ class UniversalSubBitModel(nn.Module):
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
                 if four_norm:
                     mlp_out = self._norm_w(mlp_out, post_mlp_norm_w, eps, norm_offset)
-                h = mlp_residual + mlp_out
+                    h = mlp_residual + mlp_out
+                    h_attn_pre = None
+                elif l + 1 < num_specs and specs[l + 1][0] is not None:
+                    h, h_attn_pre = self._residual_norm_w(mlp_residual, mlp_out, specs[l + 1][8], eps, norm_offset)
+                elif l + 1 == num_specs and not (last_only and trace is None and mlp_residual.shape[1] > 1):
+                    h, h_attn_pre = self._residual_norm_w(mlp_residual, mlp_out, final_norm_w, eps, norm_offset)
+                else:
+                    h = mlp_residual + mlp_out
+                    h_attn_pre = None
+            else:
+                h_attn_pre = None
             if trace is not None:
                 trace[f"layer{l}.out"] = h.detach().clone()
 
         if last_only and trace is None and h.shape[1] > 1:
             h = h[:, -1:, :]
-        h = self._norm_w(h, self.get_dense("model.norm.weight"), eps, norm_offset)
+            h_attn_pre = None
+        h = h_attn_pre if h_attn_pre is not None else self._norm_w(h, final_norm_w, eps, norm_offset)
         if trace is not None:
             trace["final_norm"] = h.detach().clone()
 
@@ -704,11 +720,16 @@ class UniversalSubBitModel(nn.Module):
         cos_pos = cos_table.index_select(0, pos_t).view(1, 1, 1, -1)
         sin_pos = sin_table.index_select(0, pos_t).view(1, 1, 1, -1)
 
+        specs = self._get_layer_specs()
+        num_specs = len(specs)
+        final_norm_w = self.get_dense("model.norm.weight")
+        h_attn_pre = None
         for l, (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj,
-                four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(self._get_layer_specs()):
+                four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(specs):
             residual = h
             if q_proj is not None and k_proj is not None and v_proj is not None:
-                h_attn = self._norm_w(h, in_norm_w, eps, norm_offset)
+                h_attn = h_attn_pre if h_attn_pre is not None else self._norm_w(h, in_norm_w, eps, norm_offset)
+                h_attn_pre = None
                 q = q_proj(h_attn)
                 k = k_proj(h_attn)
                 v = v_proj(h_attn)
@@ -756,9 +777,16 @@ class UniversalSubBitModel(nn.Module):
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
                 if four_norm:
                     mlp_out = self._norm_w(mlp_out, post_mlp_norm_w, eps, norm_offset)
-                h = mlp_residual + mlp_out
+                    h = mlp_residual + mlp_out
+                    h_attn_pre = None
+                elif l + 1 < num_specs and specs[l + 1][0] is not None:
+                    h, h_attn_pre = self._residual_norm_w(mlp_residual, mlp_out, specs[l + 1][8], eps, norm_offset)
+                else:
+                    h, h_attn_pre = self._residual_norm_w(mlp_residual, mlp_out, final_norm_w, eps, norm_offset)
+            else:
+                h_attn_pre = None
 
-        h = self._norm_w(h, self.get_dense("model.norm.weight"), eps, norm_offset)
+        h = h_attn_pre if h_attn_pre is not None else self._norm_w(h, final_norm_w, eps, norm_offset)
         logits = self._lm_head_logits(h)
         return torch.argmax(logits[:, -1, :], dim=-1, keepdim=True)
 

@@ -460,6 +460,89 @@ def quantize_linear_leech24_incoherent(
     return IncoherentLeech24Linear(base_l24, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq)
 
 
+@torch.no_grad()
+def quantize_linear_leech24_ldlq(
+    W: torch.Tensor,
+    X_calib: Optional[torch.Tensor] = None,
+    bias: Optional[torch.Tensor] = None,
+    lattice_gain: float = 2.0,
+    seed: int = 0,
+    num_shells: int = 1,
+    pack_int4: bool = False,
+    damping: float = 1e-2,
+    use_smoothquant: bool = True,
+) -> IncoherentLeech24Linear:
+    """Incoherent Hadamard + SmoothQuant + 72x72 Cholesky LDLQ error-feedback for Leech-24."""
+    from weft.e8_polytope import clamp_e8_int4_doubled
+    from weft.incoherence_rotation import apply_incoherence_transform, choose_block_dim, make_rademacher_signs
+
+    m, n = W.shape
+    w_in = W.float()
+    sq_scales = None
+    if X_calib is not None and X_calib.numel() > 0:
+        x_in = X_calib.to(device=W.device, dtype=torch.float32).reshape(-1, n)
+        if use_smoothquant:
+            from weft.calibration import compute_smoothquant_scales
+
+            sq_scales = compute_smoothquant_scales(w_in, x_in, alpha=0.5).clamp(0.5, 2.0)
+            w_in = w_in * sq_scales.unsqueeze(0)
+            x_in = x_in / sq_scales.unsqueeze(0)
+    else:
+        x_in = None
+
+    block_dim = choose_block_dim(n, max_block=32)
+    signs_in = make_rademacher_signs(n, seed=seed, device=W.device)
+    w_rot_orig = apply_incoherence_transform(w_in, signs_in, block_dim=block_dim)
+    w_rot = w_rot_orig.clone()
+
+    if x_in is not None:
+        x_rot = apply_incoherence_transform(x_in, signs_in, block_dim=block_dim)
+        n_samples = max(1, x_rot.shape[0])
+        super_blk = 72
+        n_full = (n // super_blk) * super_blk
+        if n_full > 0:
+            num_sb = n_full // super_blk
+            xs = x_rot[:, :n_full].reshape(n_samples, num_sb, super_blk).permute(1, 0, 2)
+            hs = torch.bmm(xs.transpose(1, 2), xs) / n_samples
+            d_mean = hs.diagonal(dim1=-2, dim2=-1).mean(dim=-1, keepdim=True).unsqueeze(-1).clamp_min(1e-6)
+            eye72 = torch.eye(super_blk, device=W.device, dtype=torch.float32).unsqueeze(0)
+            hs = hs + damping * d_mean * eye72
+            h_inv_s = torch.cholesky_inverse(torch.linalg.cholesky(hs))
+            u_s = torch.linalg.cholesky(h_inv_s, upper=True)
+            w_sb = w_rot[:, :n_full].reshape(m, num_sb, super_blk).permute(1, 0, 2).clone()
+            eye24 = torch.eye(24, device=W.device, dtype=torch.float32).unsqueeze(0)
+            for rb0 in range(0, super_blk, 24):
+                rb1 = rb0 + 24
+                w_blk = w_sb[:, :, rb0:rb1]
+                b_sc = w_blk.norm(dim=-1, keepdim=True).clamp_min(1e-6) / (4.9 * lattice_gain)
+                q_blk = nearest_golay_leech24(w_blk / b_sc)
+                if pack_int4:
+                    q_blk = clamp_e8_int4_doubled(q_blk)
+                q_blk = q_blk * b_sc
+                err = w_blk - q_blk
+                w_sb[:, :, rb0:rb1] = q_blk
+                if rb1 < super_blk:
+                    u_bb_inv = torch.linalg.solve_triangular(u_s[:, rb0:rb1, rb0:rb1], eye24, upper=True)
+                    gain_mat = torch.bmm(u_bb_inv, u_s[:, rb0:rb1, rb1:])
+                    w_sb[:, :, rb1:] = w_sb[:, :, rb1:] - torch.bmm(err, gain_mat)
+            w_rot[:, :n_full] = w_sb.permute(1, 0, 2).reshape(m, n_full)
+
+    base_l24 = quantize_linear_leech24(
+        w_rot, bias=bias, hessian_diag=None, lattice_gain=lattice_gain, num_shells=num_shells, pack_int4=pack_int4
+    )
+    if num_shells > 1:
+        approx0 = (base_l24._get_shell_points(None) * base_l24._get_shell_block_scale(None)).reshape(m, base_l24.padded_in)[:, :n] * base_l24.scale_h.unsqueeze(1)
+        residual = w_rot_orig - approx0
+        for idx in range(len(base_l24.extra_leech_points)):
+            qs, bss, hs = _fit_leech24_shell(residual, n, base_l24.padded_in, base_l24.num_blocks, lattice_gain, pack_int4)
+            getattr(base_l24, base_l24.extra_leech_points[idx]).copy_(qs)
+            base_l24.extra_block_scale[idx].data.copy_(bss)
+            base_l24.extra_scale_h[idx].data.copy_(hs)
+            approxs = (qs * bss).reshape(m, base_l24.padded_in)[:, :n] * hs.unsqueeze(1)
+            residual = residual - approxs
+    return IncoherentLeech24Linear(base_l24, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq_scales)
+
+
 def _try_triton_leech24_packed_gemm(
     x: torch.Tensor,
     packed_u8: torch.Tensor,
@@ -612,19 +695,25 @@ def _try_triton_leech24_packed_gemm(
         batch = int(x.shape[0])
         ng = int(super_scale.shape[1])
         bs_cols = (num_blocks + 1) // 2 if u4_scales else num_blocks
-        bs_flat = block_scale.reshape(out_features, bs_cols).contiguous()
+        xc = x if x.is_contiguous() else x.contiguous()
+        pc = packed_u8 if packed_u8.is_contiguous() else packed_u8.contiguous()
+        bsc = block_scale if block_scale.is_contiguous() else block_scale.contiguous()
+        bs_flat = bsc.view(out_features, bs_cols)
+        ssc = super_scale if super_scale.is_contiguous() else super_scale.contiguous()
+        shc = scale_h if scale_h.is_contiguous() else scale_h.contiguous()
+        sgc = scale_g if scale_g.is_contiguous() else scale_g.contiguous()
         y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
         if batch == 1:
             BLOCK_M = 16
             BLOCK_BLK = 4
             grid = (triton.cdiv(out_features, BLOCK_M),)
             _try_triton_leech24_packed_gemm._kernel_u8_rowtiled[grid](
-                x.contiguous(),
-                packed_u8.contiguous(),
+                xc,
+                pc,
                 bs_flat,
-                super_scale.contiguous(),
-                scale_h.contiguous(),
-                scale_g.contiguous(),
+                ssc,
+                shc,
+                sgc,
                 y,
                 out_features,
                 in_features,
@@ -639,12 +728,12 @@ def _try_triton_leech24_packed_gemm(
             BLOCK_B = 16
             grid = (triton.cdiv(batch, BLOCK_B), out_features)
             _try_triton_leech24_packed_gemm._kernel_u8[grid](
-                x.contiguous(),
-                packed_u8.contiguous(),
+                xc,
+                pc,
                 bs_flat,
-                super_scale.contiguous(),
-                scale_h.contiguous(),
-                scale_g.contiguous(),
+                ssc,
+                shc,
+                sgc,
                 y,
                 batch,
                 out_features,

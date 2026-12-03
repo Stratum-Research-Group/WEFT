@@ -1149,23 +1149,29 @@ def _try_triton_e8_1bpw_gemv(
 
         _try_triton_e8_1bpw_gemv._kernel_tiled = _e8_1bpw_gemm_tiled_kernel
 
-    cb = build_e8_240_codebook(device=x.device).contiguous()
+    cb = build_e8_240_codebook(device=x.device)
     batch = int(x.shape[0])
     ng = super_scale.shape[1]
     bs_cols = (num_blocks + 1) // 2 if u4_scales else num_blocks
-    bs_flat = bs_u8.reshape(out_features, bs_cols).contiguous()
+    xc = x if x.is_contiguous() else x.contiguous()
+    rc = root_idx if root_idx.is_contiguous() else root_idx.contiguous()
+    bs_c = bs_u8 if bs_u8.is_contiguous() else bs_u8.contiguous()
+    bs_flat = bs_c.view(out_features, bs_cols)
+    ss_c = super_scale if super_scale.is_contiguous() else super_scale.contiguous()
+    sh_c = scale_h if scale_h.is_contiguous() else scale_h.contiguous()
+    sg_c = scale_g if scale_g.is_contiguous() else scale_g.contiguous()
     y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
     if batch == 1:
         BLOCK_M = 32
         BLOCK_BLK = 8
         grid = (triton.cdiv(out_features, BLOCK_M),)
         _try_triton_e8_1bpw_gemv._kernel_gemv_rowtiled[grid](
-            x.contiguous(),
-            root_idx.contiguous(),
+            xc,
+            rc,
             bs_flat,
-            super_scale.contiguous(),
-            scale_h.contiguous(),
-            scale_g.contiguous(),
+            ss_c,
+            sh_c,
+            sg_c,
             cb,
             y,
             out_features,
@@ -1181,12 +1187,12 @@ def _try_triton_e8_1bpw_gemv(
         BLOCK_B = 16
         grid = (triton.cdiv(batch, BLOCK_B), out_features)
         _try_triton_e8_1bpw_gemv._kernel_tiled[grid](
-            x.contiguous(),
-            root_idx.contiguous(),
+            xc,
+            rc,
             bs_flat,
-            super_scale.contiguous(),
-            scale_h.contiguous(),
-            scale_g.contiguous(),
+            ss_c,
+            sh_c,
+            sg_c,
             cb,
             y,
             batch,
@@ -1320,19 +1326,25 @@ def _try_triton_e8_packed_gemv(
         batch = int(x.shape[0])
         ng = int(super_scale.shape[1])
         bs_cols = (num_blocks + 1) // 2 if u4_scales else num_blocks
-        bs_flat = block_scale.reshape(out_features, bs_cols).contiguous()
+        xc = x if x.is_contiguous() else x.contiguous()
+        pc = packed_u8 if packed_u8.is_contiguous() else packed_u8.contiguous()
+        bsc = block_scale if block_scale.is_contiguous() else block_scale.contiguous()
+        bs_flat = bsc.view(out_features, bs_cols)
+        ssc = super_scale if super_scale.is_contiguous() else super_scale.contiguous()
+        shc = scale_h if scale_h.is_contiguous() else scale_h.contiguous()
+        sgc = scale_g if scale_g.is_contiguous() else scale_g.contiguous()
         y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
         if batch == 1:
             BLOCK_M = 32
             BLOCK_BLK = 8
             grid = (triton.cdiv(out_features, BLOCK_M),)
             _try_triton_e8_packed_gemv._kernel_u8_rowtiled[grid](
-                x.contiguous(),
-                packed_u8.contiguous(),
+                xc,
+                pc,
                 bs_flat,
-                super_scale.contiguous(),
-                scale_h.contiguous(),
-                scale_g.contiguous(),
+                ssc,
+                shc,
+                sgc,
                 y,
                 out_features,
                 in_features,
@@ -1347,12 +1359,12 @@ def _try_triton_e8_packed_gemv(
             BLOCK_B = 16
             grid = (triton.cdiv(batch, BLOCK_B), out_features)
             _try_triton_e8_packed_gemv._kernel_u8_tiled[grid](
-                x.contiguous(),
-                packed_u8.contiguous(),
+                xc,
+                pc,
                 bs_flat,
-                super_scale.contiguous(),
-                scale_h.contiguous(),
-                scale_g.contiguous(),
+                ssc,
+                shc,
+                sgc,
                 y,
                 batch,
                 out_features,

@@ -547,9 +547,9 @@ def convert_model_to_weft(
                     del w_dev, b_dev, h_dev, l24_layer
                     torch.cuda.empty_cache()
                 continue
-            elif quant_mode == "leech24_incoherent":
+            elif quant_mode in ("leech24_incoherent", "leech24_ldlq"):
                 from weft.calibration import compute_smoothquant_scales, refit_polytope_scales_adamw
-                from weft.leech_polytope import quantize_linear_leech24_incoherent
+                from weft.leech_polytope import quantize_linear_leech24_incoherent, quantize_linear_leech24_ldlq
 
                 x_cal = calib_inputs.get(layer_name) if calib_inputs is not None else None
                 sq_scales = None
@@ -559,14 +559,24 @@ def convert_model_to_weft(
                         h_dev = (x_f * x_f).mean(dim=0)
                     if use_smoothquant:
                         sq_scales = compute_smoothquant_scales(w_dev, x_f, alpha=0.5).clamp(0.5, 2.0)
-                l24_layer = quantize_linear_leech24_incoherent(
-                    w_dev,
-                    bias=b_dev,
-                    hessian_diag=h_dev,
-                    num_shells=layer_shells,
-                    pack_int4=pack_int4,
-                    smooth_scales=sq_scales,
-                )
+                if quant_mode == "leech24_ldlq":
+                    l24_layer = quantize_linear_leech24_ldlq(
+                        w_dev,
+                        X_calib=x_cal.to(target_dev) if x_cal is not None else None,
+                        bias=b_dev,
+                        num_shells=layer_shells,
+                        pack_int4=pack_int4,
+                        use_smoothquant=use_smoothquant,
+                    )
+                else:
+                    l24_layer = quantize_linear_leech24_incoherent(
+                        w_dev,
+                        bias=b_dev,
+                        hessian_diag=h_dev,
+                        num_shells=layer_shells,
+                        pack_int4=pack_int4,
+                        smooth_scales=sq_scales,
+                    )
                 if x_cal is not None and x_cal.shape[0] >= 64:
                     l24_layer = refit_polytope_scales_adamw(l24_layer, w_dev, x_cal.to(target_dev), steps=20)
                 check_reconstruction_norm(layer_name, w_dev, l24_layer)

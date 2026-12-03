@@ -306,7 +306,7 @@ def main():
     convert_parser.add_argument("--output", "-o", type=str, required=True, help="Output .weft file")
     convert_parser.add_argument("--rank", "-r", type=int, default=64, help="Base rank")
     convert_parser.add_argument("--adaptive", action="store_true", default=True, help="Adaptive rank allocation")
-    convert_parser.add_argument("--quant-mode", type=str, default="subbit", help="Quantization mode (subbit, e8, e8_incoherent, e8_ldlq, e8_1bpw, e8_1bpw_ldlq, leech24, leech24_incoherent)")
+    convert_parser.add_argument("--quant-mode", type=str, default="subbit", help="Quantization mode (subbit, e8, e8_incoherent, e8_ldlq, e8_1bpw, e8_1bpw_ldlq, leech24, leech24_incoherent, leech24_ldlq)")
     convert_parser.add_argument("--num-shells", type=int, default=1, help="Number of polytope shells")
     convert_parser.add_argument("--pack-int4", action="store_true", help="Pack 4-bit nibbles for E8/Leech24")
     convert_parser.add_argument("--quantize-embeddings", action="store_true", help="Row-quantize embeddings to int8")

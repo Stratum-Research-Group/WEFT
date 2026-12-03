@@ -175,6 +175,22 @@ class WeftSubBitLinear(nn.Module):
         return total_bits / nominal_weights
 
 
+def _load_extra_shell_scales(target_mod: Any, idx: int, sh: dict, num_blocks: int, is_u4: bool, packed_runtime: bool) -> None:
+    if "super_scale" in sh:
+        bs_t = torch.from_numpy(np.ascontiguousarray(sh["block_scale"]))
+        ss_t = torch.from_numpy(np.ascontiguousarray(sh["super_scale"]))
+        if packed_runtime:
+            target_mod.register_buffer(target_mod.extra_bs_u8[idx], bs_t)
+            target_mod.register_buffer(target_mod.extra_super_scale[idx], ss_t)
+        else:
+            from weft.e8_polytope import dequantize_block_scales_u4, dequantize_block_scales_u8
+
+            ebs = dequantize_block_scales_u4(bs_t, ss_t, num_blocks) if is_u4 else dequantize_block_scales_u8(bs_t, ss_t)
+            target_mod.extra_block_scale[idx].data.copy_(ebs)
+    else:
+        target_mod.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.
@@ -303,13 +319,7 @@ class WeftModelContainer:
             for idx, sh in enumerate(d.get("extra_shells", [])):
                 layer.register_buffer(layer.extra_packed_e8_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
                 layer.register_buffer(layer.extra_e8_points[idx], None)
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    layer.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(layer, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         else:
             q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
@@ -317,13 +327,7 @@ class WeftModelContainer:
             for idx, sh in enumerate(d.get("extra_shells", [])):
                 qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
                 getattr(layer, layer.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    layer.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(layer, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
 
         if d["bias"] is not None and layer.bias is not None:
@@ -379,13 +383,7 @@ class WeftModelContainer:
             for idx, sh in enumerate(d.get("extra_shells", [])):
                 base.register_buffer(base.extra_packed_e8_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
                 base.register_buffer(base.extra_e8_points[idx], None)
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    base.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(base, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         else:
             q0 = unpack_int4_nibbles(d["q_int8"], q_shape) if packed else d["q_int8"]
@@ -393,13 +391,7 @@ class WeftModelContainer:
             for idx, sh in enumerate(d.get("extra_shells", [])):
                 qs = unpack_int4_nibbles(sh["q_data"], q_shape) if packed else sh["q_data"]
                 getattr(base, base.extra_e8_points[idx]).copy_(torch.from_numpy((qs.astype(np.float32) * 0.5).astype(np.float16)))
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    base.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(base, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         if d["bias"] is not None and base.bias is not None:
             base.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
@@ -524,13 +516,7 @@ class WeftModelContainer:
             for idx, sh in enumerate(d.get("extra_shells", [])):
                 layer.register_buffer(layer.extra_packed_leech_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
                 layer.register_buffer(layer.extra_leech_points[idx], None)
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    layer.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(layer, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         else:
             if packed:
@@ -544,13 +530,7 @@ class WeftModelContainer:
                 else:
                     qs = sh["q_data"].astype(np.float16)
                 getattr(layer, layer.extra_leech_points[idx]).copy_(torch.from_numpy(qs))
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    layer.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    layer.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(layer, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 layer.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         if d["bias"] is not None and layer.bias is not None:
             layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
@@ -606,13 +586,7 @@ class WeftModelContainer:
             for idx, sh in enumerate(d.get("extra_shells", [])):
                 base.register_buffer(base.extra_packed_leech_points[idx], torch.from_numpy(np.ascontiguousarray(sh["q_data"])))
                 base.register_buffer(base.extra_leech_points[idx], None)
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    base.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(base, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         else:
             if packed:
@@ -626,13 +600,7 @@ class WeftModelContainer:
                 else:
                     qs = sh["q_data"].astype(np.float16)
                 getattr(base, base.extra_leech_points[idx]).copy_(torch.from_numpy(qs))
-                if "super_scale" in sh:
-                    from weft.e8_polytope import dequantize_block_scales_u8
-
-                    ebs = dequantize_block_scales_u8(torch.from_numpy(np.ascontiguousarray(sh["block_scale"])), torch.from_numpy(np.ascontiguousarray(sh["super_scale"])))
-                    base.extra_block_scale[idx].data.copy_(ebs)
-                else:
-                    base.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
+                _load_extra_shell_scales(base, idx, sh, d["num_blocks"], is_u4, packed_runtime)
                 base.extra_scale_h[idx].data.copy_(torch.from_numpy(sh["scale_h"].astype(np.float32)))
         if d["bias"] is not None and base.bias is not None:
             base.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))

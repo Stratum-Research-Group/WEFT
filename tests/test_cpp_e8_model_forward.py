@@ -83,8 +83,8 @@ def test_cpp_weft_model_loader_runs_e8_1bpw_and_incoherent_zlib_exact(tmp_path, 
 
 def test_cpp_weft_model_loader_runs_subbit_zlib_leech24_and_int4_embed_exact(tmp_path, cpp_model_exe):
     sd, cfg = _build_tiny_llama_state_dict()
-    for mode in ("subbit", "leech24_incoherent"):
-        weft_path = str(tmp_path / f"tiny_{mode}_cpp.weft")
+    for mode, u4 in (("subbit", False), ("leech24_incoherent", False), ("leech24_incoherent", True)):
+        weft_path = str(tmp_path / f"tiny_{mode}_u4{int(u4)}_cpp.weft")
         convert_model_to_weft(
             sd,
             cfg,
@@ -92,7 +92,8 @@ def test_cpp_weft_model_loader_runs_subbit_zlib_leech24_and_int4_embed_exact(tmp
             quant_mode=mode,
             num_shells=2 if mode == "leech24_incoherent" else 1,
             pack_int4=True,
-            u8_scales=True,
+            u8_scales=not u4,
+            u4_scales=u4,
             quantize_embeddings_int4=True,
             compress_entropy=True,
         )

@@ -4,13 +4,16 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <sys/mman.h>
@@ -515,6 +518,78 @@ struct SubbitLinear : Linear {
     }
 };
 
+struct RowPool {
+    int n_workers = 1;
+    std::vector<std::thread> workers;
+    std::mutex mu;
+    std::condition_variable cv_work, cv_done;
+    std::function<void(int, int)> task;
+    int total_rows = 0;
+    uint64_t gen = 0;
+    int active = 0;
+    bool stop = false;
+
+    RowPool() {
+        int hw = std::max(1, (int)std::thread::hardware_concurrency());
+        n_workers = std::min(8, hw);
+        for (int t = 1; t < n_workers; ++t) {
+            workers.emplace_back([this, t]() {
+                uint64_t seen = 0;
+                for (;;) {
+                    std::function<void(int, int)> fn;
+                    int rows = 0;
+                    {
+                        std::unique_lock<std::mutex> lk(mu);
+                        cv_work.wait(lk, [&]() { return stop || gen != seen; });
+                        if (stop) return;
+                        seen = gen;
+                        fn = task;
+                        rows = total_rows;
+                    }
+                    int chunk = (rows + n_workers - 1) / n_workers;
+                    int r0 = t * chunk;
+                    int r1 = std::min(rows, r0 + chunk);
+                    if (r0 < r1) fn(r0, r1);
+                    {
+                        std::lock_guard<std::mutex> lk(mu);
+                        if (--active == 0) cv_done.notify_one();
+                    }
+                }
+            });
+        }
+    }
+    ~RowPool() {
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            stop = true;
+            cv_work.notify_all();
+        }
+        for (auto& w : workers) w.join();
+    }
+    template <class Fn>
+    void parallel_for(int rows, Fn&& fn) {
+        if (n_workers <= 1) { fn(0, rows); return; }
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            task = std::function<void(int, int)>(fn);
+            total_rows = rows;
+            active = n_workers - 1;
+            ++gen;
+            cv_work.notify_all();
+        }
+        int chunk = (rows + n_workers - 1) / n_workers;
+        int r1 = std::min(rows, chunk);
+        if (0 < r1) fn(0, r1);
+        std::unique_lock<std::mutex> lk(mu);
+        cv_done.wait(lk, [&]() { return active == 0; });
+    }
+};
+
+inline RowPool& global_row_pool() {
+    static RowPool pool;
+    return pool;
+}
+
 struct E8Linear : Linear {
     std::shared_ptr<E8Entry> e;
     explicit E8Linear(std::shared_ptr<E8Entry> entry) : e(std::move(entry)) {}
@@ -551,23 +626,10 @@ struct E8Linear : Linear {
             x_in = x_rot.data();
         }
         for (int o = 0; o < e->out; ++o) y[o] = e->bias.empty() ? 0.f : e->bias[o];
-        const int n_threads = (e->out >= 512 && (size_t)e->out * e->num_blocks >= 65536)
-            ? std::min(8, std::max(1, (int)std::thread::hardware_concurrency()))
-            : 1;
+        const bool use_mt = (e->out >= 512 && (size_t)e->out * e->num_blocks >= 65536);
         auto run_rows = [&](auto&& fn) {
-            if (n_threads <= 1) {
-                fn(0, e->out);
-                return;
-            }
-            std::vector<std::thread> pool;
-            pool.reserve(n_threads);
-            int chunk = (e->out + n_threads - 1) / n_threads;
-            for (int t = 0; t < n_threads; ++t) {
-                int r0 = t * chunk;
-                int r1 = std::min(e->out, r0 + chunk);
-                if (r0 < r1) pool.emplace_back(fn, r0, r1);
-            }
-            for (auto& th : pool) th.join();
+            if (!use_mt) { fn(0, e->out); return; }
+            global_row_pool().parallel_for(e->out, fn);
         };
 
         thread_local std::vector<float> x_g;
@@ -605,45 +667,53 @@ struct E8Linear : Linear {
                 });
                 continue;
             }
-            const float* bs_ptr = sh.block_scale.data();
-            if (!sh.bs_u8.empty() && !sh.super_scale.empty()) {
-                thread_local std::vector<float> bs_dec;
-                bs_dec.resize((size_t)e->out * e->num_blocks);
-                if (sh.is_leech24) {
-                    const int nb24 = e->num_blocks / 3;
-                    const int ng = (nb24 + 7) / 8;
-                    const size_t bs_cols = sh.u4_scales ? (size_t)((nb24 + 1) / 2) : (size_t)nb24;
-                    for (int r = 0; r < e->out; ++r) {
-                        for (int b = 0; b < nb24; ++b) {
-                            float bs_norm = sh.u4_scales
-                                ? (float)((sh.bs_u8[(size_t)r * bs_cols + (b / 2)] >> ((b & 1) * 4)) & 0xF) / 15.0f
-                                : (float)sh.bs_u8[(size_t)r * nb24 + b] / 255.0f;
-                            float v = bs_norm * sh.super_scale[(size_t)r * ng + (b / 8)];
-                            size_t dst = ((size_t)r * nb24 + b) * 3;
-                            bs_dec[dst] = v; bs_dec[dst + 1] = v; bs_dec[dst + 2] = v;
+            float* tmp_ptr = tmp.data();
+            const bool packed_bs = (!sh.bs_u8.empty() && !sh.super_scale.empty());
+            run_rows([&, tmp_ptr](int r0, int r1) {
+                const float* bs_ptr = sh.block_scale.data() + (size_t)r0 * e->num_blocks;
+                thread_local std::vector<float> row_bs;
+                if (packed_bs) {
+                    int nr = r1 - r0;
+                    row_bs.resize((size_t)nr * e->num_blocks);
+                    if (sh.is_leech24) {
+                        const int nb24 = e->num_blocks / 3;
+                        const int ng = (nb24 + 7) / 8;
+                        const size_t bs_cols = sh.u4_scales ? (size_t)((nb24 + 1) / 2) : (size_t)nb24;
+                        for (int lr = 0; lr < nr; ++lr) {
+                            int r = r0 + lr;
+                            for (int b = 0; b < nb24; ++b) {
+                                float bs_norm = sh.u4_scales
+                                    ? (float)((sh.bs_u8[(size_t)r * bs_cols + (b / 2)] >> ((b & 1) * 4)) & 0xF) / 15.0f
+                                    : (float)sh.bs_u8[(size_t)r * nb24 + b] / 255.0f;
+                                float v = bs_norm * sh.super_scale[(size_t)r * ng + (b / 8)];
+                                size_t dst = ((size_t)lr * nb24 + b) * 3;
+                                row_bs[dst] = v; row_bs[dst + 1] = v; row_bs[dst + 2] = v;
+                            }
+                        }
+                    } else if (sh.u4_scales) {
+                        const int ng = (e->num_blocks + 7) / 8;
+                        const size_t bs_cols = (size_t)((e->num_blocks + 1) / 2);
+                        for (int lr = 0; lr < nr; ++lr) {
+                            int r = r0 + lr;
+                            for (int b = 0; b < e->num_blocks; ++b) {
+                                uint8_t bv = sh.bs_u8[(size_t)r * bs_cols + (b / 2)];
+                                row_bs[(size_t)lr * e->num_blocks + b] = ((float)((bv >> ((b & 1) * 4)) & 0xF) / 15.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
+                            }
+                        }
+                    } else {
+                        const int ng = (e->num_blocks + 7) / 8;
+                        for (int lr = 0; lr < nr; ++lr) {
+                            int r = r0 + lr;
+                            for (int b = 0; b < e->num_blocks; ++b) {
+                                row_bs[(size_t)lr * e->num_blocks + b] = ((float)sh.bs_u8[(size_t)r * e->num_blocks + b] / 255.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
+                            }
                         }
                     }
-                } else if (sh.u4_scales) {
-                    const int ng = (e->num_blocks + 7) / 8;
-                    const size_t bs_cols = (size_t)((e->num_blocks + 1) / 2);
-                    for (int r = 0; r < e->out; ++r)
-                        for (int b = 0; b < e->num_blocks; ++b) {
-                            uint8_t bv = sh.bs_u8[(size_t)r * bs_cols + (b / 2)];
-                            bs_dec[(size_t)r * e->num_blocks + b] = ((float)((bv >> ((b & 1) * 4)) & 0xF) / 15.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
-                        }
-                } else {
-                    const int ng = (e->num_blocks + 7) / 8;
-                    for (int r = 0; r < e->out; ++r)
-                        for (int b = 0; b < e->num_blocks; ++b)
-                            bs_dec[(size_t)r * e->num_blocks + b] = ((float)sh.bs_u8[(size_t)r * e->num_blocks + b] / 255.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
+                    bs_ptr = row_bs.data();
                 }
-                bs_ptr = bs_dec.data();
-            }
-            float* tmp_ptr = tmp.data();
-            run_rows([&, tmp_ptr](int r0, int r1) {
                 weft::e8_polytope_linear_forward(
                     sh.q_int8.data() + (size_t)r0 * e->num_blocks * 8,
-                    bs_ptr + (size_t)r0 * e->num_blocks,
+                    bs_ptr,
                     sh.scale_h.data() + r0,
                     e->scale_g.data(),
                     x_in,

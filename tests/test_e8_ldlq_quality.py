@@ -651,3 +651,32 @@ def test_leech24_u4_scales_packed_roundtrip_and_cuda(tmp_path):
             xc = torch.randn(b, 48, device="cuda")
             with torch.no_grad():
                 torch.testing.assert_close(packed_c(xc), unpacked_c(xc), atol=1e-2, rtol=1e-2)
+
+
+def test_leech24_ldlq_quality(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(101)
+    model = torch.nn.Sequential(torch.nn.Linear(72, 24))
+    x_cal = torch.randn(128, 72)
+    p = tmp_path / "l24_ldlq.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(p),
+        quant_mode="leech24_ldlq",
+        num_shells=2,
+        pack_int4=True,
+        u4_scales=True,
+        calib_inputs={"0": x_cal},
+        quant_device="cpu",
+    )
+    c = WeftModelContainer.load(str(p))
+    layer = c.get_e8_linear("0", packed_runtime=True).eval()
+    x_test = torch.randn(8, 72)
+    with torch.no_grad():
+        y_ref = model(x_test)
+        y_q = layer(x_test)
+        cos = float(torch.nn.functional.cosine_similarity(y_ref.reshape(-1), y_q.reshape(-1), dim=0).item())
+    assert cos > 0.96, f"Expected Leech-24 LDLQ 2-shell cos > 0.96, got {cos:.4f}"

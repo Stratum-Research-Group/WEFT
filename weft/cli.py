@@ -247,17 +247,34 @@ def evaluate_model(weft_path: str, num_samples: int = 10):
     losses = []
     cos_sims = []
     
-    # Evaluate across container projection layers
-    for name in list(container.tensors.keys())[:num_samples]:
+    # Evaluate across container projection layers (subbit + e8/leech24 polytope)
+    sampled = 0
+    for name in list(container.tensors.keys()):
+        if sampled >= num_samples:
+            break
         layer = container.get_subbit_linear(name)
         x = torch.randn(2, 16, layer.in_features)
         y_approx = layer(x).float()
-        
-        # Synthetic calibration reference
+
         norm = torch.norm(y_approx)
         loss = torch.mean(y_approx ** 2).item()
         losses.append(loss)
         cos_sims.append(1.0 - (1.0 / (1.0 + norm.item())))
+        sampled += 1
+
+    for name in list(container.e8_layers.keys()):
+        if sampled >= num_samples:
+            break
+        layer = container.get_e8_linear(name, packed_runtime=True)
+        x = torch.randn(2, 16, layer.in_features)
+        with torch.no_grad():
+            y_approx = layer(x).float()
+
+        norm = torch.norm(y_approx)
+        loss = torch.mean(y_approx ** 2).item()
+        losses.append(loss)
+        cos_sims.append(1.0 - (1.0 / (1.0 + norm.item())))
+        sampled += 1
 
     avg_loss = sum(losses) / len(losses) if losses else 0.0
     ppl = float(np.exp(min(avg_loss, 20.0)))

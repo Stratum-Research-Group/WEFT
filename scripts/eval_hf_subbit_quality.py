@@ -113,26 +113,53 @@ def evaluate_model_prompts(
             fp32, m, calib_inputs=calib_inputs, num_shells=num_shells, use_smoothquant=use_smoothquant
         ).eval()
 
+    import math
+
     for prompt in PROMPTS:
         enc = tok(prompt, return_tensors="pt")
-        fp_logits = fp32(**enc).logits[:, -1, :]
+        fp_out = fp32(**enc)
+        fp_logits = fp_out.logits[:, -1, :]
         fp_top1 = int(fp_logits.argmax(dim=-1).item())
+        fp_loss = None
+        if enc["input_ids"].shape[1] >= 2:
+            shift_fp = fp_out.logits[:, :-1, :].contiguous()
+            shift_lbl = enc["input_ids"][:, 1:].contiguous()
+            fp_loss = float(F.cross_entropy(shift_fp.view(-1, shift_fp.size(-1)), shift_lbl.view(-1)).item())
         fp_gen = tok.decode(fp32.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False)[0], skip_special_tokens=True)
 
         for mode, qm in models.items():
             if procrustes and hasattr(fp32, "transformer") and hasattr(fp32, "lm_head"):
-                h_fp = fp32.transformer(**enc).last_hidden_state[:, -1, :]
-                h_q = qm.transformer(**enc).last_hidden_state[:, -1, :]
-                R, alpha = procrustes_align_activations(h_q, h_fp)
-                q_logits = qm.lm_head(alpha * (h_q @ R))
+                h_fp = fp32.transformer(**enc).last_hidden_state
+                h_q = qm.transformer(**enc).last_hidden_state
+                R, alpha = procrustes_align_activations(h_q[:, -1, :], h_fp[:, -1, :])
+                q_all_logits = qm.lm_head(alpha * (h_q @ R))
             else:
-                q_logits = qm(**enc).logits[:, -1, :]
+                q_all_logits = qm(**enc).logits
+            q_logits = q_all_logits[:, -1, :]
             q_top1 = int(q_logits.argmax(dim=-1).item())
             cos = float(F.cosine_similarity(fp_logits, q_logits, dim=-1).item())
+            kl = float(
+                F.kl_div(
+                    F.log_softmax(q_logits.float(), dim=-1),
+                    F.softmax(fp_logits.float(), dim=-1),
+                    reduction="batchmean",
+                ).item()
+            )
+            q_ppl = None
+            fp_ppl = None
+            if fp_loss is not None:
+                shift_q = q_all_logits[:, :-1, :].contiguous()
+                shift_lbl = enc["input_ids"][:, 1:].contiguous()
+                q_loss = float(F.cross_entropy(shift_q.view(-1, shift_q.size(-1)), shift_lbl.view(-1)).item())
+                q_ppl = math.exp(min(q_loss, 20.0))
+                fp_ppl = math.exp(min(fp_loss, 20.0))
             q_gen = tok.decode(qm.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False)[0], skip_special_tokens=True)
             results[mode].append({
                 "prompt": prompt,
                 "cos_sim": cos,
+                "kl_div": kl,
+                "fp_ppl": fp_ppl,
+                "q_ppl": q_ppl,
                 "top1_match": int(q_top1 == fp_top1),
                 "fp32_gen": fp_gen.replace("\n", " "),
                 "q_gen": q_gen.replace("\n", " "),
@@ -144,12 +171,24 @@ def write_report(results: Dict[str, List[Dict]], out_path: Path) -> None:
     lines = ["# HF Sub-Bit & Polytope Prompt Quality Report (`gpt2`)\n"]
     for mode, rows in results.items():
         avg_cos = sum(r["cos_sim"] for r in rows) / len(rows)
+        avg_kl = sum(r.get("kl_div", 0.0) for r in rows) / len(rows)
         top1_acc = sum(r["top1_match"] for r in rows) / len(rows)
-        lines.append(f"## Mode: `{mode}` (avg cos_sim={avg_cos:.4f}, top1_match={top1_acc:.1%})\n")
-        lines.append("| Prompt | Cos Sim | Top-1 Match | Quantized Output |")
-        lines.append("|---|---:|---:|---|")
+        ppl_rows = [r for r in rows if r.get("q_ppl") is not None and r.get("fp_ppl") is not None]
+        ppl_str = ""
+        if ppl_rows:
+            avg_qppl = sum(r["q_ppl"] for r in ppl_rows) / len(ppl_rows)
+            avg_fppl = sum(r["fp_ppl"] for r in ppl_rows) / len(ppl_rows)
+            ppl_str = f", avg_ppl={avg_qppl:.2f} (fp32={avg_fppl:.2f})"
+        lines.append(
+            f"## Mode: `{mode}` (avg cos_sim={avg_cos:.4f}, avg_kl={avg_kl:.4f}, top1_match={top1_acc:.1%}{ppl_str})\n"
+        )
+        lines.append("| Prompt | Cos Sim | KL Div | PPL | Top-1 Match | Quantized Output |")
+        lines.append("|---|---:|---:|---:|---:|---|")
         for r in rows:
-            lines.append(f"| `{r['prompt']}` | {r['cos_sim']:.4f} | {r['top1_match']} | `{r['q_gen'][:80]}` |")
+            ppl_cell = f"{r['q_ppl']:.2f}" if r.get("q_ppl") is not None else "n/a"
+            lines.append(
+                f"| `{r['prompt']}` | {r['cos_sim']:.4f} | {r.get('kl_div', 0.0):.4f} | {ppl_cell} | {r['top1_match']} | `{r['q_gen'][:80]}` |"
+            )
         lines.append("")
     out_path.write_text("\n".join(lines), encoding="utf-8")
 

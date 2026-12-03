@@ -39,8 +39,11 @@ def evaluate_layer_reconstruction(
     # Generate synthetic activation tensor
     x = torch.randn(batch_size, seq_len, in_features, dtype=torch.float32)
 
+    layer = model.get_layer(layer_name)
+    if layer is None:
+        raise KeyError(f"Layer module {layer_name} not loaded in model.")
     with torch.no_grad():
-        out = model.forward_layer(layer_name, x)
+        out = layer(x)
 
     # Compute statistics
     out_norm = torch.linalg.norm(out).item()
@@ -52,9 +55,10 @@ def evaluate_layer_reconstruction(
 
     res = {
         "layer": layer_name,
+        "quant_mode": meta.get("quant_mode", "subbit"),
         "in_features": in_features,
         "out_features": out_features,
-        "rank": meta["rank"],
+        "rank": meta.get("rank", 0),
         "energy_gain": float(energy_gain),
         "is_numerically_stable": not (has_nans or has_infs),
     }
@@ -62,26 +66,30 @@ def evaluate_layer_reconstruction(
     if reference_weight is not None:
         with torch.no_grad():
             ref_out = torch.nn.functional.linear(x, reference_weight.float())
-            rel_frob = (torch.linalg.norm(out - ref_out) / torch.linalg.norm(ref_out).clamp_min(1e-6)).item()
+            err_norm = torch.linalg.norm(out - ref_out)
+            ref_norm = torch.linalg.norm(ref_out).clamp_min(1e-6)
+            rel_frob = (err_norm / ref_norm).item()
+            sqnr_db = 20.0 * torch.log10(ref_norm / err_norm.clamp_min(1e-8)).item()
             cos_sim = torch.nn.functional.cosine_similarity(
                 out.reshape(-1), ref_out.reshape(-1), dim=0
             ).item()
             res["relative_frobenius_error"] = float(rel_frob)
+            res["sqnr_db"] = float(sqnr_db)
             res["cosine_similarity"] = float(cos_sim)
 
     return res
 
 
-def evaluate_model_health(model_dir: str) -> Dict[str, Any]:
+def evaluate_model_health(model_dir: str, packed_runtime: bool = True) -> Dict[str, Any]:
     """
-    Loads all subbit shards in model_dir and checks numerical fidelity across representative layers.
+    Loads all subbit and polytope shards in model_dir and checks numerical fidelity across representative layers.
     """
     logger.info(f"Loading model from: {model_dir}")
     shard_paths = sorted([str(p) for p in Path(model_dir).glob("*.weft")])
     if not shard_paths:
         raise FileNotFoundError(f"No .weft shards found in {model_dir}")
 
-    model = UniversalSubBitModel(shard_paths)
+    model = UniversalSubBitModel(shard_paths, packed_runtime=packed_runtime)
 
     summary = model.summary()
     layer_names = list(model.layer_metadata.keys())

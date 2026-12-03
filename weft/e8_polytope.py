@@ -376,6 +376,9 @@ class IncoherentE8Linear(nn.Module):
             w = w / self.smooth_scales.unsqueeze(0)
         return w
 
+    def bits_per_weight(self) -> float:
+        return self.base_e8.bits_per_weight()
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if (
             not torch.is_grad_enabled()
@@ -440,9 +443,9 @@ class IncoherentE8Linear(nn.Module):
                         b_ptr, y_np.ctypes.data, out_f, in_f, sq_ptr,
                     )
                 return torch.from_numpy(y_np).to(dtype=x.dtype)
-        if self.smooth_scales is not None:
-            x = x / self.smooth_scales.to(dtype=x.dtype)
-        x_rot = apply_incoherence_transform(x, self.signs_in, block_dim=self.block_dim)
+        x_rot = apply_incoherence_transform(
+            x, self.signs_in, block_dim=self.block_dim, smooth_scales=self.smooth_scales
+        )
         return self.base_e8(x_rot)
 
 
@@ -680,6 +683,20 @@ class E8Codebook1BPWLinear(nn.Module):
             w = w + (e_pts * e_bs).reshape(self.out_features, self.padded_in)[:, : self.in_features] * e_h.unsqueeze(1)
         return w * self.scale_g.unsqueeze(0)
 
+    def bits_per_weight(self) -> float:
+        nominal = max(self.in_features * self.out_features, 1)
+        num_shells = 1 + len(self.extra_root_idx)
+        ng = self.super_scale.shape[1]
+        total_bits = num_shells * (
+            self.out_features * self.num_blocks * 8
+            + self.out_features * self.num_blocks * 8
+            + self.out_features * ng * 16
+            + self.out_features * 16
+        ) + self.in_features * 16
+        if self.bias is not None:
+            total_bits += self.out_features * 16
+        return total_bits / float(nominal)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if (
             not torch.is_grad_enabled()
@@ -795,13 +812,15 @@ class IncoherentE8_1BPWLinear(nn.Module):
             w = w / self.smooth_scales.to(device=w.device, dtype=w.dtype).unsqueeze(0)
         return w
 
+    def bits_per_weight(self) -> float:
+        return self.base_1bpw.bits_per_weight()
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         from weft.incoherence_rotation import apply_incoherence_transform
 
-        x_in = x
-        if self.smooth_scales is not None:
-            x_in = x_in / self.smooth_scales.to(device=x.device, dtype=x.dtype)
-        x_rot = apply_incoherence_transform(x_in, self.signs_in, block_dim=self.block_dim)
+        x_rot = apply_incoherence_transform(
+            x, self.signs_in, block_dim=self.block_dim, smooth_scales=self.smooth_scales
+        )
         return self.base_1bpw(x_rot)
 
 

@@ -205,6 +205,22 @@ class Leech24PolytopeLinear(nn.Module):
             w = w + (eq * eb).reshape(self.out_features, self.padded_in)[:, : self.in_features] * eh.unsqueeze(1)
         return w * self.scale_g.unsqueeze(0)
 
+    def bits_per_weight(self) -> float:
+        nominal = max(self.in_features * self.out_features, 1)
+        num_shells = 1 + len(self.extra_leech_points)
+        bits_per_coord = 4 if self.pack_int4 else 8
+        bs_bits = 8 if self.bs_u8 is not None else 16
+        total_bits = num_shells * (
+            self.out_features * self.num_blocks * 24 * bits_per_coord
+            + self.out_features * self.num_blocks * bs_bits
+            + self.out_features * 16
+        ) + self.in_features * 16
+        if self.super_scale is not None:
+            total_bits += num_shells * self.out_features * self.super_scale.shape[1] * 16
+        if self.bias is not None:
+            total_bits += self.out_features * 16
+        return total_bits / float(nominal)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if (
             not torch.is_grad_enabled()
@@ -322,13 +338,15 @@ class IncoherentLeech24Linear(nn.Module):
             w = w / self.smooth_scales.to(device=w.device, dtype=w.dtype).unsqueeze(0)
         return w
 
+    def bits_per_weight(self) -> float:
+        return self.base_l24.bits_per_weight()
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         from weft.incoherence_rotation import apply_incoherence_transform
 
-        x_in = x
-        if self.smooth_scales is not None:
-            x_in = x_in / self.smooth_scales.to(device=x.device, dtype=x.dtype)
-        x_rot = apply_incoherence_transform(x_in, self.signs_in, block_dim=self.block_dim)
+        x_rot = apply_incoherence_transform(
+            x, self.signs_in, block_dim=self.block_dim, smooth_scales=self.smooth_scales
+        )
         return self.base_l24(x_rot)
 
 

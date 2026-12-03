@@ -497,3 +497,45 @@ def test_cli_inspect_and_bench_e8(tmp_path, capsys):
     benchmark_model(str(p))
     out_bench = capsys.readouterr().out
     assert "e8" in out_bench.lower()
+
+
+def test_triton_fwht_smooth_scales_cuda():
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.incoherence_rotation import apply_incoherence_transform, fwht, make_rademacher_signs
+
+    torch.manual_seed(79)
+    x = torch.randn(4, 48, device="cuda")
+    signs = make_rademacher_signs(48, seed=9, device="cuda")
+    sq = torch.rand(48, device="cuda") + 0.5
+    with torch.no_grad():
+        y_tri = apply_incoherence_transform(x, signs, block_dim=16, smooth_scales=sq)
+        y_ref = fwht((x / sq) * signs, block_dim=16)
+    torch.testing.assert_close(y_tri, y_ref, atol=1e-4, rtol=1e-4)
+
+
+def test_cli_eval_and_eval_fidelity_e8(tmp_path, capsys):
+    from weft.cli import evaluate_model
+    from weft.converter import convert_model_to_weft
+    from weft.eval_fidelity import evaluate_model_health
+
+    torch.manual_seed(83)
+    model = torch.nn.Sequential(torch.nn.Linear(48, 16))
+    p = tmp_path / "eval_l24.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(p),
+        quant_mode="leech24_incoherent",
+        num_shells=2,
+        pack_int4=True,
+        u8_scales=True,
+    )
+    evaluate_model(str(p), num_samples=4)
+    out_eval = capsys.readouterr().out
+    assert "Layers Sampled:       1" in out_eval
+    report = evaluate_model_health(str(tmp_path))
+    assert report["all_layers_numerically_stable"] is True
+    assert report["evaluated_sample_count"] >= 1

@@ -90,6 +90,7 @@ def test_cpp_weft_model_loader_runs_subbit_zlib_leech24_and_int4_embed_exact(tmp
             cfg,
             weft_path,
             quant_mode=mode,
+            num_shells=2 if mode == "leech24_incoherent" else 1,
             pack_int4=True,
             u8_scales=True,
             quantize_embeddings_int4=True,

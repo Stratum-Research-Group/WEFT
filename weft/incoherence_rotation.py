@@ -68,7 +68,12 @@ def _get_hadamard_matrix(block_dim: int, device: torch.device) -> torch.Tensor:
     return h
 
 
-def _try_triton_incoherence(x: torch.Tensor, signs: torch.Tensor, block_dim: int) -> torch.Tensor | None:
+def _try_triton_incoherence(
+    x: torch.Tensor,
+    signs: torch.Tensor,
+    block_dim: int,
+    smooth_scales: torch.Tensor | None = None,
+) -> torch.Tensor | None:
     if x.device.type != "cuda" or block_dim <= 1 or block_dim > 32 or torch.is_grad_enabled():
         return None
     try:
@@ -79,8 +84,8 @@ def _try_triton_incoherence(x: torch.Tensor, signs: torch.Tensor, block_dim: int
     if not hasattr(_try_triton_incoherence, "_kernel"):
         @triton.jit
         def _fwht_signs_kernel(
-            x_ptr, s_ptr, h_ptr, out_ptr,
-            num_blocks_total, d, BLOCK_D: tl.constexpr,
+            x_ptr, s_ptr, sq_ptr, h_ptr, out_ptr,
+            num_blocks_total, d, BLOCK_D: tl.constexpr, HAS_SQ: tl.constexpr,
         ):
             pid = tl.program_id(0)
             if pid >= num_blocks_total:
@@ -88,6 +93,9 @@ def _try_triton_incoherence(x: torch.Tensor, signs: torch.Tensor, block_dim: int
             col_base = (pid * BLOCK_D) % d
             offs = tl.arange(0, BLOCK_D)
             xv = tl.load(x_ptr + pid * BLOCK_D + offs).to(tl.float32)
+            if HAS_SQ:
+                sqv = tl.load(sq_ptr + col_base + offs).to(tl.float32)
+                xv = xv / sqv
             sv = tl.load(s_ptr + col_base + offs).to(tl.float32)
             xs = xv * sv
             # Matrix-vector multiply with orthonormal Hadamard matrix H_B
@@ -103,24 +111,35 @@ def _try_triton_incoherence(x: torch.Tensor, signs: torch.Tensor, block_dim: int
     num_blocks_total = x.numel() // block_dim
     hmat = _get_hadamard_matrix(block_dim, x.device)
     out = torch.empty_like(x, dtype=torch.float32)
+    signs_f = signs.to(device=x.device, dtype=torch.float32).contiguous()
+    has_sq = smooth_scales is not None
+    sq_f = smooth_scales.to(device=x.device, dtype=torch.float32).contiguous() if has_sq else signs_f
     _try_triton_incoherence._kernel[(num_blocks_total,)](
         x.contiguous(),
-        signs.to(device=x.device, dtype=torch.float32).contiguous(),
+        signs_f,
+        sq_f,
         hmat,
         out,
         num_blocks_total,
         d,
         BLOCK_D=block_dim,
+        HAS_SQ=has_sq,
     )
     return out.reshape(orig_shape).to(x.dtype)
 
 
-def apply_incoherence_transform(x: torch.Tensor, signs: torch.Tensor, block_dim: int = 32) -> torch.Tensor:
-    """Computes normalized H_B (x * signs)."""
-    y_triton = _try_triton_incoherence(x, signs, block_dim)
+def apply_incoherence_transform(
+    x: torch.Tensor,
+    signs: torch.Tensor,
+    block_dim: int = 32,
+    smooth_scales: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Computes normalized H_B ((x / smooth_scales) * signs)."""
+    y_triton = _try_triton_incoherence(x, signs, block_dim, smooth_scales=smooth_scales)
     if y_triton is not None:
         return y_triton
-    return fwht(x * signs.to(device=x.device, dtype=x.dtype), block_dim=block_dim)
+    x_in = x / smooth_scales.to(device=x.device, dtype=x.dtype) if smooth_scales is not None else x
+    return fwht(x_in * signs.to(device=x.device, dtype=x.dtype), block_dim=block_dim)
 
 
 def _try_triton_invert_incoherence(y: torch.Tensor, signs: torch.Tensor, block_dim: int) -> torch.Tensor | None:

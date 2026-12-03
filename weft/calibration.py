@@ -130,7 +130,7 @@ def capture_model_calib_inputs(model: torch.nn.Module, sample_inputs) -> dict:
     def _make_hook(name: str):
         def _hook(_mod, inp, _out):
             if inp and isinstance(inp[0], torch.Tensor):
-                x = inp[0].detach().cpu().float()
+                x = inp[0].detach()
                 captured.setdefault(name, []).append(x.reshape(-1, x.shape[-1]))
         return _hook
 
@@ -146,7 +146,7 @@ def capture_model_calib_inputs(model: torch.nn.Module, sample_inputs) -> dict:
     for h in hooks:
         h.remove()
 
-    return {k: torch.cat(v, dim=0) for k, v in captured.items() if v}
+    return {k: torch.cat(v, dim=0).cpu().float() for k, v in captured.items() if v}
 
 
 def refit_polytope_scales_adamw(

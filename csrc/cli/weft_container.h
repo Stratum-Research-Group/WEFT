@@ -132,6 +132,7 @@ struct E8Shell {
     std::vector<float> block_scale, scale_h, super_scale;
     std::vector<uint8_t> bs_u8, root_idx;
     bool u4_scales = false;
+    bool is_leech24 = false;
 };
 struct E8Entry {
     int in = 0, out = 0, num_blocks = 0, block_dim = 0;
@@ -348,6 +349,8 @@ struct Container {
                     }
                     return out_q;
                 };
+                bool is_u4 = e.has("u4_scales") && e.at("u4_scales").b;
+                size_t bs_cols24 = is_u4 ? (size_t)((nb24 + 1) / 2) : (size_t)nb24;
                 auto load_bs24 = [&](E8Shell& sh, const Json& bs_info, const Json* ss_info) {
                     if (ss_info == nullptr) {
                         std::vector<float> bs24 = rd_f16_vec(bs_info, (size_t)ee->out * nb24);
@@ -360,8 +363,10 @@ struct Container {
                         return;
                     }
                     int ng = (nb24 + 7) / 8;
-                    sh.bs_u8 = rd_bytes(bs_info, (size_t)ee->out * nb24);
+                    sh.bs_u8 = rd_bytes(bs_info, (size_t)ee->out * bs_cols24);
                     sh.super_scale = rd_f16_vec(*ss_info, (size_t)ee->out * ng);
+                    sh.u4_scales = is_u4;
+                    sh.is_leech24 = true;
                 };
                 const Json& bufs = e.at("buffers");
                 E8Shell s0;
@@ -568,6 +573,7 @@ struct E8Linear : Linear {
         thread_local std::vector<float> x_g;
         x_g.resize(e->in);
         for (int k = 0; k < e->in; ++k) x_g[k] = x_in[k] * e->scale_g[k];
+        const float* xg_ptr = x_g.data();
 
         for (const auto& sh : e->shells) {
             if (!sh.root_idx.empty()) {
@@ -575,7 +581,7 @@ struct E8Linear : Linear {
                 const int ng = (nb + 7) / 8;
                 const size_t bs_cols = sh.u4_scales ? (size_t)((nb + 1) / 2) : (size_t)nb;
                 const int8_t* cb = e->cb_i8.data();
-                run_rows([&](int r0, int r1) {
+                run_rows([&, xg_ptr](int r0, int r1) {
                     for (int r = r0; r < r1; ++r) {
                         float row_acc = 0.0f;
                         const uint8_t* r_row = sh.root_idx.data() + (size_t)r * nb;
@@ -587,7 +593,7 @@ struct E8Linear : Linear {
                             int kend = std::min(e->in, k0 + 8);
                             float dot = 0.0f;
                             for (int k = k0; k < kend; ++k) {
-                                dot += x_g[k] * (float)cw[k - k0];
+                                dot += xg_ptr[k] * (float)cw[k - k0];
                             }
                             float bs_norm = sh.u4_scales
                                 ? (float)((b_row[b / 2] >> ((b & 1) * 4)) & 0xF) / 15.0f
@@ -603,7 +609,21 @@ struct E8Linear : Linear {
             if (!sh.bs_u8.empty() && !sh.super_scale.empty()) {
                 thread_local std::vector<float> bs_dec;
                 bs_dec.resize((size_t)e->out * e->num_blocks);
-                if (sh.u4_scales) {
+                if (sh.is_leech24) {
+                    const int nb24 = e->num_blocks / 3;
+                    const int ng = (nb24 + 7) / 8;
+                    const size_t bs_cols = sh.u4_scales ? (size_t)((nb24 + 1) / 2) : (size_t)nb24;
+                    for (int r = 0; r < e->out; ++r) {
+                        for (int b = 0; b < nb24; ++b) {
+                            float bs_norm = sh.u4_scales
+                                ? (float)((sh.bs_u8[(size_t)r * bs_cols + (b / 2)] >> ((b & 1) * 4)) & 0xF) / 15.0f
+                                : (float)sh.bs_u8[(size_t)r * nb24 + b] / 255.0f;
+                            float v = bs_norm * sh.super_scale[(size_t)r * ng + (b / 8)];
+                            size_t dst = ((size_t)r * nb24 + b) * 3;
+                            bs_dec[dst] = v; bs_dec[dst + 1] = v; bs_dec[dst + 2] = v;
+                        }
+                    }
+                } else if (sh.u4_scales) {
                     const int ng = (e->num_blocks + 7) / 8;
                     const size_t bs_cols = (size_t)((e->num_blocks + 1) / 2);
                     for (int r = 0; r < e->out; ++r)
@@ -611,25 +631,16 @@ struct E8Linear : Linear {
                             uint8_t bv = sh.bs_u8[(size_t)r * bs_cols + (b / 2)];
                             bs_dec[(size_t)r * e->num_blocks + b] = ((float)((bv >> ((b & 1) * 4)) & 0xF) / 15.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
                         }
-                } else if (sh.bs_u8.size() == (size_t)e->out * (size_t)e->num_blocks) {
+                } else {
                     const int ng = (e->num_blocks + 7) / 8;
                     for (int r = 0; r < e->out; ++r)
                         for (int b = 0; b < e->num_blocks; ++b)
                             bs_dec[(size_t)r * e->num_blocks + b] = ((float)sh.bs_u8[(size_t)r * e->num_blocks + b] / 255.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
-                } else {
-                    const int nb24 = e->num_blocks / 3;
-                    const int ng = (nb24 + 7) / 8;
-                    for (int r = 0; r < e->out; ++r) {
-                        for (int b = 0; b < nb24; ++b) {
-                            float v = ((float)sh.bs_u8[(size_t)r * nb24 + b] / 255.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
-                            size_t dst = ((size_t)r * nb24 + b) * 3;
-                            bs_dec[dst] = v; bs_dec[dst + 1] = v; bs_dec[dst + 2] = v;
-                        }
-                    }
                 }
                 bs_ptr = bs_dec.data();
             }
-            run_rows([&](int r0, int r1) {
+            float* tmp_ptr = tmp.data();
+            run_rows([&, tmp_ptr](int r0, int r1) {
                 weft::e8_polytope_linear_forward(
                     sh.q_int8.data() + (size_t)r0 * e->num_blocks * 8,
                     bs_ptr + (size_t)r0 * e->num_blocks,
@@ -640,7 +651,7 @@ struct E8Linear : Linear {
                     r1 - r0,
                     e->in,
                     e->num_blocks,
-                    tmp.data() + r0);
+                    tmp_ptr + r0);
             });
             for (int o = 0; o < e->out; ++o) y[o] += tmp[o];
         }

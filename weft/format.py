@@ -409,9 +409,14 @@ class WeftModelContainer:
         smooth_scales = torch.from_numpy(d["smooth_scales"].astype(np.float32)) if "smooth_scales" in d else None
         return IncoherentE8Linear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=smooth_scales)
 
-    def add_leech24_linear(self, name: str, layer: Any, pack_int4: bool = False, u8_scales: bool = False) -> None:
+    def add_leech24_linear(self, name: str, layer: Any, pack_int4: bool = False, u8_scales: bool = False, u4_scales: bool = False) -> None:
         """Stores a Leech24PolytopeLinear module in container storage."""
-        from weft.e8_polytope import clamp_e8_int4_doubled, pack_int4_nibbles, quantize_block_scales_u8
+        from weft.e8_polytope import (
+            clamp_e8_int4_doubled,
+            pack_int4_nibbles,
+            quantize_block_scales_u4,
+            quantize_block_scales_u8,
+        )
 
         use_pack = bool(pack_int4 or getattr(layer, "pack_int4", False))
         q0 = layer.leech_points.detach().cpu()
@@ -433,7 +438,11 @@ class WeftModelContainer:
                 "q_data": qs_buf,
                 "scale_h": layer.extra_scale_h[idx].detach().cpu().numpy().astype(np.float16),
             }
-            if u8_scales:
+            if u4_scales:
+                bs_q, ss = quantize_block_scales_u4(layer.extra_block_scale[idx].detach().cpu())
+                sh_dict["block_scale"] = bs_q.numpy().astype(np.uint8)
+                sh_dict["super_scale"] = ss.numpy().astype(np.float16)
+            elif u8_scales:
                 bs_u8, ss = quantize_block_scales_u8(layer.extra_block_scale[idx].detach().cpu())
                 sh_dict["block_scale"] = bs_u8.numpy().astype(np.uint8)
                 sh_dict["super_scale"] = ss.numpy().astype(np.float16)
@@ -453,10 +462,14 @@ class WeftModelContainer:
             "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
             "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
             "extra_shells": extra_shells,
-            "u4_scales": bool(getattr(layer, "u4_scales", False)),
+            "u4_scales": bool(u4_scales),
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
-        if u8_scales:
+        if u4_scales:
+            bs_q, ss = quantize_block_scales_u4(layer.block_scale.detach().cpu())
+            entry["block_scale"] = bs_q.numpy().astype(np.uint8)
+            entry["super_scale"] = ss.numpy().astype(np.float16)
+        elif u8_scales:
             bs_u8, ss = quantize_block_scales_u8(layer.block_scale.detach().cpu())
             entry["block_scale"] = bs_u8.numpy().astype(np.uint8)
             entry["super_scale"] = ss.numpy().astype(np.float16)
@@ -543,9 +556,9 @@ class WeftModelContainer:
             layer.bias.data.copy_(torch.from_numpy(d["bias"].astype(np.float32)))
         return layer
 
-    def add_incoherent_leech24_linear(self, name: str, layer: Any, pack_int4: bool = False, u8_scales: bool = False) -> None:
+    def add_incoherent_leech24_linear(self, name: str, layer: Any, pack_int4: bool = False, u8_scales: bool = False, u4_scales: bool = False) -> None:
         """Stores an IncoherentLeech24Linear module (base_l24 + Rademacher signs + block_dim)."""
-        self.add_leech24_linear(name, layer.base_l24, pack_int4=pack_int4, u8_scales=u8_scales)
+        self.add_leech24_linear(name, layer.base_l24, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
         self.e8_layers[name]["kind"] = "leech24_incoherent"
         self.e8_layers[name]["signs_in"] = layer.signs_in.detach().cpu().numpy().astype(np.int8)
         self.e8_layers[name]["block_dim"] = int(layer.block_dim)
@@ -1068,20 +1081,20 @@ class WeftModelContainer:
 
             max_w = min(8, os.cpu_count() or 4, len(comp_tasks))
             if max_w > 1:
-                def _decomp(span: tuple[int, int]) -> tuple[tuple[int, int], bytes]:
+                def _decomp(span: tuple[int, int]) -> tuple[tuple[int, int], bytearray]:
                     off, ln = span
-                    return span, zlib.decompress(raw_payload[off: off + ln])
+                    return span, bytearray(zlib.decompress(raw_payload[off: off + ln]))
 
                 with ThreadPoolExecutor(max_workers=max_w) as pool:
                     for span, raw_b in pool.map(_decomp, comp_tasks):
                         decompressed_cache[span] = raw_b
 
-        def _get_chunk(info: dict) -> bytes:
+        def _get_chunk(info: dict) -> bytes | bytearray:
             span = (info["offset"], info["length"])
             if span in decompressed_cache:
                 return decompressed_cache[span]
             chunk = raw_payload[span[0]: span[0] + span[1]]
-            return zlib.decompress(chunk) if info.get("compressed") else chunk
+            return bytearray(zlib.decompress(chunk)) if info.get("compressed") else chunk
 
         for entry in table:
             name = entry["name"]

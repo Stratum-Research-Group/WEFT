@@ -123,6 +123,54 @@ def apply_incoherence_transform(x: torch.Tensor, signs: torch.Tensor, block_dim:
     return fwht(x * signs.to(device=x.device, dtype=x.dtype), block_dim=block_dim)
 
 
+def _try_triton_invert_incoherence(y: torch.Tensor, signs: torch.Tensor, block_dim: int) -> torch.Tensor | None:
+    if y.device.type != "cuda" or block_dim <= 1 or block_dim > 32 or torch.is_grad_enabled():
+        return None
+    try:
+        import triton
+        import triton.language as tl
+    except Exception:
+        return None
+    if not hasattr(_try_triton_invert_incoherence, "_kernel"):
+        @triton.jit
+        def _inv_fwht_signs_kernel(
+            y_ptr, s_ptr, h_ptr, out_ptr,
+            num_blocks_total, d, BLOCK_D: tl.constexpr,
+        ):
+            pid = tl.program_id(0)
+            if pid >= num_blocks_total:
+                return
+            col_base = (pid * BLOCK_D) % d
+            offs = tl.arange(0, BLOCK_D)
+            yv = tl.load(y_ptr + pid * BLOCK_D + offs).to(tl.float32)
+            sv = tl.load(s_ptr + col_base + offs).to(tl.float32)
+            mat_offs = offs[:, None] * BLOCK_D + offs[None, :]
+            hmat = tl.load(h_ptr + mat_offs)
+            out = tl.sum(hmat * yv[None, :], axis=1) * sv
+            tl.store(out_ptr + pid * BLOCK_D + offs, out)
+
+        _try_triton_invert_incoherence._kernel = _inv_fwht_signs_kernel
+
+    orig_shape = y.shape
+    d = orig_shape[-1]
+    num_blocks_total = y.numel() // block_dim
+    hmat = _get_hadamard_matrix(block_dim, y.device)
+    out = torch.empty_like(y, dtype=torch.float32)
+    _try_triton_invert_incoherence._kernel[(num_blocks_total,)](
+        y.contiguous(),
+        signs.to(device=y.device, dtype=torch.float32).contiguous(),
+        hmat,
+        out,
+        num_blocks_total,
+        d,
+        BLOCK_D=block_dim,
+    )
+    return out.reshape(orig_shape).to(y.dtype)
+
+
 def invert_incoherence_transform(y: torch.Tensor, signs: torch.Tensor, block_dim: int = 32) -> torch.Tensor:
     """Exact orthogonal inverse: signs * H_B(y) = x."""
+    x_triton = _try_triton_invert_incoherence(y, signs, block_dim)
+    if x_triton is not None:
+        return x_triton
     return fwht(y, block_dim=block_dim) * signs.to(device=y.device, dtype=y.dtype)

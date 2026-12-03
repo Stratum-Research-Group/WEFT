@@ -438,3 +438,62 @@ def test_triton_leech24_and_fwht_cuda():
         l24.pack_to_int4_buffers()
         y24_tri = l24(x)
     torch.testing.assert_close(y24_tri, y24_ref, atol=1e-3, rtol=1e-3)
+
+
+def test_triton_invert_incoherence_and_leech24_u8_cuda(tmp_path):
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+    from weft.incoherence_rotation import fwht, invert_incoherence_transform, make_rademacher_signs
+
+    torch.manual_seed(71)
+    x = torch.randn(4, 48, device="cuda")
+    signs = make_rademacher_signs(48, seed=5, device="cuda")
+    with torch.no_grad():
+        y_inv_tri = invert_incoherence_transform(x, signs, block_dim=16)
+        y_inv_ref = fwht(x, block_dim=16) * signs
+    torch.testing.assert_close(y_inv_tri, y_inv_ref, atol=1e-4, rtol=1e-4)
+
+    model = torch.nn.Sequential(torch.nn.Linear(48, 16))
+    p = tmp_path / "l24_u8_tri.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(p),
+        quant_mode="leech24_incoherent",
+        pack_int4=True,
+        num_shells=2,
+        u8_scales=True,
+    )
+    c = WeftModelContainer.load(str(p))
+    unpacked = c.get_e8_linear("0", packed_runtime=False).to("cuda").eval()
+    packed = c.get_e8_linear("0", packed_runtime=True).to("cuda").eval()
+    assert packed.base_l24.bs_u8 is not None and packed.base_l24.block_scale is None
+    with torch.no_grad():
+        torch.testing.assert_close(packed(x), unpacked(x), atol=1e-2, rtol=1e-2)
+
+
+def test_cli_inspect_and_bench_e8(tmp_path, capsys):
+    from weft.cli import benchmark_model, inspect_model
+    from weft.converter import convert_model_to_weft
+
+    torch.manual_seed(73)
+    model = torch.nn.Sequential(torch.nn.Linear(64, 32))
+    p = tmp_path / "cli_e8.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(p),
+        quant_mode="e8_1bpw_ldlq",
+        num_shells=2,
+        u8_scales=True,
+    )
+    inspect_model(str(p))
+    out_inspect = capsys.readouterr().out
+    assert "e8_layers" in out_inspect.lower() or "polytope" in out_inspect.lower()
+    benchmark_model(str(p))
+    out_bench = capsys.readouterr().out
+    assert "e8" in out_bench.lower()

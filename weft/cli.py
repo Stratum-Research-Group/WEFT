@@ -78,9 +78,9 @@ def inspect_model(weft_path: str):
     print(f"Architecture:         {container.metadata.get('architecture', container.metadata.get('model_type', 'unknown'))}")
     print(f"Hidden Size:          {container.metadata.get('hidden_size', 'N/A')}")
     print(f"Vocab Size:           {container.metadata.get('vocab_size', 'N/A')}")
-    print(f"Total Tensors:        {len(container.tensors)}")
+    print(f"Total Tensors:        {len(container.tensors)} subbit, {len(container.e8_layers)} polytope")
     print("-" * 60)
-    print(f"{'Tensor Name':<40} {'Shape (d_out x d_in)':<20} {'Rank':<6} {'BPW':<6}")
+    print(f"{'Tensor Name':<40} {'Shape (d_out x d_in)':<20} {'Rank/Kind':<14} {'BPW':<6}")
     print("-" * 60)
 
     bpw_list = []
@@ -89,7 +89,15 @@ def inspect_model(weft_path: str):
         bpw = layer.bits_per_weight()
         bpw_list.append(bpw)
         shape_str = f"{tdata['out_features']} x {tdata['in_features']}"
-        print(f"{name:<40} {shape_str:<20} {tdata['rank']:<6} {bpw:.3f}")
+        print(f"{name:<40} {shape_str:<20} {str(tdata['rank']):<14} {bpw:.3f}")
+    for name, edata in container.e8_layers.items():
+        shape_str = f"{edata['out_features']} x {edata['in_features']}"
+        kind_str = f"{edata.get('kind', 'e8')}({edata.get('num_shells', 1)}s)"
+        layer = container.get_e8_linear(name)
+        bpw = layer.bits_per_weight() if hasattr(layer, "bits_per_weight") else 0.0
+        if bpw > 0:
+            bpw_list.append(bpw)
+        print(f"{name:<40} {shape_str:<20} {kind_str:<14} {bpw:.3f}")
 
     if bpw_list:
         mean_bpw = sum(bpw_list) / len(bpw_list)
@@ -156,12 +164,15 @@ def benchmark_model(weft_path: str):
         sys.exit(1)
 
     container = WeftModelContainer.load(weft_path)
-    print(f"Benchmarking inference latency on {len(container.tensors)} layers from {weft_path}...")
+    total_layers = len(container.tensors) + len(container.e8_layers)
+    print(f"Benchmarking inference latency on {total_layers} layers from {weft_path}...")
 
     times_cpu = []
-    for name in list(container.tensors.keys())[:4]:
-        layer = container.get_subbit_linear(name)
-        x = torch.randn(1, 16, layer.in_features)
+    sample_layers = [(n, container.get_subbit_linear(n)) for n in list(container.tensors.keys())[:4]]
+    if not sample_layers:
+        sample_layers = [(n, container.get_e8_linear(n, packed_runtime=True)) for n in list(container.e8_layers.keys())[:4]]
+    for name, layer in sample_layers:
+        x = torch.randn(1, layer.in_features)
         
         # Warmup
         _ = layer(x)
@@ -171,7 +182,8 @@ def benchmark_model(weft_path: str):
             _ = layer(x)
         times_cpu.append((time.perf_counter() - t0) / 10.0 * 1000.0)
 
-    print(f"CPU Forward Latency (mean across sample layers): {sum(times_cpu) / len(times_cpu):.3f} ms / projection")
+    if times_cpu:
+        print(f"CPU Forward Latency (mean across sample layers): {sum(times_cpu) / len(times_cpu):.3f} ms / projection")
 
 
 def chat_interactive(weft_path: str, device: str = "cpu", packed_runtime: bool = False):

@@ -1,0 +1,18 @@
+# WEFT Technical Papers Index
+
+1. [QUIP_INCOHERENCE_E8.md](QUIP_INCOHERENCE_E8.md) — Walsh-Hadamard incoherence preconditioning for $E_8$ quantization
+2. [GPTQ_LDLQ_POLYTOPE.md](GPTQ_LDLQ_POLYTOPE.md) — Second-order Cholesky LDLQ error-feedback for $E_8$ blocks
+3. [LEECH24_GOLAY_QUANTIZATION.md](LEECH24_GOLAY_QUANTIZATION.md) — 24D Construction-B Golay/Leech $\Lambda_{24}$ quantization
+4. [SMOOTHQUANT_OUTLIER_SCALING.md](SMOOTHQUANT_OUTLIER_SCALING.md) — Activation-weight SmoothQuant outlier migration
+5. [PLATOS_KEY_PROCRUSTES_ALIGNMENT.md](PLATOS_KEY_PROCRUSTES_ALIGNMENT.md) — Closed-form orthogonal Procrustes activation alignment
+6. [GROUPED_POLYTOPE_MOE.md](GROUPED_POLYTOPE_MOE.md) — Grouped Voronoi polytope MoE routing
+7. [TROPICAL_POLYTOPE_MOE_HOMOTOPY.md](TROPICAL_POLYTOPE_MOE_HOMOTOPY.md) — Tropical homotopy continuation for sparse facet routing
+8. [MOLT_LOOPED_POLYTOPE_DEPTH.md](MOLT_LOOPED_POLYTOPE_DEPTH.md) — Looped polytope transformer depth (`MoLTLoopBlock`)
+9. [SUBBIT_VS_LATTICE_CONVERGENCE.md](SUBBIT_VS_LATTICE_CONVERGENCE.md) — Sub-bit factorization vs lattice quantization convergence
+10. [WSP_ZERO_GRADIENT_REPAIR.md](WSP_ZERO_GRADIENT_REPAIR.md) — Weight-Space Programming zero-gradient & dead-facet repair
+11. [FORMAL_LEAN4_MATHLIB_GROUNDING.md](FORMAL_LEAN4_MATHLIB_GROUNDING.md) — 100% Mathlib Lean 4 formal verification suite (`557/557`)
+12. [EMEANS_VORONOI_INIT.md](EMEANS_VORONOI_INIT.md) — E-Means spherical Voronoi anchor initialization
+13. [E8_240_ROOT_1BPW_CODEBOOK.md](E8_240_ROOT_1BPW_CODEBOOK.md) — 240-root $E_8$ codebook ($1.0\text{ BPW}$) & `uint8` superblock scales
+14. [FUSED_TRITON_PACKED_POLYTOPE_KERNELS.md](FUSED_TRITON_PACKED_POLYTOPE_KERNELS.md) — Tiled Triton packed-int4/codebook GEMM & FWHT kernels
+15. [PACKED_RUNTIME_AND_NATIVE_CPP_INFERENCE.md](PACKED_RUNTIME_AND_NATIVE_CPP_INFERENCE.md) — `packed_runtime=True`, `zlib` containers, & C++ parity
+16. [SENSITIVITY_SHELL_ALLOCATION_AND_EMBEDDING_QUANT.md](SENSITIVITY_SHELL_ALLOCATION_AND_EMBEDDING_QUANT.md) — Sub-FP16 sensitivity shells, CUDA chunking, & `int4` embeddings

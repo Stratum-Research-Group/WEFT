@@ -491,11 +491,69 @@ def _try_triton_leech24_packed_gemm(
         _try_triton_leech24_packed_gemm._kernel_fp = _l24_packed_fp_kernel
 
     if super_scale is not None:
-        from weft.e8_polytope import dequantize_block_scales_u8
+        if not hasattr(_try_triton_leech24_packed_gemm, "_kernel_u8"):
+            @triton.jit
+            def _l24_packed_u8_kernel(
+                x_ptr, p_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, out_ptr,
+                B, M, K_in, num_blocks, ng,
+                BLOCK_B: tl.constexpr,
+            ):
+                b_blk = tl.program_id(0)
+                row = tl.program_id(1)
+                if row >= M:
+                    return
+                b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+                b_mask = b_offs < B
+                acc = tl.zeros((BLOCK_B,), dtype=tl.float32)
+                for blk in range(0, num_blocks):
+                    bs_val = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32) / 255.0
+                    ss_val = tl.load(ss_ptr + row * ng + (blk // 8)).to(tl.float32)
+                    bs = bs_val * ss_val
+                    p_base = row * (num_blocks * 12) + blk * 12
+                    k_base = blk * 24
+                    for b_idx in range(12):
+                        byte_val = tl.load(p_ptr + p_base + b_idx).to(tl.int32)
+                        lo = ((byte_val & 0x0F) << 28) >> 28
+                        hi = (((byte_val >> 4) & 0x0F) << 28) >> 28
+                        k0 = k_base + 2 * b_idx
+                        k1 = k0 + 1
+                        if k0 < K_in:
+                            xv0 = tl.load(x_ptr + b_offs * K_in + k0, mask=b_mask, other=0.0).to(tl.float32)
+                            sg0 = tl.load(sg_ptr + k0).to(tl.float32)
+                            acc += (xv0 * sg0) * (lo.to(tl.float32) * 0.5 * bs)
+                        if k1 < K_in:
+                            xv1 = tl.load(x_ptr + b_offs * K_in + k1, mask=b_mask, other=0.0).to(tl.float32)
+                            sg1 = tl.load(sg_ptr + k1).to(tl.float32)
+                            acc += (xv1 * sg1) * (hi.to(tl.float32) * 0.5 * bs)
+                acc = acc * tl.load(sh_ptr + row).to(tl.float32)
+                tl.store(out_ptr + b_offs * M + row, acc, mask=b_mask)
 
-        bs_fp = dequantize_block_scales_u8(block_scale, super_scale).to(x.device)
-    else:
-        bs_fp = block_scale
+            _try_triton_leech24_packed_gemm._kernel_u8 = _l24_packed_u8_kernel
+
+        batch = int(x.shape[0])
+        ng = int(super_scale.shape[1])
+        BLOCK_B = 16
+        y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
+        grid = (triton.cdiv(batch, BLOCK_B), out_features)
+        _try_triton_leech24_packed_gemm._kernel_u8[grid](
+            x.contiguous(),
+            packed_u8.contiguous(),
+            block_scale.reshape(out_features, num_blocks).contiguous(),
+            super_scale.contiguous(),
+            scale_h.contiguous(),
+            scale_g.contiguous(),
+            y,
+            batch,
+            out_features,
+            in_features,
+            num_blocks,
+            ng,
+            BLOCK_B=BLOCK_B,
+        )
+        if bias is not None:
+            y = y + bias.float().unsqueeze(0)
+        return y.to(x.dtype)
+    bs_fp = block_scale
     batch = int(x.shape[0])
     BLOCK_B = 16
     y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)

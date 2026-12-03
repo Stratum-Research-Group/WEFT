@@ -22,7 +22,12 @@ from weft.calibration import (
     refit_polytope_scales_adamw,
     refit_row_scales_closed_form,
 )
-from weft.e8_polytope import quantize_linear_e8_incoherent, quantize_linear_e8_ldlq
+from weft.e8_polytope import (
+    quantize_linear_e8_1bpw_ldlq,
+    quantize_linear_e8_incoherent,
+    quantize_linear_e8_ldlq,
+)
+from weft.leech_polytope import quantize_linear_leech24_incoherent
 from weft.converter import factorize_linear_layer
 
 
@@ -63,6 +68,14 @@ def _replace_linear_modules(
                     new_mod = quantize_linear_e8_ldlq(w, x_cal, bias=b, num_shells=num_shells, use_smoothquant=use_smoothquant)
                 else:
                     new_mod = quantize_linear_e8_incoherent(w, bias=b, hessian_diag=h_diag, num_shells=num_shells)
+            elif mode == "e8_1bpw_ldlq":
+                new_mod = quantize_linear_e8_1bpw_ldlq(
+                    w, x_cal, bias=b, num_shells=num_shells, use_smoothquant=use_smoothquant
+                )
+            elif mode == "leech24_incoherent":
+                new_mod = quantize_linear_leech24_incoherent(
+                    w, bias=b, hessian_diag=h_diag, num_shells=num_shells
+                )
             elif mode == "subbit":
                 new_mod = factorize_linear_layer(w, bias=b, base_rank=64, adaptive_rank=True)
                 if x_cal is not None:

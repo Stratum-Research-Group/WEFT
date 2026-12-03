@@ -125,7 +125,11 @@ struct DenseEntry {
 };
 struct PathEntry { std::vector<uint32_t> u, v; std::vector<float> h, l, g; };
 struct SubbitEntry { int in = 0, out = 0, rank = 0, words = 0; std::vector<PathEntry> paths; std::vector<float> bias; };
-struct E8Shell { std::vector<int8_t> q_int8; std::vector<float> block_scale, scale_h; };
+struct E8Shell {
+    std::vector<int8_t> q_int8;
+    std::vector<float> block_scale, scale_h, super_scale;
+    std::vector<uint8_t> bs_u8;
+};
 struct E8Entry {
     int in = 0, out = 0, num_blocks = 0, block_dim = 0;
     std::vector<E8Shell> shells;
@@ -281,22 +285,20 @@ struct Container {
                     }
                     return out_q;
                 };
-                auto rd_bs = [&](const Json& bs_info, const Json* ss_info) -> std::vector<float> {
-                    if (ss_info == nullptr) return rd_f16_vec(bs_info, (size_t)ee->out * ee->num_blocks);
+                auto load_bs = [&](E8Shell& sh, const Json& bs_info, const Json* ss_info) {
                     size_t nb_tot = (size_t)ee->out * ee->num_blocks;
+                    if (ss_info == nullptr) {
+                        sh.block_scale = rd_f16_vec(bs_info, nb_tot);
+                        return;
+                    }
                     int ng = (ee->num_blocks + 7) / 8;
-                    std::vector<uint8_t> bp = rd_bytes(bs_info, nb_tot);
-                    std::vector<float> ss = rd_f16_vec(*ss_info, (size_t)ee->out * ng);
-                    std::vector<float> out(nb_tot);
-                    for (int r = 0; r < ee->out; ++r)
-                        for (int b = 0; b < ee->num_blocks; ++b)
-                            out[(size_t)r * ee->num_blocks + b] = ((float)bp[(size_t)r * ee->num_blocks + b] / 255.0f) * ss[(size_t)r * ng + (b / 8)];
-                    return out;
+                    sh.bs_u8 = rd_bytes(bs_info, nb_tot);
+                    sh.super_scale = rd_f16_vec(*ss_info, (size_t)ee->out * ng);
                 };
                 const Json& bufs = e.at("buffers");
                 E8Shell s0;
                 s0.q_int8 = rd_q(bufs.at("q_int8"));
-                s0.block_scale = rd_bs(bufs.at("block_scale"), bufs.get("super_scale"));
+                load_bs(s0, bufs.at("block_scale"), bufs.get("super_scale"));
                 s0.scale_h = rd_f16_vec(bufs.at("scale_h"), (size_t)ee->out);
                 ee->shells.push_back(std::move(s0));
                 ee->scale_g = rd_f16_vec(bufs.at("scale_g"), (size_t)ee->in);
@@ -311,7 +313,7 @@ struct Container {
                     for (const Json& sh : es->a) {
                         E8Shell sx;
                         sx.q_int8 = rd_q(sh.at("q_data"));
-                        sx.block_scale = rd_bs(sh.at("block_scale"), sh.get("super_scale"));
+                        load_bs(sx, sh.at("block_scale"), sh.get("super_scale"));
                         sx.scale_h = rd_f16_vec(sh.at("scale_h"), (size_t)ee->out);
                         ee->shells.push_back(std::move(sx));
                     }
@@ -549,9 +551,22 @@ struct E8Linear : Linear {
         }
         for (int o = 0; o < e->out; ++o) y[o] = e->bias.empty() ? 0.f : e->bias[o];
         for (const auto& sh : e->shells) {
-            weft::e8_polytope_linear_forward(
-                sh.q_int8.data(), sh.block_scale.data(), sh.scale_h.data(), e->scale_g.data(),
-                x_in, nullptr, e->out, e->in, e->num_blocks, tmp.data());
+            if (!sh.bs_u8.empty() && !sh.super_scale.empty()) {
+                thread_local std::vector<float> bs_dec;
+                const size_t nb_tot = sh.bs_u8.size();
+                bs_dec.resize(nb_tot);
+                const int ng = (e->num_blocks + 7) / 8;
+                for (int r = 0; r < e->out; ++r)
+                    for (int b = 0; b < e->num_blocks; ++b)
+                        bs_dec[(size_t)r * e->num_blocks + b] = ((float)sh.bs_u8[(size_t)r * e->num_blocks + b] / 255.0f) * sh.super_scale[(size_t)r * ng + (b / 8)];
+                weft::e8_polytope_linear_forward(
+                    sh.q_int8.data(), bs_dec.data(), sh.scale_h.data(), e->scale_g.data(),
+                    x_in, nullptr, e->out, e->in, e->num_blocks, tmp.data());
+            } else {
+                weft::e8_polytope_linear_forward(
+                    sh.q_int8.data(), sh.block_scale.data(), sh.scale_h.data(), e->scale_g.data(),
+                    x_in, nullptr, e->out, e->in, e->num_blocks, tmp.data());
+            }
             for (int o = 0; o < e->out; ++o) y[o] += tmp[o];
         }
     }

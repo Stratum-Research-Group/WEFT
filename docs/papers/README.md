@@ -20,3 +20,4 @@
 18. [COALESCED_E8_TRITON_U4_SCALES_AND_1_5B_BENCHMARK.md](COALESCED_E8_TRITON_U4_SCALES_AND_1_5B_BENCHMARK.md) — Coalesced row-tiled E8 GEMV, `bs_u4` scales, & `DeepSeek-R1-1.5B` benchmarks
 19. [LEECH24_U4_SCALES_ROWTILED_AND_MT_CPP_BENCH.md](LEECH24_U4_SCALES_ROWTILED_AND_MT_CPP_BENCH.md) — Leech-24 `u4_scales`, row-tiled GEMV, zero-sync GPU calib (`10.3s`), & 1.5B `e8_ldlq` (`4.76 BPW`)
 20. [PERSISTENT_CPP_ROWPOOL_LEECH24_LDLQ_AND_SENSITIVITY_1_5B.md](PERSISTENT_CPP_ROWPOOL_LEECH24_LDLQ_AND_SENSITIVITY_1_5B.md) — Persistent C++ `RowPool` (`1.21 tok/s`), `leech24_ldlq`, & `1.5B` sensitivity/load profile
+21. [AVX512_PACKED4_MMAP_AND_INFERENCE_MODE.md](AVX512_PACKED4_MMAP_AND_INFERENCE_MODE.md) — Inline AVX-512 `packed_int4` GEMV (`530.63 tok/s` 4L-1024), `mmap` load, & `@torch.inference_mode()`

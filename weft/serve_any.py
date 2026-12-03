@@ -55,10 +55,11 @@ class UniversalSubBitModel(nn.Module):
     Supports complete multi-layer sequential execution, KV-cache decoding,
     and speculative proposal/verification.
     """
-    def __init__(self, shards: List[str], packed_runtime: bool = False):
+    def __init__(self, shards: List[str], packed_runtime: bool = False, verify_checksum: bool = True):
         super().__init__()
         self.shard_paths = shards
         self.packed_runtime = packed_runtime
+        self.verify_checksum = verify_checksum
         self.layers: nn.ModuleDict = nn.ModuleDict()
         self.layer_metadata: Dict[str, Dict[str, Any]] = {}
         # Dense fp16 tensors stored raw in the container (embeddings, lm_head, norms, 1D weights).
@@ -76,7 +77,11 @@ class UniversalSubBitModel(nn.Module):
         for shard_path in self.shard_paths:
             if not os.path.exists(shard_path):
                 raise FileNotFoundError(f"Sub-bit shard file not found: {shard_path}")
-            container = WeftModelContainer.load(shard_path, keep_packed_embeddings=self.packed_runtime)
+            container = WeftModelContainer.load(
+                shard_path,
+                keep_packed_embeddings=self.packed_runtime,
+                verify_checksum=self.verify_checksum,
+            )
             if not self.config:
                 self.config = dict(container.metadata)
             for dense_name, arr in container.dense.items():
@@ -382,6 +387,7 @@ class UniversalSubBitModel(nn.Module):
             trace["logits"] = logits.detach().clone()
         return logits, new_kv_cache
 
+    @torch.inference_mode()
     def generate_step(self, token_ids: torch.Tensor, top_k: int = 50) -> torch.Tensor:
         """
         Executes a single autoregressive step using the full multi-layer model.
@@ -391,6 +397,7 @@ class UniversalSubBitModel(nn.Module):
         next_tokens = torch.argmax(next_token_logits, dim=-1, keepdim=True)
         return next_tokens
 
+    @torch.inference_mode()
     def generate(self, input_ids: torch.Tensor, max_new_tokens: int = 16) -> torch.Tensor:
         curr_ids = input_ids.clone()
         kv_cache = None

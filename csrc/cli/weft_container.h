@@ -133,7 +133,7 @@ struct SubbitEntry { int in = 0, out = 0, rank = 0, words = 0; std::vector<PathE
 struct E8Shell {
     std::vector<int8_t> q_int8;
     std::vector<float> block_scale, scale_h, super_scale;
-    std::vector<uint8_t> bs_u8, root_idx;
+    std::vector<uint8_t> bs_u8, root_idx, q_packed4;
     bool u4_scales = false;
     bool is_leech24 = false;
 };
@@ -270,22 +270,16 @@ struct Container {
                 ee->num_blocks = (int)e.at("num_blocks").n;
                 bool packed4 = e.has("packed_int4") && e.at("packed_int4").b;
                 const size_t total_q = (size_t)ee->out * ee->num_blocks * 8;
-                auto rd_q = [&](const Json& info) -> std::vector<int8_t> {
-                    std::vector<uint8_t> raw = rd_bytes(info, packed4 ? total_q / 2 : total_q);
-                    std::vector<int8_t> out_q(total_q);
+                auto load_q = [&](E8Shell& sh, const Json& info) {
                     if (packed4) {
-                        if (raw.size() * 2 != total_q) throw std::runtime_error("packed_int4 E8 size mismatch in " + name);
-                        for (size_t i = 0; i < raw.size(); ++i) {
-                            uint8_t byte = raw[i];
-                            int8_t lo = (int8_t)(byte & 0x0Fu); if (lo >= 8) lo -= 16;
-                            int8_t hi = (int8_t)((byte >> 4) & 0x0Fu); if (hi >= 8) hi -= 16;
-                            out_q[2 * i] = lo; out_q[2 * i + 1] = hi;
-                        }
+                        sh.q_packed4 = rd_bytes(info, total_q / 2);
+                        if (sh.q_packed4.size() * 2 != total_q) throw std::runtime_error("packed_int4 E8 size mismatch in " + name);
                     } else {
+                        sh.q_int8.resize(total_q);
+                        std::vector<uint8_t> raw = rd_bytes(info, total_q);
                         if (raw.size() != total_q) throw std::runtime_error("int8 E8 size mismatch in " + name);
-                        memcpy(out_q.data(), raw.data(), raw.size());
+                        memcpy(sh.q_int8.data(), raw.data(), raw.size());
                     }
-                    return out_q;
                 };
                 bool is_u4 = e.has("u4_scales") && e.at("u4_scales").b;
                 size_t bs_cols = is_u4 ? (size_t)((ee->num_blocks + 1) / 2) : (size_t)ee->num_blocks;
@@ -302,7 +296,7 @@ struct Container {
                 };
                 const Json& bufs = e.at("buffers");
                 E8Shell s0;
-                s0.q_int8 = rd_q(bufs.at("q_int8"));
+                load_q(s0, bufs.at("q_int8"));
                 load_bs(s0, bufs.at("block_scale"), bufs.get("super_scale"));
                 s0.scale_h = rd_f16_vec(bufs.at("scale_h"), (size_t)ee->out);
                 ee->shells.push_back(std::move(s0));
@@ -317,7 +311,7 @@ struct Container {
                 if (const Json* es = e.get("extra_shells"); es && es->t == Json::Arr) {
                     for (const Json& sh : es->a) {
                         E8Shell sx;
-                        sx.q_int8 = rd_q(sh.at("q_data"));
+                        load_q(sx, sh.at("q_data"));
                         load_bs(sx, sh.at("block_scale"), sh.get("super_scale"));
                         sx.scale_h = rd_f16_vec(sh.at("scale_h"), (size_t)ee->out);
                         ee->shells.push_back(std::move(sx));
@@ -633,7 +627,8 @@ struct E8Linear : Linear {
         };
 
         thread_local std::vector<float> x_g;
-        x_g.resize(e->in);
+        const int padded_in = e->num_blocks * 8;
+        x_g.assign(padded_in, 0.0f);
         for (int k = 0; k < e->in; ++k) x_g[k] = x_in[k] * e->scale_g[k];
         const float* xg_ptr = x_g.data();
 
@@ -711,17 +706,30 @@ struct E8Linear : Linear {
                     }
                     bs_ptr = row_bs.data();
                 }
-                weft::e8_polytope_linear_forward(
-                    sh.q_int8.data() + (size_t)r0 * e->num_blocks * 8,
-                    bs_ptr,
-                    sh.scale_h.data() + r0,
-                    e->scale_g.data(),
-                    x_in,
-                    nullptr,
-                    r1 - r0,
-                    e->in,
-                    e->num_blocks,
-                    tmp_ptr + r0);
+                if (!sh.q_packed4.empty()) {
+                    weft::e8_polytope_packed4_forward(
+                        sh.q_packed4.data() + (size_t)r0 * e->num_blocks * 4,
+                        bs_ptr,
+                        sh.scale_h.data() + r0,
+                        xg_ptr,
+                        nullptr,
+                        r1 - r0,
+                        e->in,
+                        e->num_blocks,
+                        tmp_ptr + r0);
+                } else {
+                    weft::e8_polytope_linear_forward(
+                        sh.q_int8.data() + (size_t)r0 * e->num_blocks * 8,
+                        bs_ptr,
+                        sh.scale_h.data() + r0,
+                        e->scale_g.data(),
+                        x_in,
+                        nullptr,
+                        r1 - r0,
+                        e->in,
+                        e->num_blocks,
+                        tmp_ptr + r0);
+                }
             });
             for (int o = 0; o < e->out; ++o) y[o] += tmp[o];
         }

@@ -27,7 +27,7 @@ from weft.e8_polytope import (
     quantize_linear_e8_incoherent,
     quantize_linear_e8_ldlq,
 )
-from weft.leech_polytope import quantize_linear_leech24_incoherent
+from weft.leech_polytope import quantize_linear_leech24_incoherent, quantize_linear_leech24_ldlq
 from weft.converter import factorize_linear_layer
 
 
@@ -75,6 +75,10 @@ def _replace_linear_modules(
             elif mode == "leech24_incoherent":
                 new_mod = quantize_linear_leech24_incoherent(
                     w, bias=b, hessian_diag=h_diag, num_shells=num_shells
+                )
+            elif mode == "leech24_ldlq":
+                new_mod = quantize_linear_leech24_ldlq(
+                    w, x_cal, bias=b, num_shells=num_shells, use_smoothquant=use_smoothquant
                 )
             elif mode == "subbit":
                 new_mod = factorize_linear_layer(w, bias=b, base_rank=64, adaptive_rank=True)

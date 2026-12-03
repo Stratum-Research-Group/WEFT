@@ -110,12 +110,16 @@ def _try_triton_incoherence(
     d = orig_shape[-1]
     num_blocks_total = x.numel() // block_dim
     hmat = _get_hadamard_matrix(block_dim, x.device)
-    out = torch.empty_like(x, dtype=torch.float32)
-    signs_f = signs.to(device=x.device, dtype=torch.float32).contiguous()
+    out = torch.empty(orig_shape, device=x.device, dtype=torch.float32)
+    xc = x if x.is_contiguous() else x.contiguous()
+    signs_f = signs if (signs.device == x.device and signs.dtype == torch.float32 and signs.is_contiguous()) else signs.to(device=x.device, dtype=torch.float32).contiguous()
     has_sq = smooth_scales is not None
-    sq_f = smooth_scales.to(device=x.device, dtype=torch.float32).contiguous() if has_sq else signs_f
+    if has_sq:
+        sq_f = smooth_scales if (smooth_scales.device == x.device and smooth_scales.dtype == torch.float32 and smooth_scales.is_contiguous()) else smooth_scales.to(device=x.device, dtype=torch.float32).contiguous()
+    else:
+        sq_f = signs_f
     _try_triton_incoherence._kernel[(num_blocks_total,)](
-        x.contiguous(),
+        xc,
         signs_f,
         sq_f,
         hmat,
@@ -125,7 +129,7 @@ def _try_triton_incoherence(
         BLOCK_D=block_dim,
         HAS_SQ=has_sq,
     )
-    return out.reshape(orig_shape).to(x.dtype)
+    return out if out.dtype == x.dtype else out.to(x.dtype)
 
 
 def apply_incoherence_transform(

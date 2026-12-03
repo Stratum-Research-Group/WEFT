@@ -983,11 +983,20 @@ class WeftModelContainer:
             f.write(body_stream.getvalue())
 
     @classmethod
-    def load(cls, filepath: str, keep_packed_embeddings: bool = False) -> "WeftModelContainer":
+    def load(
+        cls,
+        filepath: str,
+        keep_packed_embeddings: bool = False,
+        verify_checksum: bool = True,
+    ) -> "WeftModelContainer":
         """
         Loads a .weft binary model file.
         """
-        with open(filepath, "rb") as f:
+        import mmap
+
+        mm = None
+        f = open(filepath, "rb")
+        try:
             header_bytes = f.read(HEADER_STRUCT.size)
             (
                 magic,
@@ -1012,149 +1021,159 @@ class WeftModelContainer:
             (table_len,) = struct.unpack("<I", f.read(4))
             table_json = f.read(table_len)
             table = json.loads(table_json.decode("utf-8"))
+            payload_start = f.tell()
 
-            raw_payload = f.read()
+            if verify_checksum:
+                raw_payload = f.read()
+                if minor >= 1:
+                    actual = zlib.crc32(raw_payload) & 0xFFFFFFFF
+                    if actual != checksum:
+                        raise ValueError(
+                            f"Payload checksum mismatch in {filepath}: header has {checksum:#x}, payload is {actual:#x}"
+                        )
+            else:
+                mm = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+                raw_payload = memoryview(mm)[payload_start:]
 
-        if minor >= 1:
-            actual = zlib.crc32(raw_payload) & 0xFFFFFFFF
-            if actual != checksum:
-                raise ValueError(
-                    f"Payload checksum mismatch in {filepath}: header has {checksum:#x}, payload is {actual:#x}"
-                )
+            container = cls(metadata=metadata)
 
-        container = cls(metadata=metadata)
-
-        # Parallel zlib decompression across all compressed buffers (releases GIL)
-        comp_tasks: list[tuple[int, int]] = []
-        for entry in table:
-            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
-                for info in entry.get("buffers", {}).values():
-                    if info.get("compressed"):
-                        comp_tasks.append((info["offset"], info["length"]))
-                for sh in entry.get("extra_shells", []):
-                    for info in sh.values():
+            # Parallel zlib decompression across all compressed buffers (releases GIL)
+            comp_tasks: list[tuple[int, int]] = []
+            for entry in table:
+                if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
+                    for info in entry.get("buffers", {}).values():
                         if info.get("compressed"):
                             comp_tasks.append((info["offset"], info["length"]))
-            elif entry.get("kind") != "dense":
-                for p_info in entry.get("paths", []):
-                    for key in ("U", "S", "V"):
-                        info = p_info.get(key)
-                        if info and info.get("compressed"):
-                            comp_tasks.append((info["offset"], info["length"]))
+                    for sh in entry.get("extra_shells", []):
+                        for info in sh.values():
+                            if info.get("compressed"):
+                                comp_tasks.append((info["offset"], info["length"]))
+                elif entry.get("kind") != "dense":
+                    for p_info in entry.get("paths", []):
+                        for key in ("U", "S", "V"):
+                            info = p_info.get(key)
+                            if info and info.get("compressed"):
+                                comp_tasks.append((info["offset"], info["length"]))
 
-        decompressed_cache: dict[tuple[int, int], bytes] = {}
-        if comp_tasks:
-            from concurrent.futures import ThreadPoolExecutor
-            import os
+            decompressed_cache: dict[tuple[int, int], bytes] = {}
+            if comp_tasks:
+                from concurrent.futures import ThreadPoolExecutor
+                import os
 
-            max_w = min(8, os.cpu_count() or 4, len(comp_tasks))
-            if max_w > 1:
-                def _decomp(span: tuple[int, int]) -> tuple[tuple[int, int], bytearray]:
-                    off, ln = span
-                    return span, bytearray(zlib.decompress(raw_payload[off: off + ln]))
+                max_w = min(8, os.cpu_count() or 4, len(comp_tasks))
+                if max_w > 1:
+                    def _decomp(span: tuple[int, int]) -> tuple[tuple[int, int], bytearray]:
+                        off, ln = span
+                        return span, bytearray(zlib.decompress(raw_payload[off: off + ln]))
 
-                with ThreadPoolExecutor(max_workers=max_w) as pool:
-                    for span, raw_b in pool.map(_decomp, comp_tasks):
-                        decompressed_cache[span] = raw_b
+                    with ThreadPoolExecutor(max_workers=max_w) as pool:
+                        for span, raw_b in pool.map(_decomp, comp_tasks):
+                            decompressed_cache[span] = raw_b
 
-        def _get_chunk(info: dict) -> bytes | bytearray:
-            span = (info["offset"], info["length"])
-            if span in decompressed_cache:
-                return decompressed_cache[span]
-            chunk = raw_payload[span[0]: span[0] + span[1]]
-            return bytearray(zlib.decompress(chunk)) if info.get("compressed") else chunk
+            def _get_chunk(info: dict) -> bytes | bytearray:
+                span = (info["offset"], info["length"])
+                if span in decompressed_cache:
+                    return decompressed_cache[span]
+                chunk = raw_payload[span[0]: span[0] + span[1]]
+                return bytearray(zlib.decompress(chunk)) if info.get("compressed") else chunk
 
-        for entry in table:
-            name = entry["name"]
-            if entry.get("kind") == "dense":
-                chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
-                container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
-                continue
-            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
-                bufs = {}
-                for key, info in entry["buffers"].items():
-                    chunk = _get_chunk(info)
-                    arr = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"])
-                    bufs[key] = arr if info.get("compressed") else arr.copy()
-                extra_shells = []
-                for sh in entry.get("extra_shells", []):
-                    sh_bufs = {}
-                    for skey, info in sh.items():
+            for entry in table:
+                name = entry["name"]
+                if entry.get("kind") == "dense":
+                    chunk = raw_payload[entry["offset"]: entry["offset"] + entry["length"]]
+                    container.dense[name] = np.frombuffer(chunk, dtype=np.dtype(entry["dtype"])).reshape(entry["shape"]).copy()
+                    continue
+                if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
+                    bufs = {}
+                    for key, info in entry["buffers"].items():
                         chunk = _get_chunk(info)
                         arr = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"])
-                        sh_bufs[skey] = arr if info.get("compressed") else arr.copy()
-                    extra_shells.append(sh_bufs)
+                        bufs[key] = arr if info.get("compressed") else arr.copy()
+                    extra_shells = []
+                    for sh in entry.get("extra_shells", []):
+                        sh_bufs = {}
+                        for skey, info in sh.items():
+                            chunk = _get_chunk(info)
+                            arr = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"])
+                            sh_bufs[skey] = arr if info.get("compressed") else arr.copy()
+                        extra_shells.append(sh_bufs)
+                    bias_data = None
+                    if entry.get("has_bias"):
+                        b_info = entry["bias_info"]
+                        chunk = raw_payload[b_info["offset"]: b_info["offset"] + b_info["length"]]
+                        bias_data = np.frombuffer(chunk, dtype=np.dtype(b_info["dtype"])).reshape(b_info["shape"]).copy()
+                    container.e8_layers[name] = {
+                        "kind": entry.get("kind", "e8_polytope"),
+                        "in_features": entry["in_features"],
+                        "out_features": entry["out_features"],
+                        "num_blocks": entry["num_blocks"],
+                        "num_shells": entry.get("num_shells", 1),
+                        "packed_int4": bool(entry.get("packed_int4", False)),
+                        "u4_scales": bool(entry.get("u4_scales", False)),
+                        "q_shape": entry.get("q_shape", [entry["out_features"], entry["num_blocks"], 8]),
+                        **bufs,
+                        "extra_shells": extra_shells,
+                        "bias": bias_data,
+                    }
+                    if "block_dim" in entry:
+                        container.e8_layers[name]["block_dim"] = int(entry["block_dim"])
+                    continue
+                in_features = entry["in_features"]
+                out_features = entry["out_features"]
+                rank = entry["rank"]
+                num_paths = entry["num_paths"]
+
+                paths_data = []
+                for p in range(num_paths):
+                    p_info = entry["paths"][p]
+                    path_dict = {}
+                    for key in ["u_packed", "v_packed", "scale_h", "scale_l", "scale_g"]:
+                        info = p_info[key]
+                        chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
+                        if info["compressed"]:
+                            chunk = zlib.decompress(chunk)
+                        arr = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
+                        path_dict[key] = arr
+                    paths_data.append(path_dict)
+
                 bias_data = None
-                if entry.get("has_bias"):
+                if entry["has_bias"]:
                     b_info = entry["bias_info"]
                     chunk = raw_payload[b_info["offset"]: b_info["offset"] + b_info["length"]]
                     bias_data = np.frombuffer(chunk, dtype=np.dtype(b_info["dtype"])).reshape(b_info["shape"]).copy()
-                container.e8_layers[name] = {
-                    "kind": entry.get("kind", "e8_polytope"),
-                    "in_features": entry["in_features"],
-                    "out_features": entry["out_features"],
-                    "num_blocks": entry["num_blocks"],
-                    "num_shells": entry.get("num_shells", 1),
-                    "packed_int4": bool(entry.get("packed_int4", False)),
-                    "u4_scales": bool(entry.get("u4_scales", False)),
-                    "q_shape": entry.get("q_shape", [entry["out_features"], entry["num_blocks"], 8]),
-                    **bufs,
-                    "extra_shells": extra_shells,
+
+                container.tensors[name] = {
+                    "in_features": in_features,
+                    "out_features": out_features,
+                    "rank": rank,
+                    "num_paths": num_paths,
+                    "paths": paths_data,
                     "bias": bias_data,
                 }
-                if "block_dim" in entry:
-                    container.e8_layers[name]["block_dim"] = int(entry["block_dim"])
-                continue
-            in_features = entry["in_features"]
-            out_features = entry["out_features"]
-            rank = entry["rank"]
-            num_paths = entry["num_paths"]
 
-            paths_data = []
-            for p in range(num_paths):
-                p_info = entry["paths"][p]
-                path_dict = {}
-                for key in ["u_packed", "v_packed", "scale_h", "scale_l", "scale_g"]:
-                    info = p_info[key]
-                    chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
-                    if info["compressed"]:
-                        chunk = zlib.decompress(chunk)
-                    arr = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
-                    path_dict[key] = arr
-                paths_data.append(path_dict)
+            if not keep_packed_embeddings:
+                scale4_keys = [k for k in container.dense if k.endswith(".__i4scale__")]
+                for sk in scale4_keys:
+                    base_k = sk[: -len(".__i4scale__")]
+                    scale = container.dense.pop(sk)
+                    shape = tuple(int(x) for x in container.dense.pop(f"{base_k}.__i4shape__"))
+                    if base_k in container.dense:
+                        from weft.e8_polytope import unpack_int4_nibbles
 
-            bias_data = None
-            if entry["has_bias"]:
-                b_info = entry["bias_info"]
-                chunk = raw_payload[b_info["offset"]: b_info["offset"] + b_info["length"]]
-                bias_data = np.frombuffer(chunk, dtype=np.dtype(b_info["dtype"])).reshape(b_info["shape"]).copy()
+                        q = unpack_int4_nibbles(container.dense[base_k], shape)
+                        container.dense[base_k] = (q.astype(np.float32) * scale.astype(np.float32)).astype(np.float16)
 
-            container.tensors[name] = {
-                "in_features": in_features,
-                "out_features": out_features,
-                "rank": rank,
-                "num_paths": num_paths,
-                "paths": paths_data,
-                "bias": bias_data,
-            }
+                scale_keys = [k for k in container.dense if k.endswith(".__i8scale__")]
+                for sk in scale_keys:
+                    base_k = sk[: -len(".__i8scale__")]
+                    scale = container.dense.pop(sk)
+                    if base_k in container.dense:
+                        container.dense[base_k] = (container.dense[base_k].astype(np.float32) * scale.astype(np.float32)).astype(np.float16)
 
-        if not keep_packed_embeddings:
-            scale4_keys = [k for k in container.dense if k.endswith(".__i4scale__")]
-            for sk in scale4_keys:
-                base_k = sk[: -len(".__i4scale__")]
-                scale = container.dense.pop(sk)
-                shape = tuple(int(x) for x in container.dense.pop(f"{base_k}.__i4shape__"))
-                if base_k in container.dense:
-                    from weft.e8_polytope import unpack_int4_nibbles
-
-                    q = unpack_int4_nibbles(container.dense[base_k], shape)
-                    container.dense[base_k] = (q.astype(np.float32) * scale.astype(np.float32)).astype(np.float16)
-
-            scale_keys = [k for k in container.dense if k.endswith(".__i8scale__")]
-            for sk in scale_keys:
-                base_k = sk[: -len(".__i8scale__")]
-                scale = container.dense.pop(sk)
-                if base_k in container.dense:
-                    container.dense[base_k] = (container.dense[base_k].astype(np.float32) * scale.astype(np.float32)).astype(np.float16)
-
-        return container
+            return container
+        finally:
+            if isinstance(raw_payload, memoryview):
+                raw_payload.release()
+            if mm is not None:
+                mm.close()
+            f.close()

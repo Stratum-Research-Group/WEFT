@@ -1130,24 +1130,30 @@ def _try_triton_e8_1bpw_gemv(
             m_offs = m_blk * BLOCK_M + tl.arange(0, BLOCK_M)
             b_mask = b_offs < B
             m_mask = m_offs < M
+            blk_pair = tl.arange(0, 2)
+            c8 = tl.arange(0, 8)
+            k16 = tl.arange(0, 16)
             acc = tl.zeros((BLOCK_B, BLOCK_M), dtype=tl.float32)
-            for blk in range(0, num_blocks):
-                r_id = tl.load(r_ptr + m_offs * num_blocks + blk, mask=m_mask, other=0).to(tl.int32)
+            for blk0 in range(0, num_blocks, 2):
+                blks = blk0 + blk_pair
+                blk_mask = blks < num_blocks
+                r_id = tl.load(r_ptr + m_offs[:, None] * num_blocks + blks[None, :], mask=m_mask[:, None] & blk_mask[None, :], other=0).to(tl.int32)
                 if IS_U4:
-                    bs_byte = tl.load(bs_ptr + m_offs * bs_cols + (blk // 2), mask=m_mask, other=0).to(tl.int32)
-                    bs_val = ((bs_byte >> ((blk & 1) * 4)) & 0xF).to(tl.float32) / 15.0
+                    bs_byte = tl.load(bs_ptr + m_offs[:, None] * bs_cols + (blks[None, :] // 2), mask=m_mask[:, None] & blk_mask[None, :], other=0).to(tl.int32)
+                    bs_val = ((bs_byte >> ((blks[None, :] & 1) * 4)) & 0xF).to(tl.float32) / 15.0
                 else:
-                    bs_val = tl.load(bs_ptr + m_offs * num_blocks + blk, mask=m_mask, other=0).to(tl.float32) / 255.0
-                ss_val = tl.load(ss_ptr + m_offs * ng + (blk // 8), mask=m_mask, other=0.0).to(tl.float32)
-                scale = bs_val * ss_val
-                k_base = blk * 8
-                for c in range(8):
-                    k = k_base + c
-                    if k < K_in:
-                        xv = tl.load(x_ptr + b_offs * K_in + k, mask=b_mask, other=0.0).to(tl.float32)
-                        sg_v = tl.load(sg_ptr + k).to(tl.float32)
-                        cw = tl.load(cb_ptr + r_id * 8 + c, mask=m_mask, other=0.0).to(tl.float32)
-                        acc += (xv * sg_v)[:, None] * (cw * scale)[None, :]
+                    bs_val = tl.load(bs_ptr + m_offs[:, None] * num_blocks + blks[None, :], mask=m_mask[:, None] & blk_mask[None, :], other=0).to(tl.float32) / 255.0
+                ss_val = tl.load(ss_ptr + m_offs[:, None] * ng + (blks[None, :] // 8), mask=m_mask[:, None] & blk_mask[None, :], other=0.0).to(tl.float32)
+                scale = tl.where(blk_mask[None, :], bs_val * ss_val, 0.0)
+                cw = tl.load(cb_ptr + r_id[:, :, None] * 8 + c8[None, None, :], mask=m_mask[:, None, None] & blk_mask[None, :, None], other=0.0).to(tl.float32)
+                w_tile = (cw * scale[:, :, None]).reshape(BLOCK_M, 16)
+
+                k_offs = blk0 * 8 + k16
+                k_mask = k_offs < K_in
+                xv = tl.load(x_ptr + b_offs[:, None] * K_in + k_offs[None, :], mask=b_mask[:, None] & k_mask[None, :], other=0.0).to(tl.float32)
+                sg = tl.load(sg_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                x_tile = xv * sg[None, :]
+                acc += tl.dot(x_tile, tl.trans(w_tile), input_precision="ieee")
             sh_val = tl.load(sh_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
             acc = acc * sh_val[None, :]
             out_ptrs = out_ptr + b_offs[:, None] * M + m_offs[None, :]

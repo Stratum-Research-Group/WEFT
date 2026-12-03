@@ -17,6 +17,124 @@ import torch.nn as nn
 import torch.nn.functional as F
 from weft.format import WeftModelContainer, WeftSubBitLinear
 
+try:
+    import triton
+    import triton.language as tl
+    _HAS_TRITON = True
+except Exception:
+    triton = None
+    tl = None
+    _HAS_TRITON = False
+
+
+def _try_triton_rms_norm(
+    x: torch.Tensor,
+    w: torch.Tensor,
+    eps: float,
+    norm_offset: float,
+) -> Optional[torch.Tensor]:
+    if not (_HAS_TRITON and x.is_cuda):
+        return None
+    D = x.shape[-1]
+    if D > 8192:
+        return None
+    if not hasattr(_try_triton_rms_norm, "_kernel"):
+        @triton.jit
+        def _rms_norm_kernel(x_ptr, w_ptr, out_ptr, D, eps, norm_offset, BLOCK_D: tl.constexpr):
+            row = tl.program_id(0)
+            offs = tl.arange(0, BLOCK_D)
+            mask = offs < D
+            xv = tl.load(x_ptr + row * D + offs, mask=mask, other=0.0).to(tl.float32)
+            wv = tl.load(w_ptr + offs, mask=mask, other=0.0).to(tl.float32) + norm_offset
+            var = tl.sum(xv * xv, axis=0) / D
+            rstd = tl.rsqrt(var + eps)
+            tl.store(out_ptr + row * D + offs, xv * rstd * wv, mask=mask)
+        _try_triton_rms_norm._kernel = _rms_norm_kernel
+
+    x_2d = x.reshape(-1, D)
+    xc = x_2d if x_2d.is_contiguous() else x_2d.contiguous()
+    wc = w if (w.is_contiguous() and w.device == x.device) else w.to(device=x.device).contiguous()
+    out = torch.empty_like(xc)
+    BLOCK_D = triton.next_power_of_2(D)
+    _try_triton_rms_norm._kernel[(xc.shape[0],)](
+        xc, wc, out, D, float(eps), float(norm_offset), BLOCK_D=BLOCK_D,
+    )
+    return out.reshape(x.shape)
+
+
+def _try_triton_gated_mlp(
+    gate: torch.Tensor,
+    up: torch.Tensor,
+    use_gelu: bool,
+) -> Optional[torch.Tensor]:
+    if not (_HAS_TRITON and gate.is_cuda and gate.shape == up.shape):
+        return None
+    if not hasattr(_try_triton_gated_mlp, "_kernel"):
+        @triton.jit
+        def _gated_mlp_kernel(g_ptr, u_ptr, out_ptr, N, USE_GELU: tl.constexpr, BLOCK: tl.constexpr):
+            pid = tl.program_id(0)
+            offs = pid * BLOCK + tl.arange(0, BLOCK)
+            mask = offs < N
+            gv = tl.load(g_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+            uv = tl.load(u_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+            if USE_GELU:
+                # tanh approximation: 0.5 * x * (1 + tanh(sqrt(2/pi) * (x + 0.044715 * x^3)))
+                k = 0.7978845608028654 * (gv + 0.044715 * gv * gv * gv)
+                e2 = tl.exp(2.0 * tl.clamp(k, -10.0, 10.0))
+                act = 0.5 * gv * (1.0 + (e2 - 1.0) / (e2 + 1.0))
+            else:
+                act = gv * tl.sigmoid(gv)
+            tl.store(out_ptr + offs, act * uv, mask=mask)
+        _try_triton_gated_mlp._kernel = _gated_mlp_kernel
+
+    gc = gate if gate.is_contiguous() else gate.contiguous()
+    uc = up if up.is_contiguous() else up.contiguous()
+    out = torch.empty_like(gc)
+    N = gc.numel()
+    BLOCK = 1024
+    _try_triton_gated_mlp._kernel[(triton.cdiv(N, BLOCK),)](
+        gc, uc, out, N, USE_GELU=use_gelu, BLOCK=BLOCK,
+    )
+    return out
+
+
+def _try_triton_i4_embed(
+    input_ids: torch.Tensor,
+    packed_embed: torch.Tensor,
+    i4_scale: torch.Tensor,
+    cols: int,
+    embed_scale: float,
+) -> Optional[torch.Tensor]:
+    if not (_HAS_TRITON and input_ids.is_cuda):
+        return None
+    if not hasattr(_try_triton_i4_embed, "_kernel"):
+        @triton.jit
+        def _i4_embed_kernel(ids_ptr, emb_ptr, scale_ptr, out_ptr, cols, half_cols, scale_cols, embed_scale, BLOCK: tl.constexpr):
+            tok = tl.program_id(0)
+            c_blk = tl.program_id(1)
+            row_id = tl.load(ids_ptr + tok).to(tl.int64)
+            c_offs = c_blk * BLOCK + tl.arange(0, BLOCK)
+            c_mask = c_offs < cols
+            byte_idx = c_offs // 2
+            packed = tl.load(emb_ptr + row_id * half_cols + byte_idx, mask=c_mask, other=0).to(tl.int32)
+            shift = (c_offs & 1) * 4
+            nib = (((packed >> shift) & 0x0F) << 28) >> 28
+            s_idx = tl.where(scale_cols == 1, 0, c_offs)
+            sv = tl.load(scale_ptr + row_id * scale_cols + s_idx, mask=c_mask, other=0.0).to(tl.float32)
+            tl.store(out_ptr + tok * cols + c_offs, nib.to(tl.float32) * sv * embed_scale, mask=c_mask)
+        _try_triton_i4_embed._kernel = _i4_embed_kernel
+
+    ids_flat = input_ids.reshape(-1).contiguous()
+    emb_dev = packed_embed if (packed_embed.is_contiguous() and packed_embed.device == input_ids.device) else packed_embed.to(input_ids.device).contiguous()
+    s_dev = i4_scale if (i4_scale.is_contiguous() and i4_scale.device == input_ids.device) else i4_scale.to(input_ids.device).contiguous()
+    scale_cols = int(s_dev.numel() // s_dev.shape[0]) if s_dev.ndim >= 2 else 1
+    out = torch.empty((ids_flat.shape[0], cols), device=input_ids.device, dtype=torch.float32)
+    BLOCK = 256
+    _try_triton_i4_embed._kernel[(ids_flat.shape[0], triton.cdiv(cols, BLOCK))](
+        ids_flat, emb_dev, s_dev, out, cols, cols // 2, scale_cols, float(embed_scale), BLOCK=BLOCK,
+    )
+    return out.reshape(*input_ids.shape, cols)
+
 
 class RMSNorm(nn.Module):
     def __init__(self, dim: int, eps: float = 1e-6):
@@ -290,11 +408,22 @@ class UniversalSubBitModel(nn.Module):
     def _norm_w(self, x: torch.Tensor, w: Optional[torch.Tensor], eps: float, norm_offset: float) -> torch.Tensor:
         if w is None:
             return x
+        y = _try_triton_rms_norm(x, w, eps, norm_offset)
+        if y is not None:
+            return y
         if w.device != x.device:
             w = w.to(device=x.device)
         if norm_offset != 0.0:
             w = w + norm_offset
         return self._rms_norm(x, w, eps)
+
+    @staticmethod
+    def _gated_mlp(gate: torch.Tensor, up: torch.Tensor, use_gelu: bool) -> torch.Tensor:
+        y = _try_triton_gated_mlp(gate, up, use_gelu)
+        if y is not None:
+            return y
+        g = F.gelu(gate, approximate="tanh") if use_gelu else F.silu(gate)
+        return g * up
 
     def _get_layer_specs(self) -> List[Tuple[Any, ...]]:
         if self._layer_specs_cache is not None:
@@ -433,8 +562,7 @@ class UniversalSubBitModel(nn.Module):
                 mlp_residual = h
                 h_mlp = self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
                 gp = gate_proj(h_mlp)
-                g = F.gelu(gp, approximate="tanh") if use_gelu else F.silu(gp)
-                mlp_out = g * up_proj(h_mlp)
+                mlp_out = self._gated_mlp(gp, up_proj(h_mlp), use_gelu)
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
                 if four_norm:
                     mlp_out = self._norm_w(mlp_out, post_mlp_norm_w, eps, norm_offset)
@@ -489,6 +617,9 @@ class UniversalSubBitModel(nn.Module):
                     i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
                     self._i4_cols = int(i4_shape[1].item())
                 cols = self._i4_cols
+                y_triton = _try_triton_i4_embed(input_ids, dense_embed, i4_scale, cols, a["embed_scale"])
+                if y_triton is not None:
+                    return y_triton
                 emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
                 packed_rows = emb_dev.view(-1, cols // 2)[input_ids]
                 lo = ((packed_rows & 0x0F).to(torch.int8) << 4) >> 4
@@ -590,8 +721,7 @@ class UniversalSubBitModel(nn.Module):
                 mlp_residual = h
                 h_mlp = self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
                 gp = gate_proj(h_mlp)
-                g = F.gelu(gp, approximate="tanh") if use_gelu else F.silu(gp)
-                mlp_out = g * up_proj(h_mlp)
+                mlp_out = self._gated_mlp(gp, up_proj(h_mlp), use_gelu)
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
                 if four_norm:
                     mlp_out = self._norm_w(mlp_out, post_mlp_norm_w, eps, norm_offset)
@@ -625,8 +755,8 @@ class UniversalSubBitModel(nn.Module):
             max_seq = prompt_len + max_new_tokens
             device = sample_k.device
             dtype = sample_k.dtype
-            k_bufs = [torch.empty((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
-            v_bufs = [torch.empty((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+            k_bufs = [torch.zeros((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+            v_bufs = [torch.zeros((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
             for l in range(num_layers):
                 k_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][0])
                 v_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][1])

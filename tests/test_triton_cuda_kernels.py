@@ -1,0 +1,180 @@
+"""
+tests/test_triton_cuda_kernels.py
+=================================
+Regression tests for Triton CUDA kernels (WeftSubBitLinear bitboard GEMV/GEMM,
+E8/Leech24 batch>1 tl.dot prefill, RMSNorm, SwiGLU/GeGLU, i4_embed),
+UniversalSubBitModel.generate(use_cuda_graph=True) parity, and
+eval_fidelity.evaluate_model_health(..., verify_checksum=False).
+"""
+
+import pytest
+import torch
+import torch.nn.functional as F
+import transformers
+
+from weft.converter import convert_model_to_weft
+from weft.eval_fidelity import evaluate_model_health
+from weft.format import WeftSubBitLinear
+from weft.serve_any import (
+    UniversalSubBitModel,
+    _try_triton_gated_mlp,
+    _try_triton_i4_embed,
+    _try_triton_rms_norm,
+)
+
+try:
+    import triton  # noqa: F401
+    _HAS_CUDA_TRITON = torch.cuda.is_available()
+except Exception:
+    _HAS_CUDA_TRITON = False
+
+requires_cuda_triton = pytest.mark.skipif(
+    not _HAS_CUDA_TRITON,
+    reason="CUDA + Triton required",
+)
+
+
+@requires_cuda_triton
+@pytest.mark.parametrize("rank", [32, 64, 96])
+def test_subbit_linear_triton_parity(rank: int):
+    torch.manual_seed(0)
+    m = WeftSubBitLinear(128, 96, rank=rank, num_paths=2, bias=True)
+    x1 = torch.randn(1, 128)
+    x19 = torch.randn(19, 128)
+    y1_cpu = m(x1)
+    y19_cpu = m(x19)
+    m_gpu = m.to("cuda")
+    y1_gpu = m_gpu(x1.cuda()).cpu()
+    y19_gpu = m_gpu(x19.cuda()).cpu()
+    assert (y1_cpu - y1_gpu).abs().max().item() < 1e-3
+    assert (y19_cpu - y19_gpu).abs().max().item() < 1e-3
+
+
+@requires_cuda_triton
+@pytest.mark.parametrize("u4", [False, True])
+def test_e8_and_leech24_batched_triton_parity(u4: bool):
+    from weft.e8_polytope import _try_triton_e8_1bpw_gemv, _try_triton_e8_packed_gemv
+    from weft.leech_polytope import _try_triton_leech24_packed_gemm
+
+    torch.manual_seed(0)
+    dev = "cuda"
+    M, K = 48, 64
+    nb = K // 8
+    ng = (nb + 7) // 8
+    x = torch.randn(19, K, device=dev, dtype=torch.float32)
+    sh = torch.randn(M, device=dev, dtype=torch.float32)
+    sg = torch.randn(K, device=dev, dtype=torch.float32)
+    ss = torch.rand(M, ng, device=dev, dtype=torch.float32) + 0.1
+    r_idx = torch.randint(0, 240, (M, nb), device=dev, dtype=torch.uint8)
+    p_u8 = torch.randint(0, 256, (M, nb * 4), device=dev, dtype=torch.uint8)
+    bs_cols = (nb + 1) // 2 if u4 else nb
+    bs = torch.randint(0, 256, (M, bs_cols), device=dev, dtype=torch.uint8)
+
+    y_1b = _try_triton_e8_1bpw_gemv(x, r_idx, bs, ss, sh, sg, None, M, K, nb, u4_scales=u4)
+    y_1s = torch.cat(
+        [_try_triton_e8_1bpw_gemv(x[i:i + 1], r_idx, bs, ss, sh, sg, None, M, K, nb, u4_scales=u4) for i in range(19)],
+        dim=0,
+    )
+    assert (y_1b - y_1s).abs().max().item() < 1e-4
+
+    y_pb = _try_triton_e8_packed_gemv(x, p_u8, bs, sh, sg, None, M, K, nb, super_scale=ss, u4_scales=u4)
+    y_ps = torch.cat(
+        [_try_triton_e8_packed_gemv(x[i:i + 1], p_u8, bs, sh, sg, None, M, K, nb, super_scale=ss, u4_scales=u4) for i in range(19)],
+        dim=0,
+    )
+    assert (y_pb - y_ps).abs().max().item() < 1e-4
+
+    K3 = 72
+    nb3 = K3 // 24
+    ng3 = (nb3 + 7) // 8
+    x3 = torch.randn(19, K3, device=dev, dtype=torch.float32)
+    sg3 = torch.randn(K3, device=dev, dtype=torch.float32)
+    ss3 = torch.rand(M, ng3, device=dev, dtype=torch.float32) + 0.1
+    p3 = torch.randint(0, 256, (M, nb3 * 12), device=dev, dtype=torch.uint8)
+    bs_cols3 = (nb3 + 1) // 2 if u4 else nb3
+    bs3 = torch.randint(0, 256, (M, bs_cols3), device=dev, dtype=torch.uint8)
+    y_l24b = _try_triton_leech24_packed_gemm(x3, p3, bs3, sh, sg3, None, M, K3, nb3, super_scale=ss3, u4_scales=u4)
+    y_l24s = torch.cat(
+        [_try_triton_leech24_packed_gemm(x3[i:i + 1], p3, bs3, sh, sg3, None, M, K3, nb3, super_scale=ss3, u4_scales=u4) for i in range(19)],
+        dim=0,
+    )
+    assert (y_l24b - y_l24s).abs().max().item() < 1e-4
+
+
+@requires_cuda_triton
+def test_triton_rmsnorm_gated_mlp_and_i4_embed():
+    torch.manual_seed(0)
+    x = torch.randn(4, 256, device="cuda")
+    w = torch.randn(256, device="cuda")
+    y_t = _try_triton_rms_norm(x, w, 1e-5, 1.0)
+    y_r = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + 1e-5) * (w + 1.0)
+    assert (y_t - y_r).abs().max().item() < 1e-5
+
+    g = torch.randn(4, 512, device="cuda")
+    u = torch.randn(4, 512, device="cuda")
+    assert (_try_triton_gated_mlp(g, u, False) - F.silu(g) * u).abs().max().item() < 1e-5
+    assert (_try_triton_gated_mlp(g, u, True) - F.gelu(g, approximate="tanh") * u).abs().max().item() < 1e-4
+
+    ids = torch.tensor([[1, 5, 2]], device="cuda")
+    emb = torch.randint(0, 256, (10, 32), dtype=torch.uint8, device="cuda")
+    sc = torch.rand(10, 1, device="cuda")
+    yt = _try_triton_i4_embed(ids, emb, sc, 64, 1.5)
+    lo = ((emb[ids] & 0x0F).to(torch.int8) << 4) >> 4
+    hi = (((emb[ids] >> 4) & 0x0F).to(torch.int8) << 4) >> 4
+    yr = (torch.stack([lo, hi], dim=-1).reshape(1, 3, 64).float() * sc[ids]) * 1.5
+    assert (yt - yr).abs().max().item() < 1e-6
+
+
+@requires_cuda_triton
+def test_serve_any_cudagraph_parity(tmp_path):
+    torch.manual_seed(0)
+    cfg = transformers.LlamaConfig(
+        vocab_size=128,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=64,
+        rms_norm_eps=1e-5,
+        tie_word_embeddings=False,
+    )
+    hf = transformers.LlamaForCausalLM(cfg).eval()
+    p = str(tmp_path / "m.weft")
+    convert_model_to_weft(
+        {k: v.detach().clone() for k, v in hf.state_dict().items()},
+        cfg.to_dict(),
+        p,
+        quant_mode="e8_ldlq",
+    )
+    m = UniversalSubBitModel([p], packed_runtime=True, verify_checksum=False).to("cuda")
+    ids = torch.tensor([[1, 2, 3, 4]], device="cuda")
+    out_eager = m.generate(ids, max_new_tokens=10, use_cuda_graph=False)
+    out_graph = m.generate(ids, max_new_tokens=10, use_cuda_graph=True)
+    assert torch.equal(out_eager, out_graph)
+
+
+def test_eval_fidelity_no_verify_checksum(tmp_path):
+    torch.manual_seed(0)
+    cfg = transformers.LlamaConfig(
+        vocab_size=64,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=1,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=32,
+        rms_norm_eps=1e-5,
+        tie_word_embeddings=False,
+    )
+    hf = transformers.LlamaForCausalLM(cfg).eval()
+    p = str(tmp_path / "m.weft")
+    convert_model_to_weft(
+        {k: v.detach().clone() for k, v in hf.state_dict().items()},
+        cfg.to_dict(),
+        p,
+        base_rank=16,
+        adaptive_rank=False,
+    )
+    report = evaluate_model_health(str(tmp_path), packed_runtime=True, verify_checksum=False)
+    assert report["all_layers_numerically_stable"] is True

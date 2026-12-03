@@ -206,6 +206,16 @@ def test_server_text_and_chat(tmp_path):
         with ThreadPoolExecutor(max_workers=4) as ex:
             results = list(ex.map(_hit, range(6)))
         assert all(c == 200 and ok for c, ok in results), results
+
+        # Verify HTTP/1.1 Keep-Alive connection reuse on /health
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        for _ in range(3):
+            conn.request("GET", "/health", headers={"Connection": "keep-alive"})
+            r = conn.getresponse()
+            assert r.status == 200 and json.loads(r.read())["status"] == "healthy"
+            assert r.getheader("Connection", "").lower() == "keep-alive"
+        conn.close()
     finally:
         p.kill()
 

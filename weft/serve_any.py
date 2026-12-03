@@ -255,6 +255,7 @@ class UniversalSubBitModel(nn.Module):
         self._layer_specs_cache = None
         self._dense_head_t_cache: Optional[Tuple[torch.device, torch.Tensor]] = None
         self._i4_cols: Optional[int] = None
+        self._cuda_graph_cache: Dict[Tuple[int, int, str, torch.dtype], Dict[str, Any]] = {}
         self.detected_num_layers = 0
         self.hidden_size = 0
         self.vocab_size = 0
@@ -271,6 +272,7 @@ class UniversalSubBitModel(nn.Module):
                     self.dense[k] = t.to(device=device, non_blocking=non_blocking)
         self._layer_specs_cache = None
         self._dense_head_t_cache = None
+        self._cuda_graph_cache.clear()
         return res
 
     def _load_shards(self) -> None:
@@ -659,15 +661,19 @@ class UniversalSubBitModel(nn.Module):
         lm_head = self.get_layer("lm_head.weight")
         if dense_head is not None:
             if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
-                self._dense_head_t_cache = (device, dense_head.to(device).t().contiguous())
-            return torch.matmul(h, self._dense_head_t_cache[1])
+                head_dtype = torch.float16 if device.type == "cuda" else h.dtype
+                self._dense_head_t_cache = (device, dense_head.to(device=device, dtype=head_dtype).t().contiguous())
+            wt = self._dense_head_t_cache[1]
+            return torch.matmul(h.to(wt.dtype), wt).to(h.dtype)
         if lm_head is not None:
             return lm_head(h)
         dense_embed = self.get_dense("model.embed_tokens.weight")
         if dense_embed is not None:
             if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
-                self._dense_head_t_cache = (device, dense_embed.to(device).t().contiguous())
-            return torch.matmul(h, self._dense_head_t_cache[1])
+                head_dtype = torch.float16 if device.type == "cuda" else h.dtype
+                self._dense_head_t_cache = (device, dense_embed.to(device=device, dtype=head_dtype).t().contiguous())
+            wt = self._dense_head_t_cache[1]
+            return torch.matmul(h.to(wt.dtype), wt).to(h.dtype)
         embed = self.get_layer("model.embed_tokens.weight")
         if embed is not None:
             return embed(h)
@@ -768,7 +774,7 @@ class UniversalSubBitModel(nn.Module):
         if max_new_tokens == 1:
             return curr_ids
 
-        # Fast static KV-cache (and optional CUDA Graph) path when all layers have KV tensors
+        # Fast static KV-cache (and optional cached CUDA Graph) path when all layers have KV tensors
         num_layers = self.detected_num_layers
         if len(kv_cache) == num_layers and num_layers > 0:
             sample_k = kv_cache[0][0]
@@ -776,56 +782,107 @@ class UniversalSubBitModel(nn.Module):
             max_seq = prompt_len + max_new_tokens
             device = sample_k.device
             dtype = sample_k.dtype
-            k_bufs = [torch.zeros((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
-            v_bufs = [torch.zeros((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
-            for l in range(num_layers):
-                k_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][0])
-                v_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][1])
-
             a = self._arch()
-            cos_table, sin_table = _get_rope_cos_sin(hd, a["rope_theta"], max_seq, device, dtype)
-            static_tok = next_id.clone()
-            pos_t = torch.tensor([prompt_len], device=device, dtype=torch.long)
-            attn_mask = torch.full((1, 1, 1, max_seq), float("-inf"), device=device, dtype=torch.float32)
-            attn_mask[..., :prompt_len + 1].zero_()
 
-            graph = None
-            static_out = None
             if use_cuda_graph and device.type == "cuda" and max_new_tokens >= 4:
+                cap = max(64, 1 << (max_seq - 1).bit_length())
+                gkey = (batch_size, cap, str(device), dtype)
+                entry = self._cuda_graph_cache.get(gkey)
+                if entry is not None:
+                    k_bufs = entry["k_bufs"]
+                    v_bufs = entry["v_bufs"]
+                    static_tok = entry["static_tok"]
+                    pos_t = entry["pos_t"]
+                    attn_mask = entry["attn_mask"]
+                    static_out = entry["static_out"]
+                    graph = entry["graph"]
+                    for l in range(num_layers):
+                        k_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][0])
+                        k_bufs[l][:, :, prompt_len:, :].zero_()
+                        v_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][1])
+                        v_bufs[l][:, :, prompt_len:, :].zero_()
+                    static_tok.copy_(next_id)
+                    attn_mask.fill_(float("-inf"))
+                    attn_mask[..., :prompt_len + 1].zero_()
+                    for step in range(max_new_tokens - 1):
+                        cur_pos = prompt_len + step
+                        pos_t.fill_(cur_pos)
+                        attn_mask[..., cur_pos] = 0.0
+                        graph.replay()
+                        curr_ids = torch.cat([curr_ids, static_out], dim=-1)
+                        static_tok.copy_(static_out)
+                    return curr_ids
+
+                k_bufs = [torch.zeros((batch_size, nkv, cap, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+                v_bufs = [torch.zeros((batch_size, nkv, cap, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+                for l in range(num_layers):
+                    k_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][0])
+                    v_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][1])
+                cos_table, sin_table = _get_rope_cos_sin(hd, a["rope_theta"], cap, device, dtype)
+                static_tok = next_id.clone()
+                pos_t = torch.tensor([prompt_len], device=device, dtype=torch.long)
+                attn_mask = torch.full((1, 1, 1, cap), float("-inf"), device=device, dtype=torch.float32)
+                attn_mask[..., :prompt_len + 1].zero_()
+
                 try:
-                    # Warmup 1 step at prompt_len so all lazy Triton/CUDA allocations settle
                     warm_out = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
                     curr_ids = torch.cat([curr_ids, warm_out], dim=-1)
                     static_tok.copy_(warm_out)
                     pos_t.fill_(prompt_len + 1)
                     attn_mask[..., prompt_len + 1] = 0.0
 
-                    # Capture CUDA Graph at prompt_len + 1
                     g = torch.cuda.CUDAGraph()
                     torch.cuda.synchronize()
                     with torch.cuda.graph(g):
                         static_out = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
-                    graph = g
-                    # Graph capture does not advance state on its own unless replayed; replay for step prompt_len+1
-                    graph.replay()
+                    self._cuda_graph_cache[gkey] = {
+                        "k_bufs": k_bufs,
+                        "v_bufs": v_bufs,
+                        "static_tok": static_tok,
+                        "pos_t": pos_t,
+                        "attn_mask": attn_mask,
+                        "static_out": static_out,
+                        "graph": g,
+                    }
+                    g.replay()
                     curr_ids = torch.cat([curr_ids, static_out], dim=-1)
                     static_tok.copy_(static_out)
-                    start_step = 2
+                    for step in range(2, max_new_tokens - 1):
+                        cur_pos = prompt_len + step
+                        pos_t.fill_(cur_pos)
+                        attn_mask[..., cur_pos] = 0.0
+                        g.replay()
+                        curr_ids = torch.cat([curr_ids, static_out], dim=-1)
+                        static_tok.copy_(static_out)
+                    return curr_ids
                 except Exception:
-                    graph = None
-                    start_step = 1
-            else:
-                start_step = 0
+                    # Fallback to eager static KV-cache below from step 1
+                    for step in range(1, max_new_tokens - 1):
+                        cur_pos = prompt_len + step
+                        pos_t.fill_(cur_pos)
+                        attn_mask[..., cur_pos] = 0.0
+                        out_id = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
+                        curr_ids = torch.cat([curr_ids, out_id], dim=-1)
+                        static_tok.copy_(out_id)
+                    return curr_ids
 
-            for step in range(start_step, max_new_tokens - 1):
+            k_bufs = [torch.zeros((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+            v_bufs = [torch.zeros((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+            for l in range(num_layers):
+                k_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][0])
+                v_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][1])
+
+            cos_table, sin_table = _get_rope_cos_sin(hd, a["rope_theta"], max_seq, device, dtype)
+            static_tok = next_id.clone()
+            pos_t = torch.tensor([prompt_len], device=device, dtype=torch.long)
+            attn_mask = torch.full((1, 1, 1, max_seq), float("-inf"), device=device, dtype=torch.float32)
+            attn_mask[..., :prompt_len + 1].zero_()
+
+            for step in range(max_new_tokens - 1):
                 cur_pos = prompt_len + step
                 pos_t.fill_(cur_pos)
                 attn_mask[..., cur_pos] = 0.0
-                if graph is not None:
-                    graph.replay()
-                    out_id = static_out
-                else:
-                    out_id = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
+                out_id = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
                 curr_ids = torch.cat([curr_ids, out_id], dim=-1)
                 static_tok.copy_(out_id)
             return curr_ids

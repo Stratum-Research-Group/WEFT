@@ -57,8 +57,17 @@ def nearest_golay_leech24(x: torch.Tensor) -> torch.Tensor:
     """
     codebook = _get_golay_bipolar(x.device)  # (4096, 24) in {-1, +1}^24
     flat = x.reshape(-1, 24)
-    # Closest bipolar Golay vertex c in {-1, +1}^24 via max dot product
-    idx = torch.argmax(torch.matmul(flat, codebook.t()), dim=-1)
+    # Closest bipolar Golay vertex c in {-1, +1}^24 via max dot product (chunked to bound memory)
+    n_rows = flat.shape[0]
+    if n_rows <= 4096:
+        idx = torch.argmax(torch.matmul(flat, codebook.t()), dim=-1)
+    else:
+        cb_t = codebook.half().t() if flat.is_cuda else codebook.t()
+        idx_chunks = []
+        for s0 in range(0, n_rows, 4096):
+            f_chunk = flat[s0:s0 + 4096].half() if flat.is_cuda else flat[s0:s0 + 4096]
+            idx_chunks.append(torch.argmax(torch.matmul(f_chunk, cb_t), dim=-1))
+        idx = torch.cat(idx_chunks, dim=0)
     c = codebook[idx]
     # Even-integer Construction-B refinement around the Golay coset: x approx c + 2 * z, z in Z^24
     z = torch.round((flat - c) * 0.5)

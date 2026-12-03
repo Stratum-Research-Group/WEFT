@@ -610,6 +610,17 @@ STEPS: list[dict[str, Any]] = [
         "expected": "TFLOPS / GOPS table printed cleanly.",
         "pitfalls": "Close heavy background processes for low-variance timings.",
     },
+    {
+        "id": "09.5",
+        "phase": "bench",
+        "title": "Benchmark 4L-1024 Decode Throughput (`subbit` / `e8_ldlq` / `leech24_ldlq`)",
+        "safety": "bench",
+        "cmd": "uv run python scripts/bench_decode.py --tokens 32",
+        "files": ["scripts/bench_decode.py", "weft/serve_any.py"],
+        "purpose": "Measure end-to-end token generation throughput (`tok/s`, `ms/tok`) on CUDA (`CUDAGraph` + static KV-cache) or CPU.",
+        "expected": "JSON summary reporting `tok_per_s` and `ms_per_tok` for each quantization mode.",
+        "pitfalls": "Pass `--device cpu` to benchmark AVX-512 / PyTorch CPU decode explicitly.",
+    },
 
     # --- Phase 10: docs ---
     {

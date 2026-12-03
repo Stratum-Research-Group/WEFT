@@ -153,6 +153,23 @@ def test_serve_any_cudagraph_parity(tmp_path):
     out_eager = m.generate(ids, max_new_tokens=10, use_cuda_graph=False)
     out_graph = m.generate(ids, max_new_tokens=10, use_cuda_graph=True)
     assert torch.equal(out_eager, out_graph)
+    # Second call with a different prompt length must reuse the cached CUDA Graph cleanly
+    ids2 = torch.tensor([[1, 2, 3, 4, 5, 6, 7]], device="cuda")
+    out_eager2 = m.generate(ids2, max_new_tokens=10, use_cuda_graph=False)
+    out_graph2 = m.generate(ids2, max_new_tokens=10, use_cuda_graph=True)
+    assert torch.equal(out_eager2, out_graph2)
+    assert len(m._cuda_graph_cache) == 1
+
+
+@requires_cuda_triton
+def test_leech24_chunked_nearest_golay():
+    from weft.leech_polytope import nearest_golay_leech24
+
+    torch.manual_seed(0)
+    x = torch.randn(4500, 24, device="cuda")
+    q_chunked = nearest_golay_leech24(x)
+    q_small = torch.cat([nearest_golay_leech24(x[:2250]), nearest_golay_leech24(x[2250:])], dim=0)
+    assert torch.allclose(q_chunked, q_small, atol=1e-4)
 
 
 def test_eval_fidelity_no_verify_checksum(tmp_path):

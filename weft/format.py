@@ -183,7 +183,18 @@ def _try_triton_subbit_forward(
     W = (rank + 31) // 32
     xc = x_2d.contiguous()
     out = torch.empty((B, out_features), device=x_2d.device, dtype=torch.float32)
-    z = torch.empty((B, rank), device=x_2d.device, dtype=torch.float32)
+    if B == 1:
+        z_cache = getattr(_try_triton_subbit_forward, "_z_cache", None)
+        if z_cache is None:
+            z_cache = {}
+            _try_triton_subbit_forward._z_cache = z_cache
+        z_key = (str(x_2d.device), rank)
+        z = z_cache.get(z_key)
+        if z is None:
+            z = torch.empty((1, rank), device=x_2d.device, dtype=torch.float32)
+            z_cache[z_key] = z
+    else:
+        z = torch.empty((B, rank), device=x_2d.device, dtype=torch.float32)
 
     for p in range(num_paths):
         up = u_packed[p] if u_packed[p].is_contiguous() else u_packed[p].contiguous()

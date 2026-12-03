@@ -259,6 +259,7 @@ int main(int argc, char* argv[]) {
         setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         setsockopt(client_socket, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
+        for (int req_idx = 0; req_idx < 64; ++req_idx) {
         std::string request = "";
         char buffer[4096];
         // Read full HTTP headers and potential body
@@ -290,6 +291,15 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
+        if (request.empty()) {
+            close(client_socket);
+            return;
+        }
+        const bool keep_alive =
+            (request.find("Connection: keep-alive") != std::string::npos ||
+             request.find("connection: keep-alive") != std::string::npos) &&
+            req_idx + 1 < 64;
+        const char* conn_hdr = keep_alive ? "keep-alive" : "close";
 
         if (request.find("GET /health") != std::string::npos) {
             size_t n_adapters = 0;
@@ -298,9 +308,10 @@ int main(int argc, char* argv[]) {
                 n_adapters = loaded_adapters.size();
             }
             std::string body = "{\"status\":\"healthy\",\"server\":\"weft-native-cpp\",\"avx512\":true,\"loaded_adapters\":" + std::to_string(n_adapters) + "}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
-            weft_send_all(client_socket, resp.c_str(), resp.size());
-            close(client_socket);
+            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: " + conn_hdr + "\r\n\r\n" + body;
+            bool ok = weft_send_all(client_socket, resp.c_str(), resp.size());
+            if (!keep_alive || !ok) { close(client_socket); return; }
+            continue;
         } else if (request.find("GET /v1/adapters") != std::string::npos) {
             std::string body = "{\"object\":\"list\",\"data\":[";
             bool first = true;
@@ -313,14 +324,16 @@ int main(int argc, char* argv[]) {
                 }
             }
             body += "]}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            weft_send_all(client_socket, resp.c_str(), resp.size());
-            close(client_socket);
+            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: " + conn_hdr + "\r\n\r\n" + body;
+            bool ok = weft_send_all(client_socket, resp.c_str(), resp.size());
+            if (!keep_alive || !ok) { close(client_socket); return; }
+            continue;
         } else if (request.find("GET /v1/models") != std::string::npos) {
             std::string body = "{\"object\":\"list\",\"data\":[{\"id\":\"weft-subbit\",\"object\":\"model\",\"owned_by\":\"stratum\"},{\"id\":\"gemma-4-E2B-it-subbit\",\"object\":\"model\",\"owned_by\":\"stratum\"}]}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            weft_send_all(client_socket, resp.c_str(), resp.size());
-            close(client_socket);
+            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: " + conn_hdr + "\r\n\r\n" + body;
+            bool ok = weft_send_all(client_socket, resp.c_str(), resp.size());
+            if (!keep_alive || !ok) { close(client_socket); return; }
+            continue;
         } else if (request.find("POST /v1/speculative/verify_tree_stream") != std::string::npos) {
             std::string b = specv::body_of(request);
             std::vector<long> draft, target, parents;
@@ -850,6 +863,8 @@ int main(int argc, char* argv[]) {
             std::string resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
             weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
+        }
+        break;
         }
         });
     }

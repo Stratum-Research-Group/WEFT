@@ -80,7 +80,11 @@ def evaluate_layer_reconstruction(
     return res
 
 
-def evaluate_model_health(model_dir: str, packed_runtime: bool = True) -> Dict[str, Any]:
+def evaluate_model_health(
+    model_dir: str,
+    packed_runtime: bool = True,
+    verify_checksum: bool = True,
+) -> Dict[str, Any]:
     """
     Loads all subbit and polytope shards in model_dir and checks numerical fidelity across representative layers.
     """
@@ -89,7 +93,11 @@ def evaluate_model_health(model_dir: str, packed_runtime: bool = True) -> Dict[s
     if not shard_paths:
         raise FileNotFoundError(f"No .weft shards found in {model_dir}")
 
-    model = UniversalSubBitModel(shard_paths, packed_runtime=packed_runtime)
+    model = UniversalSubBitModel(
+        shard_paths,
+        packed_runtime=packed_runtime,
+        verify_checksum=verify_checksum,
+    )
 
     summary = model.summary()
     layer_names = list(model.layer_metadata.keys())
@@ -119,9 +127,10 @@ def main():
     parser = argparse.ArgumentParser(description="Evaluate fidelity and numerical stability of subbit model.")
     parser.add_argument("--model-dir", type=str, required=True, help="Directory containing .weft shards")
     parser.add_argument("--out-json", type=str, default=None, help="Optional output JSON report path")
+    parser.add_argument("--no-verify-checksum", action="store_true", help="Skip SHA-256 container checksum verification for fast load")
     args = parser.parse_args()
 
-    report = evaluate_model_health(args.model_dir)
+    report = evaluate_model_health(args.model_dir, verify_checksum=not args.no_verify_checksum)
     print(json.dumps(report, indent=2))
 
     if args.out_json:

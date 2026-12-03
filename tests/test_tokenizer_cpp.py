@@ -164,10 +164,12 @@ def test_server_text_and_chat(tmp_path):
                 assert p.poll() is None, p.stdout.read()
                 time.sleep(0.1)
 
+        _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
         def post(route, payload):
             req = urllib.request.Request(f"http://127.0.0.1:{port}{route}", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                with _opener.open(req, timeout=60) as resp:
                     return resp.status, json.loads(resp.read())
             except urllib.error.HTTPError as e:
                 return e.code, json.loads(e.read())

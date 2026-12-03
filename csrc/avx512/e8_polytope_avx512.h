@@ -228,12 +228,12 @@ inline void e8_polytope_packed4_forward(
  * with inline u8/u4 superblock scale decoding (zero intermediate row_bs allocation).
  *   scale_mode: 0=fp32 block_scale, 1=E8 u8, 2=E8 u4, 3=Leech24 u8, 4=Leech24 u4
  */
-inline void e8_polytope_packed4_scaled_forward(
+template <int SCALE_MODE>
+inline void e8_polytope_packed4_scaled_forward_impl(
     const uint8_t* q_packed4,
     const float* block_scale,
     const uint8_t* bs_packed,
     const float* super_scale,
-    int scale_mode,
     const float* scale_h,
     const float* x_scaled,
     const float* bias_opt,
@@ -245,27 +245,28 @@ inline void e8_polytope_packed4_scaled_forward(
     (void)d_in;
     const int64_t row_bytes = num_blocks * 4;
     const int64_t nb24 = num_blocks / 3;
-    const int64_t ng = (scale_mode >= 3) ? ((nb24 + 7) / 8) : ((num_blocks + 7) / 8);
-    const int64_t bs_cols = (scale_mode == 1) ? num_blocks
-        : (scale_mode == 2) ? ((num_blocks + 1) / 2)
-        : (scale_mode == 3) ? nb24
-        : (scale_mode == 4) ? ((nb24 + 1) / 2) : 0;
+    const int64_t ng = (SCALE_MODE >= 3) ? ((nb24 + 7) / 8) : ((num_blocks + 7) / 8);
+    const int64_t bs_cols = (SCALE_MODE == 1) ? num_blocks
+        : (SCALE_MODE == 2) ? ((num_blocks + 1) / 2)
+        : (SCALE_MODE == 3) ? nb24
+        : (SCALE_MODE == 4) ? ((nb24 + 1) / 2) : 0;
 
     auto get_bs = [&](int64_t o, int64_t b) -> float {
-        if (scale_mode == 0) return block_scale[o * num_blocks + b];
-        if (scale_mode == 1) {
+        if constexpr (SCALE_MODE == 0) {
+            return block_scale[o * num_blocks + b];
+        } else if constexpr (SCALE_MODE == 1) {
             return (static_cast<float>(bs_packed[o * bs_cols + b]) / 255.0f) * super_scale[o * ng + (b / 8)];
-        }
-        if (scale_mode == 2) {
+        } else if constexpr (SCALE_MODE == 2) {
             uint8_t bv = bs_packed[o * bs_cols + (b / 2)];
             return (static_cast<float>((bv >> ((b & 1) * 4)) & 0xF) / 15.0f) * super_scale[o * ng + (b / 8)];
-        }
-        int64_t b24 = b / 3;
-        if (scale_mode == 3) {
+        } else if constexpr (SCALE_MODE == 3) {
+            int64_t b24 = b / 3;
             return (static_cast<float>(bs_packed[o * bs_cols + b24]) / 255.0f) * super_scale[o * ng + (b24 / 8)];
+        } else {
+            int64_t b24 = b / 3;
+            uint8_t bv = bs_packed[o * bs_cols + (b24 / 2)];
+            return (static_cast<float>((bv >> ((b24 & 1) * 4)) & 0xF) / 15.0f) * super_scale[o * ng + (b24 / 8)];
         }
-        uint8_t bv = bs_packed[o * bs_cols + (b24 / 2)];
-        return (static_cast<float>((bv >> ((b24 & 1) * 4)) & 0xF) / 15.0f) * super_scale[o * ng + (b24 / 8)];
     };
 
     for (int64_t o = 0; o < d_out; ++o) {
@@ -317,6 +318,39 @@ inline void e8_polytope_packed4_scaled_forward(
         float val = row_acc * scale_h[o];
         if (bias_opt) val += bias_opt[o];
         y_out[o] = val;
+    }
+}
+
+inline void e8_polytope_packed4_scaled_forward(
+    const uint8_t* q_packed4,
+    const float* block_scale,
+    const uint8_t* bs_packed,
+    const float* super_scale,
+    int scale_mode,
+    const float* scale_h,
+    const float* x_scaled,
+    const float* bias_opt,
+    int64_t d_out,
+    int64_t d_in,
+    int64_t num_blocks,
+    float* y_out
+) {
+    switch (scale_mode) {
+        case 0:
+            e8_polytope_packed4_scaled_forward_impl<0>(q_packed4, block_scale, bs_packed, super_scale, scale_h, x_scaled, bias_opt, d_out, d_in, num_blocks, y_out);
+            break;
+        case 1:
+            e8_polytope_packed4_scaled_forward_impl<1>(q_packed4, block_scale, bs_packed, super_scale, scale_h, x_scaled, bias_opt, d_out, d_in, num_blocks, y_out);
+            break;
+        case 2:
+            e8_polytope_packed4_scaled_forward_impl<2>(q_packed4, block_scale, bs_packed, super_scale, scale_h, x_scaled, bias_opt, d_out, d_in, num_blocks, y_out);
+            break;
+        case 3:
+            e8_polytope_packed4_scaled_forward_impl<3>(q_packed4, block_scale, bs_packed, super_scale, scale_h, x_scaled, bias_opt, d_out, d_in, num_blocks, y_out);
+            break;
+        default:
+            e8_polytope_packed4_scaled_forward_impl<4>(q_packed4, block_scale, bs_packed, super_scale, scale_h, x_scaled, bias_opt, d_out, d_in, num_blocks, y_out);
+            break;
     }
 }
 

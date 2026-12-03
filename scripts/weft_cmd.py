@@ -341,13 +341,13 @@ STEPS: list[dict[str, Any]] = [
     {
         "id": "05.1",
         "phase": "models",
-        "title": "Convert Dense `.safetensors` Checkpoint to Sub-Bit `.weft` Container",
+        "title": "Convert Dense `.safetensors` Checkpoint to Sub-Bit / Polytope `.weft` Container",
         "safety": "template",
-        "cmd": "uv run weft convert --input <model.safetensors> --output <model.weft> --rank 64 --adaptive",
+        "cmd": "uv run weft convert --input <model.safetensors> --output <model.weft> --quant-mode e8_ldlq --u4-scales",
         "files": ["weft/cli.py", "weft/converter.py", "weft/format.py"],
-        "purpose": "Run SVD/bitplane decomposition and write a 64-byte aligned `.weft` binary container with adaptive rank bit-allocation.",
+        "purpose": "Run SVD/bitplane or E8/Leech24 lattice quantization (`subbit`, `e8_polytope`, `e8_ldlq`, `leech24_ldlq`, optional `--u4-scales`) and write a 64-byte aligned `.weft` binary container.",
         "expected": "Saved `.weft` container reporting effective BPW and compression duration.",
-        "pitfalls": "Template command — replace `<model.safetensors>` and `<model.weft>` with real local paths.",
+        "pitfalls": "Template command — replace `<model.safetensors>` and `<model.weft>` with real local paths; pass `--no-verify-checksum` to `weft serve` / `eval_fidelity.py` when skipping SHA-256 verification on trusted local NVMe.",
     },
     {
         "id": "05.2",

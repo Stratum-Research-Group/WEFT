@@ -29,6 +29,18 @@ class RMSNorm(nn.Module):
         return x * torch.rsqrt(var + self.eps) * self.weight
 
 
+_ROPE_INV_FREQ_CACHE: Dict[Tuple[int, float, str], torch.Tensor] = {}
+
+
+def _get_rope_inv_freq(dim: int, theta: float, device: torch.device) -> torch.Tensor:
+    key = (dim, float(theta), str(device))
+    inv_freq = _ROPE_INV_FREQ_CACHE.get(key)
+    if inv_freq is None:
+        inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device, dtype=torch.float32) / dim))
+        _ROPE_INV_FREQ_CACHE[key] = inv_freq
+    return inv_freq
+
+
 def apply_rotary_emb(x: torch.Tensor, seq_len: int, theta: float = 10000.0, offset: int = 0) -> torch.Tensor:
     """
     Rotary positional embeddings (HF rotate-half convention).
@@ -37,8 +49,8 @@ def apply_rotary_emb(x: torch.Tensor, seq_len: int, theta: float = 10000.0, offs
     dim = x.shape[-1]
     device = x.device
     dtype = x.dtype
-    inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device).float() / dim))
-    t = torch.arange(offset, offset + seq_len, device=device).float()
+    inv_freq = _get_rope_inv_freq(dim, theta, device)
+    t = torch.arange(offset, offset + seq_len, device=device, dtype=torch.float32)
     freqs = torch.outer(t, inv_freq)
     emb = torch.cat((freqs, freqs), dim=-1)
     cos = emb.cos().to(dtype)
@@ -67,10 +79,25 @@ class UniversalSubBitModel(nn.Module):
         self.dense_shards: Dict[str, str] = {}
         self.config: Dict[str, Any] = {}
         self._arch_cache = None
+        self._layer_specs_cache = None
+        self._dense_head_t_cache: Optional[Tuple[torch.device, torch.Tensor]] = None
         self.detected_num_layers = 0
         self.hidden_size = 0
         self.vocab_size = 0
         self._load_shards()
+
+    def to(self, *args, **kwargs):
+        res = super().to(*args, **kwargs)
+        device, dtype, non_blocking, _ = torch._C._nn._parse_to(*args, **kwargs)
+        if device is not None or dtype is not None:
+            for k, t in list(self.dense.items()):
+                if t.is_floating_point():
+                    self.dense[k] = t.to(device=device, dtype=dtype, non_blocking=non_blocking)
+                elif device is not None:
+                    self.dense[k] = t.to(device=device, non_blocking=non_blocking)
+        self._layer_specs_cache = None
+        self._dense_head_t_cache = None
+        return res
 
     def _load_shards(self) -> None:
         layer_indices = set()
@@ -246,6 +273,42 @@ class UniversalSubBitModel(nn.Module):
         a = self._arch()
         return self._rms_norm(x, w + a["norm_offset"], a["eps"])
 
+    def _norm_w(self, x: torch.Tensor, w: Optional[torch.Tensor], eps: float, norm_offset: float) -> torch.Tensor:
+        if w is None:
+            return x
+        if w.device != x.device:
+            w = w.to(device=x.device)
+        if norm_offset != 0.0:
+            w = w + norm_offset
+        return self._rms_norm(x, w, eps)
+
+    def _get_layer_specs(self) -> List[Tuple[Any, ...]]:
+        if self._layer_specs_cache is not None:
+            return self._layer_specs_cache
+        specs = []
+        for l in range(self.detected_num_layers):
+            prefix = f"model.layers.{l}."
+            four_norm = self.get_dense(f"{prefix}pre_feedforward_layernorm.weight") is not None
+            pre_mlp = f"{prefix}pre_feedforward_layernorm.weight" if four_norm else f"{prefix}post_attention_layernorm.weight"
+            specs.append((
+                self.get_layer(f"{prefix}self_attn.q_proj.weight"),
+                self.get_layer(f"{prefix}self_attn.k_proj.weight"),
+                self.get_layer(f"{prefix}self_attn.v_proj.weight"),
+                self.get_layer(f"{prefix}self_attn.o_proj.weight"),
+                self.get_layer(f"{prefix}mlp.gate_proj.weight"),
+                self.get_layer(f"{prefix}mlp.up_proj.weight"),
+                self.get_layer(f"{prefix}mlp.down_proj.weight"),
+                four_norm,
+                self.get_dense(f"{prefix}input_layernorm.weight"),
+                self.get_dense(f"{prefix}self_attn.q_norm.weight"),
+                self.get_dense(f"{prefix}self_attn.k_norm.weight"),
+                self.get_dense(f"{prefix}post_attention_layernorm.weight") if four_norm else None,
+                self.get_dense(pre_mlp),
+                self.get_dense(f"{prefix}post_feedforward_layernorm.weight") if four_norm else None,
+            ))
+        self._layer_specs_cache = specs
+        return specs
+
     def forward(
         self,
         input_ids: torch.Tensor,
@@ -274,18 +337,20 @@ class UniversalSubBitModel(nn.Module):
             if i4_scale is not None:
                 i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
                 cols = int(i4_shape[1].item())
-                packed_rows = dense_embed.view(-1, cols // 2)[input_ids.cpu()]
+                idx_embed = input_ids.to(dense_embed.device)
+                packed_rows = dense_embed.view(-1, cols // 2)[idx_embed]
                 lo = ((packed_rows & 0x0F).to(torch.int8) << 4) >> 4
                 hi = (((packed_rows >> 4) & 0x0F).to(torch.int8) << 4) >> 4
                 q_rows = torch.stack([lo, hi], dim=-1).reshape(*input_ids.shape, cols).to(device=device, dtype=torch.float32)
                 s_rows = i4_scale.to(device=device, dtype=torch.float32)[input_ids]
                 h = (q_rows * s_rows) * a["embed_scale"]
             elif i8_scale is not None:
-                q_rows = dense_embed.to(device=device, dtype=torch.float32)[input_ids]
-                s_rows = i8_scale.to(device=device, dtype=torch.float32)[input_ids]
+                q_rows = (dense_embed if dense_embed.device == device else dense_embed.to(device))[input_ids].float()
+                s_rows = (i8_scale if i8_scale.device == device else i8_scale.to(device))[input_ids].float()
                 h = (q_rows * s_rows) * a["embed_scale"]
             else:
-                h = dense_embed.to(device)[input_ids] * a["embed_scale"]
+                emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
+                h = emb_dev[input_ids] * a["embed_scale"]
         elif embed is not None:
             # FIX 11: Genuine weight-row gather from reconstructed embedding matrix (never two-hot synthetic)
             h = embed.reconstruct_weight().to(device)[input_ids] * a["embed_scale"]
@@ -294,26 +359,21 @@ class UniversalSubBitModel(nn.Module):
 
         if trace is not None:  # optional per-stage dump (used by scripts/export_layer_bundle.py)
             trace["embed"] = h.detach().clone()
-        # causal mask: query i (absolute past+i) sees keys 0..past+i
+        # causal mask: query i (absolute past+i) sees keys 0..past+i; seq_len==1 sees all past+1 keys
         total = past + seq_len
-        mask = torch.ones(seq_len, total, dtype=torch.bool, device=device).tril(diagonal=past)
+        mask = None if seq_len == 1 else torch.ones(seq_len, total, dtype=torch.bool, device=device).tril(diagonal=past)
 
-        for l in range(self.detected_num_layers):
-            prefix = f"model.layers.{l}."
-            q_proj = self.get_layer(f"{prefix}self_attn.q_proj.weight")
-            k_proj = self.get_layer(f"{prefix}self_attn.k_proj.weight")
-            v_proj = self.get_layer(f"{prefix}self_attn.v_proj.weight")
-            o_proj = self.get_layer(f"{prefix}self_attn.o_proj.weight")
-            gate_proj = self.get_layer(f"{prefix}mlp.gate_proj.weight")
-            up_proj = self.get_layer(f"{prefix}mlp.up_proj.weight")
-            down_proj = self.get_layer(f"{prefix}mlp.down_proj.weight")
+        eps = a["eps"]
+        norm_offset = a["norm_offset"]
+        rope_theta = a["rope_theta"]
+        use_gelu = a["gelu"]
+        attn_scale_cfg = a["attn_scale"]
 
-            # Gemma2/3 layout has 4 norms; Llama/Qwen/Gemma1 have 2.
-            four_norm = self.get_dense(f"{prefix}pre_feedforward_layernorm.weight") is not None
-
+        for l, (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj,
+                four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(self._get_layer_specs()):
             residual = h
             if q_proj is not None and k_proj is not None and v_proj is not None:
-                h_attn = self._norm(h, f"{prefix}input_layernorm.weight")
+                h_attn = self._norm_w(h, in_norm_w, eps, norm_offset)
                 q = q_proj(h_attn)
                 k = k_proj(h_attn)
                 v = v_proj(h_attn)
@@ -321,14 +381,12 @@ class UniversalSubBitModel(nn.Module):
                 q = q.view(batch_size, seq_len, nh, hd).transpose(1, 2)
                 k = k.view(batch_size, seq_len, nkv, hd).transpose(1, 2)
                 v = v.view(batch_size, seq_len, nkv, hd).transpose(1, 2)
-                qn = self.get_dense(f"{prefix}self_attn.q_norm.weight")
-                kn = self.get_dense(f"{prefix}self_attn.k_norm.weight")
                 if qn is not None:
-                    q = self._rms_norm(q, qn + a["norm_offset"], a["eps"])
+                    q = self._norm_w(q, qn, eps, norm_offset)
                 if kn is not None:
-                    k = self._rms_norm(k, kn + a["norm_offset"], a["eps"])
-                q = apply_rotary_emb(q, seq_len, a["rope_theta"], past)
-                k = apply_rotary_emb(k, seq_len, a["rope_theta"], past)
+                    k = self._norm_w(k, kn, eps, norm_offset)
+                q = apply_rotary_emb(q, seq_len, rope_theta, past)
+                k = apply_rotary_emb(k, seq_len, rope_theta, past)
 
                 if l in new_kv_cache:
                     ck, cv = new_kv_cache[l]
@@ -339,14 +397,15 @@ class UniversalSubBitModel(nn.Module):
                 rep = nh // nkv
                 kk = k.repeat_interleave(rep, dim=1) if rep > 1 else k
                 vv = v.repeat_interleave(rep, dim=1) if rep > 1 else v
-                scale = a["attn_scale"] or (1.0 / math.sqrt(hd))
+                scale = attn_scale_cfg or (1.0 / math.sqrt(hd))
                 w = torch.matmul(q, kk.transpose(-1, -2)) * scale
-                w = w.masked_fill(~mask, float("-inf"))
+                if mask is not None:
+                    w = w.masked_fill(~mask, float("-inf"))
                 attn_out = torch.matmul(F.softmax(w, dim=-1), vv)
                 attn_out = attn_out.transpose(1, 2).reshape(batch_size, seq_len, nh * hd)
                 attn_out = o_proj(attn_out) if o_proj is not None else attn_out
                 if four_norm:
-                    attn_out = self._norm(attn_out, f"{prefix}post_attention_layernorm.weight")
+                    attn_out = self._norm_w(attn_out, post_attn_norm_w, eps, norm_offset)
                 h = residual + attn_out
             else:
                 h = residual
@@ -355,30 +414,33 @@ class UniversalSubBitModel(nn.Module):
                 trace[f"layer{l}.attn"] = h.detach().clone()
             if gate_proj is not None and up_proj is not None:
                 mlp_residual = h
-                pre = f"{prefix}pre_feedforward_layernorm.weight" if four_norm else f"{prefix}post_attention_layernorm.weight"
-                h_mlp = self._norm(h, pre)
+                h_mlp = self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
                 gp = gate_proj(h_mlp)
-                g = F.gelu(gp, approximate="tanh") if a["gelu"] else F.silu(gp)
+                g = F.gelu(gp, approximate="tanh") if use_gelu else F.silu(gp)
                 mlp_out = g * up_proj(h_mlp)
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
                 if four_norm:
-                    mlp_out = self._norm(mlp_out, f"{prefix}post_feedforward_layernorm.weight")
+                    mlp_out = self._norm_w(mlp_out, post_mlp_norm_w, eps, norm_offset)
                 h = mlp_residual + mlp_out
             if trace is not None:
                 trace[f"layer{l}.out"] = h.detach().clone()
 
-        h = self._norm(h, "model.norm.weight")
+        h = self._norm_w(h, self.get_dense("model.norm.weight"), eps, norm_offset)
         if trace is not None:
             trace["final_norm"] = h.detach().clone()
 
         dense_head = self.get_dense("lm_head.weight")
         lm_head = self.get_layer("lm_head.weight")
         if dense_head is not None:
-            logits = torch.matmul(h, dense_head.to(device).t())
+            if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
+                self._dense_head_t_cache = (device, dense_head.to(device).t().contiguous())
+            logits = torch.matmul(h, self._dense_head_t_cache[1])
         elif lm_head is not None:
             logits = lm_head(h)
         elif dense_embed is not None:
-            logits = torch.matmul(h, dense_embed.to(device).t())
+            if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
+                self._dense_head_t_cache = (device, dense_embed.to(device).t().contiguous())
+            logits = torch.matmul(h, self._dense_head_t_cache[1])
         elif embed is not None:
             logits = embed(h)
         else:

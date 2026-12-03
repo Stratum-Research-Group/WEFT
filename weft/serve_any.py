@@ -393,9 +393,13 @@ class UniversalSubBitModel(nn.Module):
 
     def generate(self, input_ids: torch.Tensor, max_new_tokens: int = 16) -> torch.Tensor:
         curr_ids = input_ids.clone()
+        kv_cache = None
+        next_input = curr_ids
         for _ in range(max_new_tokens):
-            next_id = self.generate_step(curr_ids)
+            logits, kv_cache = self.forward(next_input, kv_cache=kv_cache)
+            next_id = torch.argmax(logits[:, -1, :], dim=-1, keepdim=True)
             curr_ids = torch.cat([curr_ids, next_id], dim=-1)
+            next_input = next_id
         return curr_ids
 
     def summary(self) -> Dict[str, Any]:

@@ -220,12 +220,14 @@ struct Container {
                 ++r_idx; // zero
                 for (int b = 0; b < 8; ++b) cb_i8[r_idx++ * 8 + b] = 2;
                 for (int b = 0; b < 7; ++b) cb_i8[r_idx++ * 8 + b] = -2;
+                bool is_u4 = e.has("u4_scales") && e.at("u4_scales").b;
+                size_t bs_cols = is_u4 ? (size_t)((ee->num_blocks + 1) / 2) : (size_t)ee->num_blocks;
                 auto rd_1bpw_shell = [&](const Json& q_info, const Json& bs_info, const Json& ss_info, const Json& sh_info) -> E8Shell {
                     E8Shell sh;
                     size_t nb_tot = (size_t)ee->out * ee->num_blocks;
                     int ng = (ee->num_blocks + 7) / 8;
                     std::vector<uint8_t> qp = rd_bytes(q_info, nb_tot);
-                    std::vector<uint8_t> bp = rd_bytes(bs_info, nb_tot);
+                    std::vector<uint8_t> bp = rd_bytes(bs_info, (size_t)ee->out * bs_cols);
                     std::vector<float> ss = rd_f16_vec(ss_info, (size_t)ee->out * ng);
                     sh.q_int8.resize(nb_tot * 8);
                     sh.block_scale.resize(nb_tot);
@@ -234,7 +236,14 @@ struct Container {
                             size_t idx = (size_t)r * ee->num_blocks + b;
                             uint8_t rid = qp[idx];
                             memcpy(&sh.q_int8[idx * 8], &cb_i8[(size_t)rid * 8], 8);
-                            sh.block_scale[idx] = ((float)bp[idx] / 255.0f) * ss[(size_t)r * ng + (b / 8)];
+                            float bs_norm;
+                            if (is_u4) {
+                                uint8_t byte_v = bp[(size_t)r * bs_cols + (b / 2)];
+                                bs_norm = (float)((byte_v >> ((b & 1) * 4)) & 0xF) / 15.0f;
+                            } else {
+                                bs_norm = (float)bp[idx] / 255.0f;
+                            }
+                            sh.block_scale[idx] = bs_norm * ss[(size_t)r * ng + (b / 8)];
                         }
                     }
                     sh.scale_h = rd_f16_vec(sh_info, (size_t)ee->out);

@@ -117,6 +117,7 @@ def convert_checkpoint(
     quantize_embeddings: bool = False,
     quantize_embeddings_int4: bool = False,
     u8_scales: bool = False,
+    u4_scales: bool = False,
     sensitivity_allocate: bool = False,
     quant_device: str = "auto",
     use_smoothquant: bool = False,
@@ -149,6 +150,7 @@ def convert_checkpoint(
         quantize_embeddings=quantize_embeddings,
         quantize_embeddings_int4=quantize_embeddings_int4,
         u8_scales=u8_scales,
+        u4_scales=u4_scales,
         sensitivity_allocate=sensitivity_allocate,
         quant_device=quant_device,
         use_smoothquant=use_smoothquant,
@@ -310,6 +312,7 @@ def main():
     convert_parser.add_argument("--quantize-embeddings", action="store_true", help="Row-quantize embeddings to int8")
     convert_parser.add_argument("--quantize-embeddings-int4", action="store_true", help="Row-quantize embeddings to packed int4")
     convert_parser.add_argument("--u8-scales", action="store_true", help="Compress block_scale to uint8 + fp16 superblock scale")
+    convert_parser.add_argument("--u4-scales", action="store_true", help="Compress E8 1BPW block_scale to 4-bit nibbles + fp16 superblock scale")
     convert_parser.add_argument("--sensitivity-allocate", action="store_true", help="Allocate extra shells to sensitive layers")
     convert_parser.add_argument("--quant-device", type=str, default="auto", help="Quantization device (auto, cpu, cuda)")
     convert_parser.add_argument("--use-smoothquant", action="store_true", help="Enable SmoothQuant activation-weight migration")
@@ -359,6 +362,7 @@ def main():
             quantize_embeddings=args.quantize_embeddings,
             quantize_embeddings_int4=args.quantize_embeddings_int4,
             u8_scales=args.u8_scales,
+            u4_scales=args.u4_scales,
             sensitivity_allocate=args.sensitivity_allocate,
             quant_device=args.quant_device,
             use_smoothquant=args.use_smoothquant,

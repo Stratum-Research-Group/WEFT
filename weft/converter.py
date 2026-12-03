@@ -259,6 +259,7 @@ def convert_model_to_weft(
     quantize_embeddings: bool = False,
     quantize_embeddings_int4: bool = False,
     u8_scales: bool = False,
+    u4_scales: bool = False,
 ) -> Tuple[WeftModelContainer, Optional[Dict[str, Any]]]:
     """
     Converts a state dict of linear projections into a native .weft binary file.
@@ -445,10 +446,10 @@ def convert_model_to_weft(
                         wc = weight[r0:r1].to("cuda")
                         bc = bias[r0:r1].to("cuda") if bias is not None else None
                         hc = h_diag.to("cuda") if h_diag is not None else None
-                        parts.append(quantize_linear_e8_1bpw(wc, bias=bc, hessian_diag=hc, num_shells=layer_shells).cpu())
+                        parts.append(quantize_linear_e8_1bpw(wc, bias=bc, hessian_diag=hc, num_shells=layer_shells, u4_scales=u4_scales).cpu())
                         del wc, bc, hc
                         torch.cuda.empty_cache()
-                    full_l = E8Codebook1BPWLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells)
+                    full_l = E8Codebook1BPWLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells, u4_scales=u4_scales)
                     full_l.root_idx.copy_(torch.cat([p.root_idx for p in parts], dim=0))
                     full_l.bs_u8.copy_(torch.cat([p.bs_u8 for p in parts], dim=0))
                     full_l.super_scale.copy_(torch.cat([p.super_scale for p in parts], dim=0))
@@ -464,7 +465,7 @@ def convert_model_to_weft(
                     e8_layer = full_l
                     check_reconstruction_norm(layer_name, weight, e8_layer)
                 else:
-                    e8_layer = quantize_linear_e8_1bpw(w_dev, bias=b_dev, hessian_diag=h_dev, num_shells=layer_shells)
+                    e8_layer = quantize_linear_e8_1bpw(w_dev, bias=b_dev, hessian_diag=h_dev, num_shells=layer_shells, u4_scales=u4_scales)
                     check_reconstruction_norm(layer_name, w_dev, e8_layer)
                 container.add_e8_1bpw_linear(layer_name, e8_layer)
                 if target_dev.type == "cuda":
@@ -487,12 +488,12 @@ def convert_model_to_weft(
                         xc = x_cal.to("cuda") if x_cal is not None else None
                         parts.append(
                             quantize_linear_e8_1bpw_ldlq(
-                                wc, X_calib=xc, bias=bc, num_shells=layer_shells, use_smoothquant=use_smoothquant, seed=0
+                                wc, X_calib=xc, bias=bc, num_shells=layer_shells, use_smoothquant=use_smoothquant, seed=0, u4_scales=u4_scales
                             ).cpu()
                         )
                         del wc, bc, xc
                         torch.cuda.empty_cache()
-                    full_b = E8Codebook1BPWLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells)
+                    full_b = E8Codebook1BPWLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells, u4_scales=u4_scales)
                     full_b.root_idx.copy_(torch.cat([p.base_1bpw.root_idx for p in parts], dim=0))
                     full_b.bs_u8.copy_(torch.cat([p.base_1bpw.bs_u8 for p in parts], dim=0))
                     full_b.super_scale.copy_(torch.cat([p.base_1bpw.super_scale for p in parts], dim=0))
@@ -519,6 +520,7 @@ def convert_model_to_weft(
                         bias=b_dev,
                         num_shells=layer_shells,
                         use_smoothquant=use_smoothquant,
+                        u4_scales=u4_scales,
                     )
                     if x_cal is not None and x_cal.shape[0] >= 64:
                         e8_layer = refit_polytope_scales_adamw(e8_layer, w_dev, x_cal.to(target_dev), steps=20)

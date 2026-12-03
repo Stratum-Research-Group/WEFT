@@ -228,6 +228,7 @@ class WeftModelContainer:
             "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
             "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
             "extra_shells": extra_shells,
+            "u4_scales": bool(getattr(layer, "u4_scales", False)),
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
         if u8_scales:
@@ -429,6 +430,7 @@ class WeftModelContainer:
             "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
             "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
             "extra_shells": extra_shells,
+            "u4_scales": bool(getattr(layer, "u4_scales", False)),
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
         if u8_scales:
@@ -620,6 +622,7 @@ class WeftModelContainer:
             "scale_h": layer.scale_h.detach().cpu().numpy().astype(np.float16),
             "scale_g": layer.scale_g.detach().cpu().numpy().astype(np.float16),
             "extra_shells": extra_shells,
+            "u4_scales": bool(getattr(layer, "u4_scales", False)),
             "bias": layer.bias.detach().cpu().numpy().astype(np.float16) if layer.bias is not None else None,
         }
 
@@ -631,11 +634,13 @@ class WeftModelContainer:
         if d.get("kind") == "e8_1bpw_incoherent":
             return self.get_incoherent_e8_1bpw_linear(name)
         num_shells = int(d.get("num_shells", 1))
+        u4_scales = bool(d.get("u4_scales", False))
         layer = E8Codebook1BPWLinear(
             in_features=d["in_features"],
             out_features=d["out_features"],
             bias=d["bias"] is not None,
             num_shells=num_shells,
+            u4_scales=u4_scales,
         )
         layer.root_idx.copy_(torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
         layer.bs_u8.copy_(torch.from_numpy(np.ascontiguousarray(d["block_scale"])))
@@ -666,11 +671,13 @@ class WeftModelContainer:
 
         d = self.e8_layers[name]
         num_shells = int(d.get("num_shells", 1))
+        u4_scales = bool(d.get("u4_scales", False))
         base = E8Codebook1BPWLinear(
             in_features=d["in_features"],
             out_features=d["out_features"],
             bias=d["bias"] is not None,
             num_shells=num_shells,
+            u4_scales=u4_scales,
         )
         base.root_idx.copy_(torch.from_numpy(np.ascontiguousarray(d["q_int8"])))
         base.bs_u8.copy_(torch.from_numpy(np.ascontiguousarray(d["block_scale"])))
@@ -847,6 +854,7 @@ class WeftModelContainer:
                 "num_blocks": edata["num_blocks"],
                 "num_shells": edata.get("num_shells", 1),
                 "packed_int4": bool(edata.get("packed_int4", False)),
+                "u4_scales": bool(edata.get("u4_scales", False)),
                 "q_shape": edata.get("q_shape", [edata["out_features"], edata["num_blocks"], 8]),
                 "has_bias": edata["bias"] is not None,
                 "buffers": {},
@@ -1002,6 +1010,46 @@ class WeftModelContainer:
 
         container = cls(metadata=metadata)
 
+        # Parallel zlib decompression across all compressed buffers (releases GIL)
+        comp_tasks: list[tuple[int, int]] = []
+        for entry in table:
+            if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
+                for info in entry.get("buffers", {}).values():
+                    if info.get("compressed"):
+                        comp_tasks.append((info["offset"], info["length"]))
+                for sh in entry.get("extra_shells", []):
+                    for info in sh.values():
+                        if info.get("compressed"):
+                            comp_tasks.append((info["offset"], info["length"]))
+            elif entry.get("kind") != "dense":
+                for p_info in entry.get("paths", []):
+                    for key in ("U", "S", "V"):
+                        info = p_info.get(key)
+                        if info and info.get("compressed"):
+                            comp_tasks.append((info["offset"], info["length"]))
+
+        decompressed_cache: dict[tuple[int, int], bytes] = {}
+        if comp_tasks:
+            from concurrent.futures import ThreadPoolExecutor
+            import os
+
+            max_w = min(8, os.cpu_count() or 4, len(comp_tasks))
+            if max_w > 1:
+                def _decomp(span: tuple[int, int]) -> tuple[tuple[int, int], bytes]:
+                    off, ln = span
+                    return span, zlib.decompress(raw_payload[off: off + ln])
+
+                with ThreadPoolExecutor(max_workers=max_w) as pool:
+                    for span, raw_b in pool.map(_decomp, comp_tasks):
+                        decompressed_cache[span] = raw_b
+
+        def _get_chunk(info: dict) -> bytes:
+            span = (info["offset"], info["length"])
+            if span in decompressed_cache:
+                return decompressed_cache[span]
+            chunk = raw_payload[span[0]: span[0] + span[1]]
+            return zlib.decompress(chunk) if info.get("compressed") else chunk
+
         for entry in table:
             name = entry["name"]
             if entry.get("kind") == "dense":
@@ -1011,17 +1059,13 @@ class WeftModelContainer:
             if entry.get("kind") in ("e8_polytope", "e8_incoherent", "leech24_polytope", "leech24_incoherent", "e8_1bpw", "e8_1bpw_incoherent"):
                 bufs = {}
                 for key, info in entry["buffers"].items():
-                    chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
-                    if info.get("compressed"):
-                        chunk = zlib.decompress(chunk)
+                    chunk = _get_chunk(info)
                     bufs[key] = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
                 extra_shells = []
                 for sh in entry.get("extra_shells", []):
                     sh_bufs = {}
                     for skey, info in sh.items():
-                        chunk = raw_payload[info["offset"]: info["offset"] + info["length"]]
-                        if info.get("compressed"):
-                            chunk = zlib.decompress(chunk)
+                        chunk = _get_chunk(info)
                         sh_bufs[skey] = np.frombuffer(chunk, dtype=np.dtype(info["dtype"])).reshape(info["shape"]).copy()
                     extra_shells.append(sh_bufs)
                 bias_data = None
@@ -1036,6 +1080,7 @@ class WeftModelContainer:
                     "num_blocks": entry["num_blocks"],
                     "num_shells": entry.get("num_shells", 1),
                     "packed_int4": bool(entry.get("packed_int4", False)),
+                    "u4_scales": bool(entry.get("u4_scales", False)),
                     "q_shape": entry.get("q_shape", [entry["out_features"], entry["num_blocks"], 8]),
                     **bufs,
                     "extra_shells": extra_shells,

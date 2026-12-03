@@ -69,9 +69,9 @@ def test_cpp_weft_model_loader_runs_e8_packed4_transformer_exact(tmp_path, cpp_m
 
 def test_cpp_weft_model_loader_runs_e8_1bpw_and_incoherent_zlib_exact(tmp_path, cpp_model_exe):
     sd, cfg = _build_tiny_llama_state_dict()
-    for mode in ("e8_1bpw", "e8_1bpw_ldlq"):
-        weft_path = str(tmp_path / f"tiny_{mode}_cpp.weft")
-        convert_model_to_weft(sd, cfg, weft_path, quant_mode=mode, num_shells=2, compress_entropy=True)
+    for mode, u4 in (("e8_1bpw", False), ("e8_1bpw_ldlq", False), ("e8_1bpw_ldlq", True)):
+        weft_path = str(tmp_path / f"tiny_{mode}_u4{int(u4)}_cpp.weft")
+        convert_model_to_weft(sd, cfg, weft_path, quant_mode=mode, num_shells=2, u4_scales=u4, compress_entropy=True)
         py_model = UniversalSubBitModel([weft_path])
         with torch.no_grad():
             py_logits, _ = py_model.forward(torch.tensor([[1, 5, 17, 42, 9]]))

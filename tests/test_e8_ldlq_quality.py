@@ -539,3 +539,44 @@ def test_cli_eval_and_eval_fidelity_e8(tmp_path, capsys):
     report = evaluate_model_health(str(tmp_path))
     assert report["all_layers_numerically_stable"] is True
     assert report["evaluated_sample_count"] >= 1
+
+
+def test_e8_1bpw_u4_scales_roundtrip_and_cuda(tmp_path):
+    import pytest
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(89)
+    model = torch.nn.Sequential(torch.nn.Linear(64, 32))
+    p = tmp_path / "e8_1bpw_u4.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(p),
+        quant_mode="e8_1bpw_ldlq",
+        num_shells=2,
+        u4_scales=True,
+        compress_entropy=True,
+    )
+    c = WeftModelContainer.load(str(p))
+    assert c.e8_layers["0"]["u4_scales"] is True
+    layer = c.get_e8_linear("0").eval()
+    assert layer.base_1bpw.u4_scales is True
+    assert layer.base_1bpw.bs_u8.shape[1] == (layer.base_1bpw.num_blocks + 1) // 2
+    assert layer.bits_per_weight() < 5.0
+
+    x = torch.randn(4, 64)
+    with torch.no_grad():
+        y_cpu = layer(x)
+    assert y_cpu.shape == (4, 32)
+    assert torch.isfinite(y_cpu).all()
+
+    if torch.cuda.is_available():
+        layer_cuda = layer.to("cuda")
+        for b in (1, 4):
+            xc = torch.randn(b, 64, device="cuda")
+            with torch.no_grad():
+                y_tri = layer_cuda(xc)
+                w_rec = layer_cuda.reconstruct_weight()
+                y_ref = torch.nn.functional.linear(xc, w_rec, layer_cuda.base_1bpw.bias)
+            torch.testing.assert_close(y_tri, y_ref, atol=1e-2, rtol=1e-2)

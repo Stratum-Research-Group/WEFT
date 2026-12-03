@@ -32,15 +32,16 @@ CPP_MODEL_HARNESS = textwrap.dedent(r'''
 ''')
 
 
-def test_cpp_weft_model_loader_runs_e8_packed4_transformer_exact(tmp_path):
+@pytest.fixture(scope="module")
+def cpp_model_exe(tmp_path_factory):
     gxx = shutil.which("g++")
     if gxx is None:
         pytest.skip("g++ not available")
-
-    src = tmp_path / "cpp_e8_fwd.cpp"
+    tmp_dir = tmp_path_factory.mktemp("cpp_e8_bin")
+    src = tmp_dir / "cpp_e8_fwd.cpp"
     src.write_text(CPP_MODEL_HARNESS)
-    exe = tmp_path / "cpp_e8_fwd"
-    flags = ["-std=c++20", "-O2", "-I."]
+    exe = tmp_dir / "cpp_e8_fwd"
+    flags = ["-std=c++20", "-O1", "-I."]
     try:
         if "avx512f" in open("/proc/cpuinfo").read():
             flags.extend(["-mavx512f", "-mf16c"])
@@ -48,7 +49,10 @@ def test_cpp_weft_model_loader_runs_e8_packed4_transformer_exact(tmp_path):
         pass
     r = subprocess.run([gxx, *flags, str(src), "-o", str(exe)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+    return str(exe)
 
+
+def test_cpp_weft_model_loader_runs_e8_packed4_transformer_exact(tmp_path, cpp_model_exe):
     sd, cfg = _build_tiny_llama_state_dict()
     # Save packed int4 2-shell E8 container to exercise both Item 2 and Item 4 in C++!
     weft_path = str(tmp_path / "tiny_e8_cpp.weft")
@@ -58,28 +62,12 @@ def test_cpp_weft_model_loader_runs_e8_packed4_transformer_exact(tmp_path):
     with torch.no_grad():
         py_logits, _ = py_model.forward(torch.tensor([[1, 5, 17, 42, 9]]))
         py_last = py_logits[0, -1, :].numpy()
-    res = subprocess.run([str(exe), weft_path], capture_output=True, text=True, check=True)
+    res = subprocess.run([cpp_model_exe, weft_path], capture_output=True, text=True, check=True)
     cpp_last = np.fromstring(res.stdout.strip(), sep=" ", dtype=np.float32)
     np.testing.assert_allclose(cpp_last, py_last, atol=1e-2, rtol=1e-2)
 
 
-def test_cpp_weft_model_loader_runs_e8_1bpw_and_incoherent_zlib_exact(tmp_path):
-    gxx = shutil.which("g++")
-    if gxx is None:
-        pytest.skip("g++ not available")
-
-    src = tmp_path / "cpp_e8_1bpw_fwd.cpp"
-    src.write_text(CPP_MODEL_HARNESS)
-    exe = tmp_path / "cpp_e8_1bpw_fwd"
-    flags = ["-std=c++20", "-O2", "-I."]
-    try:
-        if "avx512f" in open("/proc/cpuinfo").read():
-            flags.extend(["-mavx512f", "-mf16c"])
-    except OSError:
-        pass
-    r = subprocess.run([gxx, *flags, str(src), "-o", str(exe)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-
+def test_cpp_weft_model_loader_runs_e8_1bpw_and_incoherent_zlib_exact(tmp_path, cpp_model_exe):
     sd, cfg = _build_tiny_llama_state_dict()
     for mode in ("e8_1bpw", "e8_1bpw_ldlq"):
         weft_path = str(tmp_path / f"tiny_{mode}_cpp.weft")
@@ -88,28 +76,12 @@ def test_cpp_weft_model_loader_runs_e8_1bpw_and_incoherent_zlib_exact(tmp_path):
         with torch.no_grad():
             py_logits, _ = py_model.forward(torch.tensor([[1, 5, 17, 42, 9]]))
             py_last = py_logits[0, -1, :].numpy()
-        res = subprocess.run([str(exe), weft_path], capture_output=True, text=True, check=True)
+        res = subprocess.run([cpp_model_exe, weft_path], capture_output=True, text=True, check=True)
         cpp_last = np.fromstring(res.stdout.strip(), sep=" ", dtype=np.float32)
         np.testing.assert_allclose(cpp_last, py_last, atol=2e-2, rtol=2e-2)
 
 
-def test_cpp_weft_model_loader_runs_subbit_zlib_leech24_and_int4_embed_exact(tmp_path):
-    gxx = shutil.which("g++")
-    if gxx is None:
-        pytest.skip("g++ not available")
-
-    src = tmp_path / "cpp_subbit_l24.cpp"
-    src.write_text(CPP_MODEL_HARNESS)
-    exe = tmp_path / "cpp_subbit_l24"
-    flags = ["-std=c++20", "-O2", "-I."]
-    try:
-        if "avx512f" in open("/proc/cpuinfo").read():
-            flags.extend(["-mavx512f", "-mf16c"])
-    except OSError:
-        pass
-    r = subprocess.run([gxx, *flags, str(src), "-o", str(exe)], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-
+def test_cpp_weft_model_loader_runs_subbit_zlib_leech24_and_int4_embed_exact(tmp_path, cpp_model_exe):
     sd, cfg = _build_tiny_llama_state_dict()
     for mode in ("subbit", "leech24_incoherent"):
         weft_path = str(tmp_path / f"tiny_{mode}_cpp.weft")
@@ -127,6 +99,6 @@ def test_cpp_weft_model_loader_runs_subbit_zlib_leech24_and_int4_embed_exact(tmp
         with torch.no_grad():
             py_logits, _ = py_model.forward(torch.tensor([[1, 5, 17, 42, 9]]))
             py_last = py_logits[0, -1, :].numpy()
-        res = subprocess.run([str(exe), weft_path], capture_output=True, text=True, check=True)
+        res = subprocess.run([cpp_model_exe, weft_path], capture_output=True, text=True, check=True)
         cpp_last = np.fromstring(res.stdout.strip(), sep=" ", dtype=np.float32)
         np.testing.assert_allclose(cpp_last, py_last, atol=2e-2, rtol=2e-2)

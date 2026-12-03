@@ -53,7 +53,18 @@ inline LoadedModel load_weft_model(const std::string& path, int max_layers = 0, 
     if (!c.dense.count("model.embed_tokens.weight")) throw std::runtime_error("model.embed_tokens.weight is not stored dense; reconvert with the dense-embedding converter");
     const auto es = c.dense_shape("model.embed_tokens.weight");
     k.vocab = (int)es[0]; k.hidden = (int)jnum(cfg, "hidden_size", (double)es[1]);
-    lm.model.embed = c.dense_f32("model.embed_tokens.weight");
+    if (c.dense.count("model.embed_tokens.weight.__i4scale__")) {
+        const auto& ed = c.dense.at("model.embed_tokens.weight");
+        lm.model.embed_i4.assign(ed.ptr, ed.ptr + ed.len);
+        lm.model.embed_scales = c.dense_f32("model.embed_tokens.weight.__i4scale__");
+    } else if (c.dense.count("model.embed_tokens.weight.__i8scale__")) {
+        const auto& ed = c.dense.at("model.embed_tokens.weight");
+        lm.model.embed_i8.resize(ed.len);
+        memcpy(lm.model.embed_i8.data(), ed.ptr, ed.len);
+        lm.model.embed_scales = c.dense_f32("model.embed_tokens.weight.__i8scale__");
+    } else {
+        lm.model.embed = c.dense_f32("model.embed_tokens.weight");
+    }
     double heads = jnum(cfg, "num_attention_heads", 0), kvh = jnum(cfg, "num_key_value_heads", heads);
     double hd = jnum(cfg, "head_dim", heads ? (double)k.hidden / heads : 0);
     auto q0_sub = find_sub("model.layers.0.self_attn.q_proj.weight"), k0_sub = find_sub("model.layers.0.self_attn.k_proj.weight");

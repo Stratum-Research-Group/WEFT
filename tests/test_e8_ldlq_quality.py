@@ -412,3 +412,29 @@ def test_triton_e8_packed_u8_scales_cuda(tmp_path):
     assert packed.bs_u8 is not None and packed.block_scale is None
     with torch.no_grad():
         torch.testing.assert_close(packed(x), unpacked(x), atol=1e-2, rtol=1e-2)
+
+
+def test_triton_leech24_and_fwht_cuda():
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.incoherence_rotation import apply_incoherence_transform, fwht, make_rademacher_signs
+    from weft.leech_polytope import quantize_linear_leech24
+
+    torch.manual_seed(67)
+    x = torch.randn(4, 48, device="cuda")
+    signs = make_rademacher_signs(48, seed=3, device="cuda")
+    with torch.no_grad():
+        y_tri = apply_incoherence_transform(x, signs, block_dim=16)
+        y_ref = fwht(x * signs, block_dim=16)
+    torch.testing.assert_close(y_tri, y_ref, atol=1e-4, rtol=1e-4)
+
+    W = torch.randn(16, 48, device="cuda")
+    b = torch.randn(16, device="cuda")
+    l24 = quantize_linear_leech24(W, bias=b, num_shells=2, pack_int4=True).eval()
+    with torch.no_grad():
+        y24_ref = l24(x)
+        l24.pack_to_int4_buffers()
+        y24_tri = l24(x)
+    torch.testing.assert_close(y24_tri, y24_ref, atol=1e-3, rtol=1e-3)

@@ -116,7 +116,13 @@ inline std::vector<uint8_t> zlib_decompress_buf(const uint8_t* src, size_t src_l
     throw std::runtime_error("zlib uncompress buffer exhausted");
 }
 
-struct DenseEntry { std::string dtype; std::vector<int64_t> shape; const uint8_t* ptr; size_t len; };
+struct DenseEntry {
+    std::string dtype;
+    std::vector<int64_t> shape;
+    const uint8_t* ptr = nullptr;
+    size_t len = 0;
+    std::shared_ptr<std::vector<uint8_t>> owned;
+};
 struct PathEntry { std::vector<uint32_t> u, v; std::vector<float> h, l, g; };
 struct SubbitEntry { int in = 0, out = 0, rank = 0, words = 0; std::vector<PathEntry> paths; std::vector<float> bias; };
 struct E8Shell { std::vector<int8_t> q_int8; std::vector<float> block_scale, scale_h; };
@@ -179,8 +185,14 @@ struct Container {
             const std::string name = e.at("name").s;
             if (e.has("kind") && e.at("kind").s == "dense") {
                 DenseEntry d; d.dtype = e.at("dtype").s; for (auto& x : e.at("shape").a) d.shape.push_back((int64_t)x.n);
-                size_t o = (size_t)e.at("offset").n; d.len = (size_t)e.at("length").n;
-                d.ptr = need(payload, plen, o, d.len, name.c_str()); dense[name] = d; continue;
+                if (e.has("compressed") && e.at("compressed").b) {
+                    auto raw = std::make_shared<std::vector<uint8_t>>(rd_bytes(e));
+                    d.owned = raw; d.ptr = raw->data(); d.len = raw->size();
+                } else {
+                    size_t o = (size_t)e.at("offset").n; d.len = (size_t)e.at("length").n;
+                    d.ptr = need(payload, plen, o, d.len, name.c_str());
+                }
+                dense[name] = std::move(d); continue;
             }
             const std::string kind = e.has("kind") ? e.at("kind").s : "";
             if (kind == "e8_1bpw" || kind == "e8_1bpw_incoherent") {
@@ -396,9 +408,7 @@ struct Container {
                 pe.g = rd_f16_vec(pi.at("scale_g"), (size_t)s->in);
                 s->paths.push_back(std::move(pe));
             }
-            if (e.at("has_bias").b) { const Json& bi = e.at("bias_info"); size_t o = (size_t)bi.at("offset").n;
-                const uint8_t* q = need(payload, plen, o, (size_t)s->out * 2, "bias"); s->bias.resize(s->out);
-                for (int i = 0; i < s->out; ++i) { uint16_t h; memcpy(&h, q + 2 * i, 2); s->bias[i] = half_to_float(h); } }
+            if (e.at("has_bias").b) { s->bias = rd_f16_vec(e.at("bias_info"), (size_t)s->out); }
             subbit[name] = s;
         }
     }

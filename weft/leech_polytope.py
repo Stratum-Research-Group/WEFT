@@ -150,6 +150,23 @@ class Leech24PolytopeLinear(nn.Module):
         else:
             self.register_parameter("bias", None)
 
+    def pack_to_int4_buffers(self) -> None:
+        """Packs leech_points into uint8 nibble buffers and frees unpacked float16 buffers."""
+        if self.leech_points is not None:
+            pts_i8 = torch.clamp(torch.round(self.leech_points.float() * 2.0), -8.0, 7.0).to(torch.int8).reshape(-1)
+            lo = pts_i8[0::2].to(torch.uint8) & 0x0F
+            hi = (pts_i8[1::2].to(torch.uint8) & 0x0F) << 4
+            self.register_buffer("packed_leech_points", (lo | hi).to(torch.uint8))
+            self.register_buffer("leech_points", None)
+        for idx, buf_name in enumerate(self.extra_leech_points):
+            eq = getattr(self, buf_name)
+            if eq is not None:
+                pts_i8 = torch.clamp(torch.round(eq.float() * 2.0), -8.0, 7.0).to(torch.int8).reshape(-1)
+                lo = pts_i8[0::2].to(torch.uint8) & 0x0F
+                hi = (pts_i8[1::2].to(torch.uint8) & 0x0F) << 4
+                self.register_buffer(self.extra_packed_leech_points[idx], (lo | hi).to(torch.uint8))
+                self.register_buffer(buf_name, None)
+
     def _get_shell_points(self, idx: Optional[int] = None) -> torch.Tensor:
         from weft.e8_polytope import _unpack_int4_nibbles_torch
 
@@ -189,6 +206,51 @@ class Leech24PolytopeLinear(nn.Module):
         return w * self.scale_g.unsqueeze(0)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if (
+            not torch.is_grad_enabled()
+            and x.device.type == "cuda"
+            and x.ndim == 2
+            and x.shape[0] >= 1
+            and self.packed_leech_points is not None
+        ):
+            y_triton = _try_triton_leech24_packed_gemm(
+                x,
+                self.packed_leech_points,
+                self.block_scale if self.bs_u8 is None else self.bs_u8,
+                self.scale_h,
+                self.scale_g,
+                self.bias,
+                self.out_features,
+                self.in_features,
+                self.num_blocks,
+                super_scale=self.super_scale,
+            )
+            if y_triton is not None:
+                for idx in range(len(self.extra_packed_leech_points)):
+                    ep = getattr(self, self.extra_packed_leech_points[idx])
+                    if ep is None:
+                        y_triton = None
+                        break
+                    ebs = getattr(self, self.extra_bs_u8[idx])
+                    ess = getattr(self, self.extra_super_scale[idx])
+                    y_ex = _try_triton_leech24_packed_gemm(
+                        x,
+                        ep,
+                        self.extra_block_scale[idx] if ebs is None else ebs,
+                        self.extra_scale_h[idx],
+                        self.scale_g,
+                        None,
+                        self.out_features,
+                        self.in_features,
+                        self.num_blocks,
+                        super_scale=ess,
+                    )
+                    if y_ex is None:
+                        y_triton = None
+                        break
+                    y_triton = y_triton + y_ex
+                if y_triton is not None:
+                    return y_triton
         if (
             self.num_shells == 1
             and not torch.is_grad_enabled()
@@ -371,3 +433,86 @@ def quantize_linear_leech24_incoherent(
         w_rot, bias=bias, hessian_diag=h_rot, lattice_gain=lattice_gain, num_shells=num_shells, pack_int4=pack_int4
     )
     return IncoherentLeech24Linear(base_l24, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq)
+
+
+def _try_triton_leech24_packed_gemm(
+    x: torch.Tensor,
+    packed_u8: torch.Tensor,
+    block_scale: torch.Tensor,
+    scale_h: torch.Tensor,
+    scale_g: torch.Tensor,
+    bias: Optional[torch.Tensor],
+    out_features: int,
+    in_features: int,
+    num_blocks: int,
+    super_scale: Optional[torch.Tensor] = None,
+) -> Optional[torch.Tensor]:
+    """Fused Triton int4-nibble Leech-24 tiled GEMM kernel."""
+    try:
+        import triton
+        import triton.language as tl
+    except Exception:
+        return None
+    if not hasattr(_try_triton_leech24_packed_gemm, "_kernel_fp"):
+        @triton.jit
+        def _l24_packed_fp_kernel(
+            x_ptr, p_ptr, bs_ptr, sh_ptr, sg_ptr, out_ptr,
+            B, M, K_in, num_blocks,
+            BLOCK_B: tl.constexpr,
+        ):
+            b_blk = tl.program_id(0)
+            row = tl.program_id(1)
+            if row >= M:
+                return
+            b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+            b_mask = b_offs < B
+            acc = tl.zeros((BLOCK_B,), dtype=tl.float32)
+            for blk in range(0, num_blocks):
+                bs = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32)
+                p_base = row * (num_blocks * 12) + blk * 12
+                k_base = blk * 24
+                for b_idx in range(12):
+                    byte_val = tl.load(p_ptr + p_base + b_idx).to(tl.int32)
+                    lo = ((byte_val & 0x0F) << 28) >> 28
+                    hi = (((byte_val >> 4) & 0x0F) << 28) >> 28
+                    k0 = k_base + 2 * b_idx
+                    k1 = k0 + 1
+                    if k0 < K_in:
+                        xv0 = tl.load(x_ptr + b_offs * K_in + k0, mask=b_mask, other=0.0).to(tl.float32)
+                        sg0 = tl.load(sg_ptr + k0).to(tl.float32)
+                        acc += (xv0 * sg0) * (lo.to(tl.float32) * 0.5 * bs)
+                    if k1 < K_in:
+                        xv1 = tl.load(x_ptr + b_offs * K_in + k1, mask=b_mask, other=0.0).to(tl.float32)
+                        sg1 = tl.load(sg_ptr + k1).to(tl.float32)
+                        acc += (xv1 * sg1) * (hi.to(tl.float32) * 0.5 * bs)
+            acc = acc * tl.load(sh_ptr + row).to(tl.float32)
+            tl.store(out_ptr + b_offs * M + row, acc, mask=b_mask)
+
+        _try_triton_leech24_packed_gemm._kernel_fp = _l24_packed_fp_kernel
+
+    if super_scale is not None:
+        from weft.e8_polytope import dequantize_block_scales_u8
+
+        bs_fp = dequantize_block_scales_u8(block_scale, super_scale).to(x.device)
+    else:
+        bs_fp = block_scale
+    batch = int(x.shape[0])
+    BLOCK_B = 16
+    y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
+    grid = (triton.cdiv(batch, BLOCK_B), out_features)
+    _try_triton_leech24_packed_gemm._kernel_fp[grid](
+        x.contiguous(),
+        packed_u8.contiguous(),
+        bs_fp.reshape(out_features, num_blocks).contiguous(),
+        scale_h.contiguous(),
+        scale_g.contiguous(),
+        y,
+        batch,
+        out_features,
+        in_features,
+        num_blocks,
+        BLOCK_B=BLOCK_B,
+    )
+    if bias is not None:
+        y = y + bias.float().unsqueeze(0)
+    return y.to(x.dtype)

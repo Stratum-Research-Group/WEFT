@@ -74,10 +74,26 @@ struct LayerWeights {
 
 struct Model {
     Config cfg;
-    std::vector<float> embed;      // [vocab, hidden]
+    std::vector<float> embed;          // [vocab, hidden] when dense float16/32
+    std::vector<uint8_t> embed_i4;     // packed int4 [vocab * hidden / 2]
+    std::vector<int8_t> embed_i8;      // packed int8 [vocab * hidden]
+    std::vector<float> embed_scales;   // [vocab] per-row scale for embed_i4/embed_i8
     std::vector<LayerWeights> layers;
-    std::vector<float> final_norm; // empty = absent
-    std::unique_ptr<Linear> lm_head;  // null = tied to embed
+    std::vector<float> final_norm;     // empty = absent
+    std::unique_ptr<Linear> lm_head;   // null = tied to embed
+
+    inline float embed_at(int row, int col) const {
+        const int H = cfg.hidden;
+        if (!embed.empty()) return embed[(size_t)row * H + col];
+        if (!embed_i4.empty()) {
+            size_t idx = (size_t)row * H + col;
+            uint8_t byte = embed_i4[idx / 2];
+            int8_t q = (idx % 2 == 0) ? (int8_t)(byte & 0x0Fu) : (int8_t)((byte >> 4) & 0x0Fu);
+            if (q >= 8) q -= 16;
+            return (float)q * embed_scales[(size_t)row];
+        }
+        return (float)embed_i8[(size_t)row * H + col] * embed_scales[(size_t)row];
+    }
 };
 
 struct KVCache {  // per layer: rows of kv_heads*head_dim floats, one row per cached position
@@ -133,7 +149,7 @@ inline Matrix forward(const Model& m, const std::vector<int>& ids, KVCache& cach
     Matrix h((size_t)n * H);
     for (int t = 0; t < n; ++t) {
         if (ids[t] < 0 || ids[t] >= c.vocab) throw std::runtime_error("token id out of range");
-        for (int i = 0; i < H; ++i) h[(size_t)t * H + i] = m.embed[(size_t)ids[t] * H + i] * (float)c.embed_scale;
+        for (int i = 0; i < H; ++i) h[(size_t)t * H + i] = m.embed_at(ids[t], i) * (float)c.embed_scale;
     }
     if (dump) dump("embed", h, n, H);
 
@@ -210,8 +226,14 @@ inline Matrix forward(const Model& m, const std::vector<int>& ids, KVCache& cach
     for (int t = 0; t < n; ++t) {
         if (m.lm_head) m.lm_head->gemv(&fn[(size_t)t * H], &logits[(size_t)t * c.vocab]);
         else for (int vv = 0; vv < c.vocab; ++vv) {
-            const float* row = &m.embed[(size_t)vv * H]; const float* x = &fn[(size_t)t * H];
-            float s = 0; for (int i = 0; i < H; ++i) s += row[i] * x[i];
+            const float* x = &fn[(size_t)t * H];
+            float s = 0;
+            if (!m.embed.empty()) {
+                const float* row = &m.embed[(size_t)vv * H];
+                for (int i = 0; i < H; ++i) s += row[i] * x[i];
+            } else {
+                for (int i = 0; i < H; ++i) s += m.embed_at(vv, i) * x[i];
+            }
             logits[(size_t)t * c.vocab + vv] = s;
         }
     }

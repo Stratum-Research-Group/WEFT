@@ -9,8 +9,11 @@
 #include <cstring>
 #include <map>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <netinet/in.h>
 #include <unistd.h>
+#include <cerrno>
+#include <charconv>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -233,6 +236,27 @@ int main(int argc, char* argv[]) {
         int client_socket = accept(server_fd, nullptr, nullptr);
         if (client_socket < 0) break;
 
+        struct timeval tv{};
+        tv.tv_sec = 30;
+        tv.tv_usec = 0;
+        setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        setsockopt(client_socket, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+        auto send_all = [](int fd, const char* data, size_t len) -> bool {
+            size_t sent = 0;
+            while (sent < len) {
+                ssize_t n = send(fd, data + sent, len - sent, 0);
+                if (n < 0) {
+                    if (errno == EINTR) continue;
+                    return false;
+                }
+                if (n == 0) return false;
+                sent += static_cast<size_t>(n);
+            }
+            return true;
+        };
+        (void)send_all;
+
         std::string request = "";
         char buffer[4096];
         // Read full HTTP headers and potential body
@@ -250,9 +274,15 @@ int main(int argc, char* argv[]) {
                 if (cl_pos == std::string::npos) cl_pos = request.find("content-length: ");
                 if (cl_pos != std::string::npos) {
                     size_t cl_end = request.find("\r\n", cl_pos);
-                    int cl = std::stoi(request.substr(cl_pos + 16, cl_end - (cl_pos + 16)));
+                    if (cl_end == std::string::npos) break;
+                    long long cl = -1;
+                    const char* cl_s = request.data() + cl_pos + 16;
+                    const char* cl_e = request.data() + cl_end;
+                    while (cl_s < cl_e && (*cl_s == ' ' || *cl_s == '\t')) ++cl_s;
+                    auto [ptr, ec] = std::from_chars(cl_s, cl_e, cl);
+                    if (ec != std::errc() || cl < 0 || cl > (64LL * 1024LL * 1024LL)) break;
                     size_t body_len = request.size() - (header_end + 4);
-                    if (body_len >= (size_t)cl) break;
+                    if (body_len >= static_cast<size_t>(cl)) break;
                 } else {
                     break;
                 }
@@ -262,7 +292,7 @@ int main(int argc, char* argv[]) {
         if (request.find("GET /health") != std::string::npos) {
             std::string body = "{\"status\":\"healthy\",\"server\":\"weft-native-cpp\",\"avx512\":true,\"loaded_adapters\":" + std::to_string(loaded_adapters.size()) + "}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("GET /v1/adapters") != std::string::npos) {
             std::string body = "{\"object\":\"list\",\"data\":[";

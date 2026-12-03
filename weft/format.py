@@ -41,6 +41,181 @@ import torch
 import torch.nn as nn
 from typing import Dict, List, Optional, Tuple, Union, Any
 
+try:
+    import triton
+    import triton.language as tl
+    _HAS_TRITON = True
+except Exception:
+    triton = None
+    tl = None
+    _HAS_TRITON = False
+
+
+def _try_triton_subbit_forward(
+    x_2d: torch.Tensor,
+    u_packed: nn.ParameterList,
+    v_packed: nn.ParameterList,
+    scale_h: nn.ParameterList,
+    scale_l: nn.ParameterList,
+    scale_g: nn.ParameterList,
+    bias: Optional[torch.Tensor],
+    out_features: int,
+    in_features: int,
+    rank: int,
+    num_paths: int,
+) -> Optional[torch.Tensor]:
+    if not (_HAS_TRITON and x_2d.is_cuda):
+        return None
+    if not hasattr(_try_triton_subbit_forward, "_v_gemv"):
+        @triton.jit
+        def _subbit_v_gemv_kernel(
+            x_ptr, g_ptr, v_ptr, l_ptr, z_ptr,
+            K_in, R, W, SPLIT_K: tl.constexpr, BLOCK_K: tl.constexpr,
+        ):
+            w_idx = tl.program_id(0)
+            sk = tl.program_id(1)
+            bits = tl.arange(0, 32)
+            r_offs = w_idx * 32 + bits
+            r_mask = r_offs < R
+            l_val = tl.load(l_ptr + r_offs, mask=r_mask, other=0.0).to(tl.float32)
+            chunk = tl.cdiv(K_in, SPLIT_K)
+            k_start = sk * chunk
+            k_end = tl.minimum(k_start + chunk, K_in)
+            acc = tl.zeros((32,), dtype=tl.float32)
+            for k_base in range(k_start, k_end, BLOCK_K):
+                k_offs = k_base + tl.arange(0, BLOCK_K)
+                k_mask = k_offs < k_end
+                xv = tl.load(x_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                gv = tl.load(g_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                xg = xv * gv
+                vw = tl.load(v_ptr + k_offs * W + w_idx, mask=k_mask, other=0).to(tl.int32)
+                ubits = ((vw[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0
+                acc += tl.sum(xg[:, None] * ubits, axis=0)
+            tl.atomic_add(z_ptr + r_offs, acc * l_val, mask=r_mask)
+
+        @triton.jit
+        def _subbit_u_gemv_kernel(
+            z_ptr, u_ptr, h_ptr, out_ptr,
+            M, R, W, ACCUMULATE: tl.constexpr, BLOCK_M: tl.constexpr,
+        ):
+            m_blk = tl.program_id(0)
+            m_offs = m_blk * BLOCK_M + tl.arange(0, BLOCK_M)
+            m_mask = m_offs < M
+            bits = tl.arange(0, 32)
+            acc = tl.zeros((BLOCK_M,), dtype=tl.float32)
+            for w_idx in range(0, W):
+                r_offs = w_idx * 32 + bits
+                r_mask = r_offs < R
+                zv = tl.load(z_ptr + r_offs, mask=r_mask, other=0.0).to(tl.float32)
+                uw = tl.load(u_ptr + m_offs * W + w_idx, mask=m_mask, other=0).to(tl.int32)
+                ubits = ((uw[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0
+                ubits = tl.where(r_mask[None, :], ubits, 0.0)
+                acc += tl.sum(ubits * zv[None, :], axis=1)
+            hv = tl.load(h_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+            val = acc * hv
+            if ACCUMULATE:
+                prev = tl.load(out_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+                val = prev + val
+            tl.store(out_ptr + m_offs, val, mask=m_mask)
+
+        @triton.jit
+        def _subbit_v_gemm_kernel(
+            x_ptr, g_ptr, v_ptr, l_ptr, z_ptr,
+            B, K_in, R, W, BLOCK_B: tl.constexpr, BLOCK_K: tl.constexpr,
+        ):
+            b_blk = tl.program_id(0)
+            w_idx = tl.program_id(1)
+            b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+            b_mask = b_offs < B
+            bits = tl.arange(0, 32)
+            r_offs = w_idx * 32 + bits
+            r_mask = r_offs < R
+            l_val = tl.load(l_ptr + r_offs, mask=r_mask, other=0.0).to(tl.float32)
+            acc = tl.zeros((BLOCK_B, 32), dtype=tl.float32)
+            for k_base in range(0, K_in, BLOCK_K):
+                k_offs = k_base + tl.arange(0, BLOCK_K)
+                k_mask = k_offs < K_in
+                xv = tl.load(x_ptr + b_offs[:, None] * K_in + k_offs[None, :], mask=b_mask[:, None] & k_mask[None, :], other=0.0).to(tl.float32)
+                gv = tl.load(g_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                xg = xv * gv[None, :]
+                vw = tl.load(v_ptr + k_offs * W + w_idx, mask=k_mask, other=0).to(tl.int32)
+                ubits = ((vw[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0
+                acc += tl.dot(xg, ubits, input_precision="ieee")
+            acc = acc * l_val[None, :]
+            tl.store(z_ptr + b_offs[:, None] * R + r_offs[None, :], acc, mask=b_mask[:, None] & r_mask[None, :])
+
+        @triton.jit
+        def _subbit_u_gemm_kernel(
+            z_ptr, u_ptr, h_ptr, out_ptr,
+            B, M, R, W, ACCUMULATE: tl.constexpr, BLOCK_B: tl.constexpr, BLOCK_M: tl.constexpr,
+        ):
+            b_blk = tl.program_id(0)
+            m_blk = tl.program_id(1)
+            b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+            m_offs = m_blk * BLOCK_M + tl.arange(0, BLOCK_M)
+            b_mask = b_offs < B
+            m_mask = m_offs < M
+            bits = tl.arange(0, 32)
+            acc = tl.zeros((BLOCK_B, BLOCK_M), dtype=tl.float32)
+            for w_idx in range(0, W):
+                r_offs = w_idx * 32 + bits
+                r_mask = r_offs < R
+                zv = tl.load(z_ptr + b_offs[:, None] * R + r_offs[None, :], mask=b_mask[:, None] & r_mask[None, :], other=0.0).to(tl.float32)
+                uw = tl.load(u_ptr + m_offs * W + w_idx, mask=m_mask, other=0).to(tl.int32)
+                ubits = ((uw[:, None] >> bits[None, :]) & 1).to(tl.float32) * 2.0 - 1.0
+                ubits = tl.where(r_mask[None, :], ubits, 0.0)
+                acc += tl.dot(zv, tl.trans(ubits), input_precision="ieee")
+            hv = tl.load(h_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+            val = acc * hv[None, :]
+            out_ptrs = out_ptr + b_offs[:, None] * M + m_offs[None, :]
+            out_mask = b_mask[:, None] & m_mask[None, :]
+            if ACCUMULATE:
+                prev = tl.load(out_ptrs, mask=out_mask, other=0.0).to(tl.float32)
+                val = prev + val
+            tl.store(out_ptrs, val, mask=out_mask)
+
+        _try_triton_subbit_forward._v_gemv = _subbit_v_gemv_kernel
+        _try_triton_subbit_forward._u_gemv = _subbit_u_gemv_kernel
+        _try_triton_subbit_forward._v_gemm = _subbit_v_gemm_kernel
+        _try_triton_subbit_forward._u_gemm = _subbit_u_gemm_kernel
+
+    B = int(x_2d.shape[0])
+    W = (rank + 31) // 32
+    xc = x_2d.contiguous()
+    out = torch.empty((B, out_features), device=x_2d.device, dtype=torch.float32)
+    z = torch.empty((B, rank), device=x_2d.device, dtype=torch.float32)
+
+    for p in range(num_paths):
+        up = u_packed[p] if u_packed[p].is_contiguous() else u_packed[p].contiguous()
+        vp = v_packed[p] if v_packed[p].is_contiguous() else v_packed[p].contiguous()
+        gp = scale_g[p] if scale_g[p].is_contiguous() else scale_g[p].contiguous()
+        lp = scale_l[p] if scale_l[p].is_contiguous() else scale_l[p].contiguous()
+        hp = scale_h[p] if scale_h[p].is_contiguous() else scale_h[p].contiguous()
+        if B == 1:
+            z.zero_()
+            SPLIT_K = 16
+            _try_triton_subbit_forward._v_gemv[(W, SPLIT_K)](
+                xc, gp, vp, lp, z,
+                in_features, rank, W, SPLIT_K=SPLIT_K, BLOCK_K=64,
+            )
+            _try_triton_subbit_forward._u_gemv[(triton.cdiv(out_features, 64),)](
+                z, up, hp, out,
+                out_features, rank, W, ACCUMULATE=(p > 0), BLOCK_M=64,
+            )
+        else:
+            BLOCK_B = 16
+            _try_triton_subbit_forward._v_gemm[(triton.cdiv(B, BLOCK_B), W)](
+                xc, gp, vp, lp, z,
+                B, in_features, rank, W, BLOCK_B=BLOCK_B, BLOCK_K=32,
+            )
+            _try_triton_subbit_forward._u_gemm[(triton.cdiv(B, BLOCK_B), triton.cdiv(out_features, 32))](
+                z, up, hp, out,
+                B, out_features, rank, W, ACCUMULATE=(p > 0), BLOCK_B=BLOCK_B, BLOCK_M=32,
+            )
+    if bias is not None:
+        out = out + bias.float().unsqueeze(0)
+    return out
+
 WEFT_MAGIC = b"WEFTMOD\x01"
 WEFT_VERSION_MAJOR = 1
 WEFT_VERSION_MINOR = 1  # 1: real payload checksum + optional dense (fp16) entries; minor 0 files still load
@@ -116,6 +291,24 @@ class WeftSubBitLinear(nn.Module):
         y = sum_p [ ( ( (x * g_p) @ V_b,p ) * l_p ) @ U_b,p^T ] * h_p
         """
         orig_dtype = x.dtype
+        if x.is_cuda and _HAS_TRITON:
+            x_2d = x.reshape(-1, self.in_features)
+            y_triton = _try_triton_subbit_forward(
+                x_2d,
+                self.u_packed,
+                self.v_packed,
+                self.scale_h,
+                self.scale_l,
+                self.scale_g,
+                self.bias,
+                self.out_features,
+                self.in_features,
+                self.rank,
+                self.num_paths,
+            )
+            if y_triton is not None:
+                return y_triton.reshape(*x.shape[:-1], self.out_features).to(orig_dtype)
+
         x_float = x.to(torch.float32)
         out = torch.zeros(*x.shape[:-1], self.out_features, device=x.device, dtype=torch.float32)
 

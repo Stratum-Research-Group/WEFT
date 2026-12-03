@@ -99,6 +99,9 @@ inline void e8_polytope_linear_forward(
         x_scaled[i] = x_in[i] * scale_g[i];
     }
 
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static) if (d_out * num_blocks >= 4096)
+#endif
     for (int64_t o = 0; o < d_out; ++o) {
         const int8_t* q_row = q_int8 + o * padded_in;
         const float* bs_row = block_scale + o * num_blocks;
@@ -164,6 +167,9 @@ inline void e8_polytope_packed4_forward(
 ) {
     (void)d_in;
     const int64_t row_bytes = num_blocks * 4;
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static) if (d_out * num_blocks >= 4096)
+#endif
     for (int64_t o = 0; o < d_out; ++o) {
         const uint8_t* p_row = q_packed4 + o * row_bytes;
         const float* bs_row = block_scale + o * num_blocks;
@@ -269,6 +275,9 @@ inline void e8_polytope_packed4_scaled_forward_impl(
         }
     };
 
+#if defined(_OPENMP)
+#pragma omp parallel for schedule(static) if (d_out * num_blocks >= 4096)
+#endif
     for (int64_t o = 0; o < d_out; ++o) {
         const uint8_t* p_row = q_packed4 + o * row_bytes;
         float row_acc = 0.0f;

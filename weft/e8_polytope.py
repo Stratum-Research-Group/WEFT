@@ -1291,7 +1291,7 @@ def _try_triton_e8_packed_gemv(
         if not hasattr(_try_triton_e8_packed_gemv, "_kernel_u8_tiled"):
             @triton.jit
             def _e8_packed_u8_gemm_tiled_kernel(
-                x_ptr, p_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, out_ptr,
+                x_ptr, p_u32_ptr, bs_ptr, ss_ptr, sh_ptr, sg_ptr, out_ptr,
                 B, M, K_in, num_blocks, ng, bs_cols,
                 BLOCK_B: tl.constexpr, BLOCK_M: tl.constexpr, IS_U4: tl.constexpr,
             ):
@@ -1301,31 +1301,31 @@ def _try_triton_e8_packed_gemv(
                 m_offs = m_blk * BLOCK_M + tl.arange(0, BLOCK_M)
                 b_mask = b_offs < B
                 m_mask = m_offs < M
+                nib_shifts = tl.arange(0, 8) * 4
+                blk_pair = tl.arange(0, 2)
+                k16 = tl.arange(0, 16)
                 acc = tl.zeros((BLOCK_B, BLOCK_M), dtype=tl.float32)
-                for blk in range(0, num_blocks):
+                for blk0 in range(0, num_blocks, 2):
+                    blks = blk0 + blk_pair
+                    blk_mask = blks < num_blocks
                     if IS_U4:
-                        bs_byte = tl.load(bs_ptr + m_offs * bs_cols + (blk // 2), mask=m_mask, other=0).to(tl.int32)
-                        bs_val = ((bs_byte >> ((blk & 1) * 4)) & 0xF).to(tl.float32) / 15.0
+                        bs_byte = tl.load(bs_ptr + m_offs[:, None] * bs_cols + (blks[None, :] // 2), mask=m_mask[:, None] & blk_mask[None, :], other=0).to(tl.int32)
+                        bs_val = ((bs_byte >> ((blks[None, :] & 1) * 4)) & 0xF).to(tl.float32) / 15.0
                     else:
-                        bs_val = tl.load(bs_ptr + m_offs * num_blocks + blk, mask=m_mask, other=0).to(tl.float32) / 255.0
-                    ss_val = tl.load(ss_ptr + m_offs * ng + (blk // 8), mask=m_mask, other=0.0).to(tl.float32)
-                    bs = bs_val * ss_val
-                    p_base = m_offs * (num_blocks * 4) + blk * 4
-                    k_base = blk * 8
-                    for b_idx in range(4):
-                        byte_val = tl.load(p_ptr + p_base + b_idx, mask=m_mask, other=0).to(tl.int32)
-                        lo = ((byte_val & 0x0F) << 28) >> 28
-                        hi = (((byte_val >> 4) & 0x0F) << 28) >> 28
-                        k0 = k_base + 2 * b_idx
-                        k1 = k0 + 1
-                        if k0 < K_in:
-                            xv0 = tl.load(x_ptr + b_offs * K_in + k0, mask=b_mask, other=0.0).to(tl.float32)
-                            sg0 = tl.load(sg_ptr + k0).to(tl.float32)
-                            acc += (xv0 * sg0)[:, None] * (lo.to(tl.float32) * 0.5 * bs)[None, :]
-                        if k1 < K_in:
-                            xv1 = tl.load(x_ptr + b_offs * K_in + k1, mask=b_mask, other=0.0).to(tl.float32)
-                            sg1 = tl.load(sg_ptr + k1).to(tl.float32)
-                            acc += (xv1 * sg1)[:, None] * (hi.to(tl.float32) * 0.5 * bs)[None, :]
+                        bs_val = tl.load(bs_ptr + m_offs[:, None] * num_blocks + blks[None, :], mask=m_mask[:, None] & blk_mask[None, :], other=0).to(tl.float32) / 255.0
+                    ss_val = tl.load(ss_ptr + m_offs[:, None] * ng + (blks[None, :] // 8), mask=m_mask[:, None] & blk_mask[None, :], other=0.0).to(tl.float32)
+                    bs = tl.where(blk_mask[None, :], bs_val * ss_val, 0.0)
+
+                    p_words = tl.load(p_u32_ptr + m_offs[:, None] * num_blocks + blks[None, :], mask=m_mask[:, None] & blk_mask[None, :], other=0).to(tl.int32)
+                    nibs = (((p_words[:, :, None] >> nib_shifts[None, None, :]) & 0x0F) << 28) >> 28
+                    w_tile = (nibs.to(tl.float32) * (0.5 * bs)[:, :, None]).reshape(BLOCK_M, 16)
+
+                    k_offs = blk0 * 8 + k16
+                    k_mask = k_offs < K_in
+                    xv = tl.load(x_ptr + b_offs[:, None] * K_in + k_offs[None, :], mask=b_mask[:, None] & k_mask[None, :], other=0.0).to(tl.float32)
+                    sg = tl.load(sg_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                    x_tile = xv * sg[None, :]
+                    acc += tl.dot(x_tile, tl.trans(w_tile), input_precision="ieee")
                 sh_val = tl.load(sh_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
                 acc = acc * sh_val[None, :]
                 out_ptrs = out_ptr + b_offs[:, None] * M + m_offs[None, :]
@@ -1369,9 +1369,10 @@ def _try_triton_e8_packed_gemv(
             BLOCK_B = 16
             BLOCK_M = 16
             grid = (triton.cdiv(batch, BLOCK_B), triton.cdiv(out_features, BLOCK_M))
+            pc_u32 = pc.view(torch.int32)
             _try_triton_e8_packed_gemv._kernel_u8_tiled[grid](
                 xc,
-                pc,
+                pc_u32,
                 bs_flat,
                 ssc,
                 shc,

@@ -29,16 +29,38 @@ class RMSNorm(nn.Module):
         return x * torch.rsqrt(var + self.eps) * self.weight
 
 
-_ROPE_INV_FREQ_CACHE: Dict[Tuple[int, float, str], torch.Tensor] = {}
+_ROPE_TABLE_CACHE: Dict[Tuple[int, float, str, torch.dtype], Tuple[torch.Tensor, torch.Tensor]] = {}
 
 
-def _get_rope_inv_freq(dim: int, theta: float, device: torch.device) -> torch.Tensor:
-    key = (dim, float(theta), str(device))
-    inv_freq = _ROPE_INV_FREQ_CACHE.get(key)
-    if inv_freq is None:
-        inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device, dtype=torch.float32) / dim))
-        _ROPE_INV_FREQ_CACHE[key] = inv_freq
-    return inv_freq
+def _get_rope_cos_sin(
+    dim: int,
+    theta: float,
+    needed_len: int,
+    device: torch.device,
+    dtype: torch.dtype,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    key = (dim, float(theta), str(device), dtype)
+    cached = _ROPE_TABLE_CACHE.get(key)
+    if cached is not None and cached[0].shape[0] >= needed_len:
+        return cached
+    max_pos = max(512, needed_len)
+    if cached is not None:
+        max_pos = max(max_pos, cached[0].shape[0] * 2)
+    inv_freq = 1.0 / (theta ** (torch.arange(0, dim, 2, device=device, dtype=torch.float32) / dim))
+    t = torch.arange(0, max_pos, device=device, dtype=torch.float32)
+    freqs = torch.outer(t, inv_freq)
+    emb = torch.cat((freqs, freqs), dim=-1)
+    cos_t = emb.cos().to(dtype)
+    sin_t = emb.sin().to(dtype)
+    _ROPE_TABLE_CACHE[key] = (cos_t, sin_t)
+    return cos_t, sin_t
+
+
+def _rotate_half(x: torch.Tensor) -> torch.Tensor:
+    dim = x.shape[-1]
+    x1 = x[..., :dim // 2]
+    x2 = x[..., dim // 2:]
+    return torch.cat((-x2, x1), dim=-1)
 
 
 def apply_rotary_emb(x: torch.Tensor, seq_len: int, theta: float = 10000.0, offset: int = 0) -> torch.Tensor:
@@ -46,19 +68,10 @@ def apply_rotary_emb(x: torch.Tensor, seq_len: int, theta: float = 10000.0, offs
     Rotary positional embeddings (HF rotate-half convention).
     x shape: [batch, heads, seq_len, head_dim]; positions are offset..offset+seq_len-1.
     """
-    dim = x.shape[-1]
-    device = x.device
-    dtype = x.dtype
-    inv_freq = _get_rope_inv_freq(dim, theta, device)
-    t = torch.arange(offset, offset + seq_len, device=device, dtype=torch.float32)
-    freqs = torch.outer(t, inv_freq)
-    emb = torch.cat((freqs, freqs), dim=-1)
-    cos = emb.cos().to(dtype)
-    sin = emb.sin().to(dtype)
-    x1 = x[..., :dim // 2]
-    x2 = x[..., dim // 2:]
-    x_rot = torch.cat((-x2, x1), dim=-1)
-    return (x * cos) + (x_rot * sin)
+    cos_t, sin_t = _get_rope_cos_sin(x.shape[-1], theta, offset + seq_len, x.device, x.dtype)
+    cos = cos_t[offset:offset + seq_len]
+    sin = sin_t[offset:offset + seq_len]
+    return (x * cos) + (_rotate_half(x) * sin)
 
 
 class UniversalSubBitModel(nn.Module):
@@ -81,6 +94,7 @@ class UniversalSubBitModel(nn.Module):
         self._arch_cache = None
         self._layer_specs_cache = None
         self._dense_head_t_cache: Optional[Tuple[torch.device, torch.Tensor]] = None
+        self._i4_cols: Optional[int] = None
         self.detected_num_layers = 0
         self.hidden_size = 0
         self.vocab_size = 0
@@ -335,14 +349,17 @@ class UniversalSubBitModel(nn.Module):
             i4_scale = self.get_dense("model.embed_tokens.weight.__i4scale__")
             i8_scale = self.get_dense("model.embed_tokens.weight.__i8scale__")
             if i4_scale is not None:
-                i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
-                cols = int(i4_shape[1].item())
-                idx_embed = input_ids.to(dense_embed.device)
-                packed_rows = dense_embed.view(-1, cols // 2)[idx_embed]
+                if self._i4_cols is None:
+                    i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
+                    self._i4_cols = int(i4_shape[1].item())
+                cols = self._i4_cols
+                emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
+                packed_rows = emb_dev.view(-1, cols // 2)[input_ids]
                 lo = ((packed_rows & 0x0F).to(torch.int8) << 4) >> 4
                 hi = (((packed_rows >> 4) & 0x0F).to(torch.int8) << 4) >> 4
-                q_rows = torch.stack([lo, hi], dim=-1).reshape(*input_ids.shape, cols).to(device=device, dtype=torch.float32)
-                s_rows = i4_scale.to(device=device, dtype=torch.float32)[input_ids]
+                q_rows = torch.stack([lo, hi], dim=-1).reshape(*input_ids.shape, cols).to(dtype=torch.float32)
+                s_dev = i4_scale if i4_scale.device == device else i4_scale.to(device)
+                s_rows = s_dev.to(dtype=torch.float32)[input_ids]
                 h = (q_rows * s_rows) * a["embed_scale"]
             elif i8_scale is not None:
                 q_rows = (dense_embed if dense_embed.device == device else dense_embed.to(device))[input_ids].float()
@@ -459,16 +476,213 @@ class UniversalSubBitModel(nn.Module):
         next_tokens = torch.argmax(next_token_logits, dim=-1, keepdim=True)
         return next_tokens
 
+    def _embed_tokens(self, input_ids: torch.Tensor) -> torch.Tensor:
+        a = self._arch()
+        device = input_ids.device
+        dense_embed = self.get_dense("model.embed_tokens.weight")
+        embed = self.get_layer("model.embed_tokens.weight")
+        if dense_embed is not None:
+            i4_scale = self.get_dense("model.embed_tokens.weight.__i4scale__")
+            i8_scale = self.get_dense("model.embed_tokens.weight.__i8scale__")
+            if i4_scale is not None:
+                if self._i4_cols is None:
+                    i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
+                    self._i4_cols = int(i4_shape[1].item())
+                cols = self._i4_cols
+                emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
+                packed_rows = emb_dev.view(-1, cols // 2)[input_ids]
+                lo = ((packed_rows & 0x0F).to(torch.int8) << 4) >> 4
+                hi = (((packed_rows >> 4) & 0x0F).to(torch.int8) << 4) >> 4
+                q_rows = torch.stack([lo, hi], dim=-1).reshape(*input_ids.shape, cols).to(dtype=torch.float32)
+                s_dev = i4_scale if i4_scale.device == device else i4_scale.to(device)
+                s_rows = s_dev.to(dtype=torch.float32)[input_ids]
+                return (q_rows * s_rows) * a["embed_scale"]
+            if i8_scale is not None:
+                q_rows = (dense_embed if dense_embed.device == device else dense_embed.to(device))[input_ids].float()
+                s_rows = (i8_scale if i8_scale.device == device else i8_scale.to(device))[input_ids].float()
+                return (q_rows * s_rows) * a["embed_scale"]
+            emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
+            return emb_dev[input_ids] * a["embed_scale"]
+        if embed is not None:
+            return embed.reconstruct_weight().to(device)[input_ids] * a["embed_scale"]
+        raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")
+
+    def _lm_head_logits(self, h: torch.Tensor) -> torch.Tensor:
+        device = h.device
+        dense_head = self.get_dense("lm_head.weight")
+        lm_head = self.get_layer("lm_head.weight")
+        if dense_head is not None:
+            if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
+                self._dense_head_t_cache = (device, dense_head.to(device).t().contiguous())
+            return torch.matmul(h, self._dense_head_t_cache[1])
+        if lm_head is not None:
+            return lm_head(h)
+        dense_embed = self.get_dense("model.embed_tokens.weight")
+        if dense_embed is not None:
+            if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
+                self._dense_head_t_cache = (device, dense_embed.to(device).t().contiguous())
+            return torch.matmul(h, self._dense_head_t_cache[1])
+        embed = self.get_layer("model.embed_tokens.weight")
+        if embed is not None:
+            return embed(h)
+        return h
+
+    def _forward_static_decode(
+        self,
+        token_id: torch.Tensor,
+        k_bufs: List[torch.Tensor],
+        v_bufs: List[torch.Tensor],
+        pos_t: torch.Tensor,
+        cos_table: torch.Tensor,
+        sin_table: torch.Tensor,
+        attn_mask: torch.Tensor,
+    ) -> torch.Tensor:
+        """Static-shape single-token decode step suitable for CUDA Graph capture."""
+        a = self._arch()
+        batch_size = token_id.shape[0]
+        h = self._embed_tokens(token_id)
+        eps = a["eps"]
+        norm_offset = a["norm_offset"]
+        use_gelu = a["gelu"]
+        attn_scale_cfg = a["attn_scale"]
+        cos_pos = cos_table.index_select(0, pos_t).view(1, 1, 1, -1)
+        sin_pos = sin_table.index_select(0, pos_t).view(1, 1, 1, -1)
+
+        for l, (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj,
+                four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(self._get_layer_specs()):
+            residual = h
+            if q_proj is not None and k_proj is not None and v_proj is not None:
+                h_attn = self._norm_w(h, in_norm_w, eps, norm_offset)
+                q = q_proj(h_attn)
+                k = k_proj(h_attn)
+                v = v_proj(h_attn)
+                nh, nkv, hd = self._heads(q.shape[-1], k.shape[-1])
+                q = q.view(batch_size, 1, nh, hd).transpose(1, 2)
+                k = k.view(batch_size, 1, nkv, hd).transpose(1, 2)
+                v = v.view(batch_size, 1, nkv, hd).transpose(1, 2)
+                if qn is not None:
+                    q = self._norm_w(q, qn, eps, norm_offset)
+                if kn is not None:
+                    k = self._norm_w(k, kn, eps, norm_offset)
+                q = (q * cos_pos) + (_rotate_half(q) * sin_pos)
+                k = (k * cos_pos) + (_rotate_half(k) * sin_pos)
+
+                k_bufs[l].index_copy_(2, pos_t, k)
+                v_bufs[l].index_copy_(2, pos_t, v)
+                k_all = k_bufs[l]
+                v_all = v_bufs[l]
+
+                rep = nh // nkv
+                kk = k_all.repeat_interleave(rep, dim=1) if rep > 1 else k_all
+                vv = v_all.repeat_interleave(rep, dim=1) if rep > 1 else v_all
+                scale = attn_scale_cfg or (1.0 / math.sqrt(hd))
+                w = torch.matmul(q, kk.transpose(-1, -2)) * scale + attn_mask
+                attn_out = torch.matmul(F.softmax(w, dim=-1), vv)
+                attn_out = attn_out.transpose(1, 2).reshape(batch_size, 1, nh * hd)
+                attn_out = o_proj(attn_out) if o_proj is not None else attn_out
+                if four_norm:
+                    attn_out = self._norm_w(attn_out, post_attn_norm_w, eps, norm_offset)
+                h = residual + attn_out
+            else:
+                h = residual
+
+            if gate_proj is not None and up_proj is not None:
+                mlp_residual = h
+                h_mlp = self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
+                gp = gate_proj(h_mlp)
+                g = F.gelu(gp, approximate="tanh") if use_gelu else F.silu(gp)
+                mlp_out = g * up_proj(h_mlp)
+                mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
+                if four_norm:
+                    mlp_out = self._norm_w(mlp_out, post_mlp_norm_w, eps, norm_offset)
+                h = mlp_residual + mlp_out
+
+        h = self._norm_w(h, self.get_dense("model.norm.weight"), eps, norm_offset)
+        logits = self._lm_head_logits(h)
+        return torch.argmax(logits[:, -1, :], dim=-1, keepdim=True)
+
     @torch.inference_mode()
-    def generate(self, input_ids: torch.Tensor, max_new_tokens: int = 16) -> torch.Tensor:
+    def generate(
+        self,
+        input_ids: torch.Tensor,
+        max_new_tokens: int = 16,
+        use_cuda_graph: bool = True,
+    ) -> torch.Tensor:
+        if max_new_tokens <= 0:
+            return input_ids.clone()
         curr_ids = input_ids.clone()
-        kv_cache = None
-        next_input = curr_ids
-        for _ in range(max_new_tokens):
-            logits, kv_cache = self.forward(next_input, kv_cache=kv_cache)
+        logits, kv_cache = self.forward(curr_ids, kv_cache=None)
+        next_id = torch.argmax(logits[:, -1, :], dim=-1, keepdim=True)
+        curr_ids = torch.cat([curr_ids, next_id], dim=-1)
+        if max_new_tokens == 1:
+            return curr_ids
+
+        # Fast static KV-cache (and optional CUDA Graph) path when all layers have KV tensors
+        num_layers = self.detected_num_layers
+        if len(kv_cache) == num_layers and num_layers > 0:
+            sample_k = kv_cache[0][0]
+            batch_size, nkv, prompt_len, hd = sample_k.shape
+            max_seq = prompt_len + max_new_tokens
+            device = sample_k.device
+            dtype = sample_k.dtype
+            k_bufs = [torch.empty((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+            v_bufs = [torch.empty((batch_size, nkv, max_seq, hd), device=device, dtype=dtype) for _ in range(num_layers)]
+            for l in range(num_layers):
+                k_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][0])
+                v_bufs[l][:, :, :prompt_len, :].copy_(kv_cache[l][1])
+
+            a = self._arch()
+            cos_table, sin_table = _get_rope_cos_sin(hd, a["rope_theta"], max_seq, device, dtype)
+            static_tok = next_id.clone()
+            pos_t = torch.tensor([prompt_len], device=device, dtype=torch.long)
+            attn_mask = torch.full((1, 1, 1, max_seq), float("-inf"), device=device, dtype=torch.float32)
+            attn_mask[..., :prompt_len + 1].zero_()
+
+            graph = None
+            static_out = None
+            if use_cuda_graph and device.type == "cuda" and max_new_tokens >= 4:
+                try:
+                    # Warmup 1 step at prompt_len so all lazy Triton/CUDA allocations settle
+                    warm_out = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
+                    curr_ids = torch.cat([curr_ids, warm_out], dim=-1)
+                    static_tok.copy_(warm_out)
+                    pos_t.fill_(prompt_len + 1)
+                    attn_mask[..., prompt_len + 1] = 0.0
+
+                    # Capture CUDA Graph at prompt_len + 1
+                    g = torch.cuda.CUDAGraph()
+                    torch.cuda.synchronize()
+                    with torch.cuda.graph(g):
+                        static_out = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
+                    graph = g
+                    # Graph capture does not advance state on its own unless replayed; replay for step prompt_len+1
+                    graph.replay()
+                    curr_ids = torch.cat([curr_ids, static_out], dim=-1)
+                    static_tok.copy_(static_out)
+                    start_step = 2
+                except Exception:
+                    graph = None
+                    start_step = 1
+            else:
+                start_step = 0
+
+            for step in range(start_step, max_new_tokens - 1):
+                cur_pos = prompt_len + step
+                pos_t.fill_(cur_pos)
+                attn_mask[..., cur_pos] = 0.0
+                if graph is not None:
+                    graph.replay()
+                    out_id = static_out
+                else:
+                    out_id = self._forward_static_decode(static_tok, k_bufs, v_bufs, pos_t, cos_table, sin_table, attn_mask)
+                curr_ids = torch.cat([curr_ids, out_id], dim=-1)
+                static_tok.copy_(out_id)
+            return curr_ids
+
+        for _ in range(max_new_tokens - 1):
+            logits, kv_cache = self.forward(next_id, kv_cache=kv_cache)
             next_id = torch.argmax(logits[:, -1, :], dim=-1, keepdim=True)
             curr_ids = torch.cat([curr_ids, next_id], dim=-1)
-            next_input = next_id
         return curr_ids
 
     def summary(self) -> Dict[str, Any]:

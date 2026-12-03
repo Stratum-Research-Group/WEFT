@@ -112,6 +112,7 @@ def convert_checkpoint(
     sensitivity_allocate: bool = False,
     quant_device: str = "auto",
     use_smoothquant: bool = False,
+    compress_entropy: bool = False,
 ):
     if not os.path.exists(input_path):
         print(f"Error: Input checkpoint not found: {input_path}")
@@ -143,6 +144,7 @@ def convert_checkpoint(
         sensitivity_allocate=sensitivity_allocate,
         quant_device=quant_device,
         use_smoothquant=use_smoothquant,
+        compress_entropy=compress_entropy,
     )
     duration = time.time() - t0
     print(f"Conversion complete in {duration:.2f}s. Saved to {output_path}.")
@@ -172,13 +174,13 @@ def benchmark_model(weft_path: str):
     print(f"CPU Forward Latency (mean across sample layers): {sum(times_cpu) / len(times_cpu):.3f} ms / projection")
 
 
-def chat_interactive(weft_path: str, device: str = "cpu"):
+def chat_interactive(weft_path: str, device: str = "cpu", packed_runtime: bool = False):
     if not os.path.exists(weft_path):
         print(f"Error: Model not found: {weft_path}")
         sys.exit(1)
 
-    print(f"Loading {weft_path} onto {device}...")
-    container = WeftModelContainer.load(weft_path)
+    print(f"Loading {weft_path} onto {device} (packed_runtime={packed_runtime})...")
+    container = WeftModelContainer.load(weft_path, keep_packed_embeddings=packed_runtime)
     print(f"Model loaded successfully ({len(container.tensors)} sub-bit layers active).")
     print("=" * 60)
     print("  WEFT SUB-BIT INTERACTIVE TERMINAL (Type 'exit' to quit)")
@@ -282,6 +284,7 @@ def main():
     convert_parser.add_argument("--sensitivity-allocate", action="store_true", help="Allocate extra shells to sensitive layers")
     convert_parser.add_argument("--quant-device", type=str, default="auto", help="Quantization device (auto, cpu, cuda)")
     convert_parser.add_argument("--use-smoothquant", action="store_true", help="Enable SmoothQuant activation-weight migration")
+    convert_parser.add_argument("--compress-entropy", action="store_true", help="Enable zlib entropy compression on .weft payloads")
 
     # Bench
     bench_parser = subparsers.add_parser("bench", help="Benchmark .weft model inference")
@@ -291,6 +294,7 @@ def main():
     chat_parser = subparsers.add_parser("chat", help="Interactive terminal chat with .weft model")
     chat_parser.add_argument("--model", "-m", type=str, required=True, help="Path to .weft model")
     chat_parser.add_argument("--device", "-d", type=str, default="cuda" if torch.cuda.is_available() else "cpu", help="Device (cuda or cpu)")
+    chat_parser.add_argument("--packed-runtime", action="store_true", help="Keep int4/u8/embedding weights packed at runtime")
 
     # Eval
     eval_parser = subparsers.add_parser("eval", help="Evaluate .weft model perplexity and loss")
@@ -329,11 +333,12 @@ def main():
             sensitivity_allocate=args.sensitivity_allocate,
             quant_device=args.quant_device,
             use_smoothquant=args.use_smoothquant,
+            compress_entropy=args.compress_entropy,
         )
     elif args.command == "bench":
         benchmark_model(args.model_path)
     elif args.command == "chat":
-        chat_interactive(args.model, args.device)
+        chat_interactive(args.model, args.device, packed_runtime=args.packed_runtime)
     elif args.command == "eval":
         evaluate_model(args.model, args.samples)
     elif args.command == "sync-hf":

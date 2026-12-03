@@ -310,27 +310,90 @@ struct Container {
                 e8[name] = ee;
                 continue;
             }
+            if (kind == "leech24_polytope" || kind == "leech24_incoherent") {
+                auto ee = std::make_shared<E8Entry>();
+                ee->in = (int)e.at("in_features").n;
+                ee->out = (int)e.at("out_features").n;
+                int nb24 = (int)e.at("num_blocks").n;
+                ee->num_blocks = nb24 * 3;  // 24D block = 3 consecutive 8D sub-blocks sharing block_scale
+                bool packed4 = e.has("packed_int4") && e.at("packed_int4").b;
+                const size_t total_q = (size_t)ee->out * nb24 * 24;
+                auto rd_q24 = [&](const Json& info) -> std::vector<int8_t> {
+                    std::vector<uint8_t> raw = rd_bytes(info, packed4 ? total_q / 2 : total_q);
+                    std::vector<int8_t> out_q(total_q);
+                    if (packed4) {
+                        for (size_t i = 0; i < raw.size(); ++i) {
+                            uint8_t byte = raw[i];
+                            int8_t lo = (int8_t)(byte & 0x0Fu); if (lo >= 8) lo -= 16;
+                            int8_t hi = (int8_t)((byte >> 4) & 0x0Fu); if (hi >= 8) hi -= 16;
+                            out_q[2 * i] = lo; out_q[2 * i + 1] = hi;
+                        }
+                    } else {
+                        memcpy(out_q.data(), raw.data(), raw.size());
+                    }
+                    return out_q;
+                };
+                auto rd_bs24 = [&](const Json& bs_info, const Json* ss_info) -> std::vector<float> {
+                    std::vector<float> bs24;
+                    if (ss_info == nullptr) {
+                        bs24 = rd_f16_vec(bs_info, (size_t)ee->out * nb24);
+                    } else {
+                        size_t nb_tot = (size_t)ee->out * nb24;
+                        int ng = (nb24 + 7) / 8;
+                        std::vector<uint8_t> bp = rd_bytes(bs_info, nb_tot);
+                        std::vector<float> ss = rd_f16_vec(*ss_info, (size_t)ee->out * ng);
+                        bs24.resize(nb_tot);
+                        for (int r = 0; r < ee->out; ++r)
+                            for (int b = 0; b < nb24; ++b)
+                                bs24[(size_t)r * nb24 + b] = ((float)bp[(size_t)r * nb24 + b] / 255.0f) * ss[(size_t)r * ng + (b / 8)];
+                    }
+                    std::vector<float> out((size_t)ee->out * ee->num_blocks);
+                    for (size_t i = 0; i < bs24.size(); ++i) {
+                        out[3 * i] = bs24[i]; out[3 * i + 1] = bs24[i]; out[3 * i + 2] = bs24[i];
+                    }
+                    return out;
+                };
+                const Json& bufs = e.at("buffers");
+                E8Shell s0;
+                s0.q_int8 = rd_q24(bufs.at("q_int8"));
+                s0.block_scale = rd_bs24(bufs.at("block_scale"), bufs.get("super_scale"));
+                s0.scale_h = rd_f16_vec(bufs.at("scale_h"), (size_t)ee->out);
+                ee->shells.push_back(std::move(s0));
+                ee->scale_g = rd_f16_vec(bufs.at("scale_g"), (size_t)ee->in);
+                if (kind == "leech24_incoherent") {
+                    ee->block_dim = e.has("block_dim") ? (int)e.at("block_dim").n : 32;
+                    std::vector<uint8_t> sb = rd_bytes(bufs.at("signs_in"), (size_t)ee->in);
+                    ee->signs_in.resize(ee->in);
+                    for (int i = 0; i < ee->in; ++i) ee->signs_in[i] = (float)(int8_t)sb[i];
+                    if (bufs.has("smooth_scales")) ee->smooth_scales = rd_f16_vec(bufs.at("smooth_scales"), (size_t)ee->in);
+                }
+                if (const Json* es = e.get("extra_shells"); es && es->t == Json::Arr) {
+                    for (const Json& sh : es->a) {
+                        E8Shell sx;
+                        sx.q_int8 = rd_q24(sh.at("q_data"));
+                        sx.block_scale = rd_bs24(sh.at("block_scale"), sh.get("super_scale"));
+                        sx.scale_h = rd_f16_vec(sh.at("scale_h"), (size_t)ee->out);
+                        ee->shells.push_back(std::move(sx));
+                    }
+                }
+                if (e.has("has_bias") && e.at("has_bias").b) ee->bias = rd_f16_vec(e.at("bias_info"), (size_t)ee->out);
+                e8[name] = std::move(ee);
+                continue;
+            }
             auto s = std::make_shared<SubbitEntry>();
             s->in = (int)e.at("in_features").n; s->out = (int)e.at("out_features").n; s->rank = (int)e.at("rank").n;
             s->words = (s->rank + 31) / 32;
-            auto f16 = [&](const Json& info, const char* what) {
-                if (info.at("compressed").b) throw std::runtime_error("zlib-compressed entry in " + name + ": unsupported in C++ reader (reconvert without compress_entropy)");
-                size_t o = (size_t)info.at("offset").n, n = (size_t)info.at("length").n;
-                return need(payload, plen, o, n, what); };
             for (const Json& pi : e.at("paths").a) {
-                PathEntry pe; size_t n;
-                const uint8_t* up = f16(pi.at("u_packed"), "u"); n = (size_t)pi.at("u_packed").at("length").n / 4;
-                if (n != (size_t)s->out * s->words) throw std::runtime_error("u_packed size mismatch in " + name);
-                pe.u.resize(n); memcpy(pe.u.data(), up, n * 4);
-                const uint8_t* vp = f16(pi.at("v_packed"), "v"); n = (size_t)pi.at("v_packed").at("length").n / 4;
-                if (n != (size_t)s->in * s->words) throw std::runtime_error("v_packed size mismatch in " + name);
-                pe.v.resize(n); memcpy(pe.v.data(), vp, n * 4);
-                auto rd = [&](const char* key, size_t cnt, std::vector<float>& out) {
-                    const Json& info = pi.at(key);
-                    if (info.at("dtype").s != "float16") throw std::runtime_error(std::string("scale dtype not float16 in ") + name);
-                    const uint8_t* q = f16(info, key); if ((size_t)info.at("length").n != cnt * 2) throw std::runtime_error(std::string("scale size mismatch ") + key + " in " + name);
-                    out.resize(cnt); for (size_t i = 0; i < cnt; ++i) { uint16_t h; memcpy(&h, q + 2 * i, 2); out[i] = half_to_float(h); } };
-                rd("scale_h", s->out, pe.h); rd("scale_l", s->rank, pe.l); rd("scale_g", s->in, pe.g);
+                PathEntry pe;
+                std::vector<uint8_t> up = rd_bytes(pi.at("u_packed"), (size_t)s->out * s->words * 4);
+                if (up.size() != (size_t)s->out * s->words * 4) throw std::runtime_error("u_packed size mismatch in " + name);
+                pe.u.resize(up.size() / 4); memcpy(pe.u.data(), up.data(), up.size());
+                std::vector<uint8_t> vp = rd_bytes(pi.at("v_packed"), (size_t)s->in * s->words * 4);
+                if (vp.size() != (size_t)s->in * s->words * 4) throw std::runtime_error("v_packed size mismatch in " + name);
+                pe.v.resize(vp.size() / 4); memcpy(pe.v.data(), vp.data(), vp.size());
+                pe.h = rd_f16_vec(pi.at("scale_h"), (size_t)s->out);
+                pe.l = rd_f16_vec(pi.at("scale_l"), (size_t)s->rank);
+                pe.g = rd_f16_vec(pi.at("scale_g"), (size_t)s->in);
                 s->paths.push_back(std::move(pe));
             }
             if (e.at("has_bias").b) { const Json& bi = e.at("bias_info"); size_t o = (size_t)bi.at("offset").n;
@@ -340,9 +403,47 @@ struct Container {
         }
     }
 
+    std::vector<int64_t> dense_shape(const std::string& name) const {
+        if (dense.count(name + ".__i4shape__")) {
+            const DenseEntry& shd = dense.at(name + ".__i4shape__");
+            int64_t r = 0, c = 0; memcpy(&r, shd.ptr, 8); memcpy(&c, shd.ptr + 8, 8);
+            return {r, c};
+        }
+        return dense.at(name).shape;
+    }
+
     std::vector<float> dense_f32(const std::string& name) const {
         auto it = dense.find(name); if (it == dense.end()) throw std::runtime_error("dense tensor missing: " + name);
         const DenseEntry& d = it->second; size_t n = 1; for (auto x : d.shape) n *= (size_t)x;
+        if (d.dtype == "int8" && dense.count(name + ".__i8scale__")) {
+            const DenseEntry& sd = dense.at(name + ".__i8scale__");
+            size_t rows = (size_t)d.shape[0], cols = n / rows;
+            std::vector<float> r(n);
+            for (size_t i = 0; i < rows; ++i) {
+                uint16_t hs; memcpy(&hs, sd.ptr + 2 * i, 2); float sc = half_to_float(hs);
+                for (size_t j = 0; j < cols; ++j) r[i * cols + j] = (float)(int8_t)d.ptr[i * cols + j] * sc;
+            }
+            return r;
+        }
+        if (d.dtype == "uint8" && dense.count(name + ".__i4scale__") && dense.count(name + ".__i4shape__")) {
+            const DenseEntry& sd = dense.at(name + ".__i4scale__");
+            const DenseEntry& shd = dense.at(name + ".__i4shape__");
+            int64_t rows64 = 0, cols64 = 0;
+            memcpy(&rows64, shd.ptr, 8); memcpy(&cols64, shd.ptr + 8, 8);
+            size_t rows = (size_t)rows64, cols = (size_t)cols64, tot = rows * cols;
+            std::vector<float> r(tot);
+            for (size_t i = 0; i < rows; ++i) {
+                uint16_t hs; memcpy(&hs, sd.ptr + 2 * i, 2); float sc = half_to_float(hs);
+                for (size_t j = 0; j < cols; ++j) {
+                    size_t idx = i * cols + j;
+                    uint8_t byte = d.ptr[idx / 2];
+                    int8_t q = (idx % 2 == 0) ? (int8_t)(byte & 0x0Fu) : (int8_t)((byte >> 4) & 0x0Fu);
+                    if (q >= 8) q -= 16;
+                    r[idx] = (float)q * sc;
+                }
+            }
+            return r;
+        }
         std::vector<float> r(n);
         if (d.dtype == "float16") { if (d.len != n * 2) throw std::runtime_error("dense size mismatch " + name);
             for (size_t i = 0; i < n; ++i) { uint16_t h; memcpy(&h, d.ptr + 2 * i, 2); r[i] = half_to_float(h); } }

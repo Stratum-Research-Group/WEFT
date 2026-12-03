@@ -391,3 +391,24 @@ def test_keep_packed_embeddings_roundtrip(tmp_path):
     c_packed = WeftModelContainer.load(str(p), keep_packed_embeddings=True)
     assert "model.embed_tokens.weight.__i4scale__" in c_packed.dense
     assert c_packed.dense["model.embed_tokens.weight"].dtype.name == "uint8"
+
+
+def test_triton_e8_packed_u8_scales_cuda(tmp_path):
+    import pytest
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(61)
+    model = torch.nn.Sequential(torch.nn.Linear(64, 32))
+    x = torch.randn(4, 64, device="cuda")
+    p = tmp_path / "e8_u8_tri.weft"
+    convert_model_to_weft(model.state_dict(), {"arch": "test"}, str(p), quant_mode="e8", pack_int4=True, num_shells=2, u8_scales=True)
+    c = WeftModelContainer.load(str(p))
+    unpacked = c.get_e8_linear("0", packed_runtime=False).to("cuda").eval()
+    packed = c.get_e8_linear("0", packed_runtime=True).to("cuda").eval()
+    assert packed.bs_u8 is not None and packed.block_scale is None
+    with torch.no_grad():
+        torch.testing.assert_close(packed(x), unpacked(x), atol=1e-2, rtol=1e-2)

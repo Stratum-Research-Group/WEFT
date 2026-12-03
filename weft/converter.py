@@ -394,7 +394,7 @@ def convert_model_to_weft(
                         smooth_scales=getattr(parts[0], "smooth_scales", None),
                     )
                     check_reconstruction_norm(layer_name, weight, full_inc)
-                    container.add_incoherent_e8_linear(layer_name, full_inc, pack_int4=pack_int4, u8_scales=u8_scales)
+                    container.add_incoherent_e8_linear(layer_name, full_inc, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 continue
 
             if quant_mode == "e8":
@@ -402,7 +402,7 @@ def convert_model_to_weft(
 
                 e8_layer = quantize_linear_e8(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=layer_shells)
                 check_reconstruction_norm(layer_name, w_dev, e8_layer)
-                container.add_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales)
+                container.add_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
                     torch.cuda.empty_cache()
@@ -412,7 +412,7 @@ def convert_model_to_weft(
 
                 e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=layer_shells)
                 check_reconstruction_norm(layer_name, w_dev, e8_layer)
-                container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales)
+                container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
                     torch.cuda.empty_cache()
@@ -429,7 +429,7 @@ def convert_model_to_weft(
                 else:
                     e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, pack_int4=pack_int4, num_shells=layer_shells)
                 check_reconstruction_norm(layer_name, w_dev, e8_layer)
-                container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales)
+                container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
                     torch.cuda.empty_cache()

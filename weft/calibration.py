@@ -138,9 +138,10 @@ def capture_model_calib_inputs(model: torch.nn.Module, sample_inputs) -> dict:
         if isinstance(mod, target_types) and "lm_head" not in name:
             hooks.append(mod.register_forward_hook(_make_hook(name)))
 
+    dev = next((p.device for p in model.parameters()), torch.device("cpu"))
     with torch.no_grad():
         for x in sample_inputs:
-            model(x)
+            model(x.to(dev) if isinstance(x, torch.Tensor) else x)
 
     for h in hooks:
         h.remove()

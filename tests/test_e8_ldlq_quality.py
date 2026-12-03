@@ -580,3 +580,38 @@ def test_e8_1bpw_u4_scales_roundtrip_and_cuda(tmp_path):
                 w_rec = layer_cuda.reconstruct_weight()
                 y_ref = torch.nn.functional.linear(xc, w_rec, layer_cuda.base_1bpw.bias)
             torch.testing.assert_close(y_tri, y_ref, atol=1e-2, rtol=1e-2)
+
+
+def test_e8_u4_scales_packed_roundtrip_and_cuda(tmp_path):
+    from weft.converter import convert_model_to_weft
+    from weft.format import WeftModelContainer
+
+    torch.manual_seed(91)
+    model = torch.nn.Sequential(torch.nn.Linear(64, 32))
+    p = tmp_path / "e8_u4.weft"
+    convert_model_to_weft(
+        model.state_dict(),
+        {"arch": "test"},
+        str(p),
+        quant_mode="e8",
+        pack_int4=True,
+        u4_scales=True,
+        compress_entropy=True,
+    )
+    c = WeftModelContainer.load(str(p))
+    assert c.e8_layers["0"]["u4_scales"] is True
+    packed = c.get_e8_linear("0", packed_runtime=True).eval()
+    unpacked = c.get_e8_linear("0", packed_runtime=False).eval()
+    assert packed.u4_scales is True
+    assert packed.bs_u8.shape[1] == (packed.num_blocks + 1) // 2
+
+    x = torch.randn(4, 64)
+    with torch.no_grad():
+        torch.testing.assert_close(packed(x), unpacked(x), atol=1e-4, rtol=1e-4)
+    if torch.cuda.is_available():
+        packed_c = packed.to("cuda")
+        unpacked_c = unpacked.to("cuda")
+        for b in (1, 4):
+            xc = torch.randn(b, 64, device="cuda")
+            with torch.no_grad():
+                torch.testing.assert_close(packed_c(xc), unpacked_c(xc), atol=1e-2, rtol=1e-2)

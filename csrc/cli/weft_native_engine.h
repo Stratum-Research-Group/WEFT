@@ -123,10 +123,24 @@ inline std::string json_escape(const std::string& raw) {
     const std::string s = utf8_sanitize(raw);
     std::string r; for (unsigned char c : s) { if (c == '"' || c == '\\') { r += '\\'; r += c; } else if (c == '\n') r += "\\n"; else if (c < 0x20) { char b[8]; snprintf(b, 8, "\\u%04x", c); r += b; } else r += c; } return r; }
 
+inline bool send_all(int sock, const char* data, size_t len) {
+    size_t sent = 0;
+    while (sent < len) {
+        ssize_t n = send(sock, data + sent, len - sent, MSG_NOSIGNAL);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (n == 0) return false;
+        sent += static_cast<size_t>(n);
+    }
+    return true;
+}
+
 inline void reply(int sock, int code, const char* status, const std::string& body) {
     std::string resp = std::string("HTTP/1.1 ") + std::to_string(code) + " " + status + "\r\nContent-Type: application/json\r\nContent-Length: " +
         std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-    send(sock, resp.c_str(), resp.size(), 0);
+    send_all(sock, resp.c_str(), resp.size());
 }
 
 // Handles POST /v1/completions and /v1/chat/completions. Takes ownership of replying; caller closes the socket.
@@ -161,13 +175,13 @@ inline void handle(Engine& eng, int sock, const std::string& request) {
         if (stream) {
             if (!eng.codec) { reply(sock, 400, "Bad Request", "{\"error\":\"stream needs a tokenizer (WEFT_TOKENIZER)\"}\n"); return; }
             std::string hdr = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
-            send(sock, hdr.c_str(), hdr.size(), MSG_NOSIGNAL);
+            send_all(sock, hdr.c_str(), hdr.size());
             const char* obj = is_chat0 ? "chat.completion.chunk" : "text_completion";
             auto chunk = [&](const std::string& text, const char* fin) {
                 std::string d = std::string("data: {\"object\":\"") + obj + "\",\"choices\":[{\"index\":0,";
                 if (is_chat0) d += "\"delta\":{\"content\":\"" + json_escape(text) + "\"},"; else d += "\"text\":\"" + json_escape(text) + "\",";
                 d += std::string("\"finish_reason\":") + (fin ? std::string("\"") + fin + "\"" : "null") + "}]}\n\n";
-                send(sock, d.c_str(), d.size(), MSG_NOSIGNAL);
+                send_all(sock, d.c_str(), d.size());
             };
             std::vector<int> ids; size_t emitted = 0;
             auto flush = [&](bool final_) {
@@ -185,7 +199,7 @@ inline void handle(Engine& eng, int sock, const std::string& request) {
             std::vector<int> out = eng.generate(prompt, max_new, !ign, finish, &pf, &dc, temp, top_p, seed, [&](int t) { ids.push_back(t); flush(false); });
             flush(true);
             chunk("", finish.c_str());
-            const char* done = "data: [DONE]\n\n"; send(sock, done, strlen(done), MSG_NOSIGNAL);
+            const char* done = "data: [DONE]\n\n"; send_all(sock, done, strlen(done));
             return;
         }
         std::vector<int> out = eng.generate(prompt, max_new, !ign, finish, &pf, &dc, temp, top_p, seed);

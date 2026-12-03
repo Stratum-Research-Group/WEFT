@@ -567,37 +567,39 @@ def _try_triton_leech24_packed_gemm(
     if not hasattr(_try_triton_leech24_packed_gemm, "_kernel_fp"):
         @triton.jit
         def _l24_packed_fp_kernel(
-            x_ptr, p_ptr, bs_ptr, sh_ptr, sg_ptr, out_ptr,
+            x_ptr, p_u32_ptr, bs_ptr, sh_ptr, sg_ptr, out_ptr,
             B, M, K_in, num_blocks,
-            BLOCK_B: tl.constexpr,
+            BLOCK_B: tl.constexpr, BLOCK_M: tl.constexpr,
         ):
             b_blk = tl.program_id(0)
-            row = tl.program_id(1)
-            if row >= M:
-                return
+            m_blk = tl.program_id(1)
             b_offs = b_blk * BLOCK_B + tl.arange(0, BLOCK_B)
+            m_offs = m_blk * BLOCK_M + tl.arange(0, BLOCK_M)
             b_mask = b_offs < B
-            acc = tl.zeros((BLOCK_B,), dtype=tl.float32)
+            m_mask = m_offs < M
+            nib_shifts = tl.arange(0, 8) * 4
+            w3_offs = tl.arange(0, 4)
+            w3_mask = w3_offs < 3
+            k32 = tl.arange(0, 32)
+            k24_mask = k32 < 24
+            acc = tl.zeros((BLOCK_B, BLOCK_M), dtype=tl.float32)
             for blk in range(0, num_blocks):
-                bs = tl.load(bs_ptr + row * num_blocks + blk).to(tl.float32)
-                p_base = row * (num_blocks * 12) + blk * 12
-                k_base = blk * 24
-                for b_idx in range(12):
-                    byte_val = tl.load(p_ptr + p_base + b_idx).to(tl.int32)
-                    lo = ((byte_val & 0x0F) << 28) >> 28
-                    hi = (((byte_val >> 4) & 0x0F) << 28) >> 28
-                    k0 = k_base + 2 * b_idx
-                    k1 = k0 + 1
-                    if k0 < K_in:
-                        xv0 = tl.load(x_ptr + b_offs * K_in + k0, mask=b_mask, other=0.0).to(tl.float32)
-                        sg0 = tl.load(sg_ptr + k0).to(tl.float32)
-                        acc += (xv0 * sg0) * (lo.to(tl.float32) * 0.5 * bs)
-                    if k1 < K_in:
-                        xv1 = tl.load(x_ptr + b_offs * K_in + k1, mask=b_mask, other=0.0).to(tl.float32)
-                        sg1 = tl.load(sg_ptr + k1).to(tl.float32)
-                        acc += (xv1 * sg1) * (hi.to(tl.float32) * 0.5 * bs)
-            acc = acc * tl.load(sh_ptr + row).to(tl.float32)
-            tl.store(out_ptr + b_offs * M + row, acc, mask=b_mask)
+                bs = tl.load(bs_ptr + m_offs * num_blocks + blk, mask=m_mask, other=0.0).to(tl.float32)
+                p_words = tl.load(p_u32_ptr + m_offs[:, None] * (num_blocks * 3) + blk * 3 + w3_offs[None, :], mask=m_mask[:, None] & w3_mask[None, :], other=0).to(tl.int32)
+                nibs = (((p_words[:, :, None] >> nib_shifts[None, None, :]) & 0x0F) << 28) >> 28
+                w_tile = (nibs.to(tl.float32) * (0.5 * bs)[:, None, None]).reshape(BLOCK_M, 32)
+                w_tile = tl.where(k24_mask[None, :], w_tile, 0.0)
+
+                k_offs = blk * 24 + k32
+                k_mask = k24_mask & (k_offs < K_in)
+                xv = tl.load(x_ptr + b_offs[:, None] * K_in + k_offs[None, :], mask=b_mask[:, None] & k_mask[None, :], other=0.0).to(tl.float32)
+                sg = tl.load(sg_ptr + k_offs, mask=k_mask, other=0.0).to(tl.float32)
+                x_tile = xv * sg[None, :]
+                acc += tl.dot(x_tile, tl.trans(w_tile), input_precision="ieee")
+            sh_val = tl.load(sh_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+            acc = acc * sh_val[None, :]
+            out_ptrs = out_ptr + b_offs[:, None] * M + m_offs[None, :]
+            tl.store(out_ptrs, acc, mask=b_mask[:, None] & m_mask[None, :])
 
         _try_triton_leech24_packed_gemm._kernel_fp = _l24_packed_fp_kernel
 
@@ -758,11 +760,13 @@ def _try_triton_leech24_packed_gemm(
     bs_fp = block_scale
     batch = int(x.shape[0])
     BLOCK_B = 16
+    BLOCK_M = 16
     y = torch.empty((batch, out_features), device=x.device, dtype=torch.float32)
-    grid = (triton.cdiv(batch, BLOCK_B), out_features)
+    grid = (triton.cdiv(batch, BLOCK_B), triton.cdiv(out_features, BLOCK_M))
+    pc_u32 = packed_u8.contiguous().view(torch.int32)
     _try_triton_leech24_packed_gemm._kernel_fp[grid](
         x.contiguous(),
-        packed_u8.contiguous(),
+        pc_u32,
         bs_fp.reshape(out_features, num_blocks).contiguous(),
         scale_h.contiguous(),
         scale_g.contiguous(),
@@ -772,6 +776,7 @@ def _try_triton_leech24_packed_gemm(
         in_features,
         num_blocks,
         BLOCK_B=BLOCK_B,
+        BLOCK_M=BLOCK_M,
     )
     if bias is not None:
         y = y + bias.float().unsqueeze(0)

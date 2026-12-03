@@ -19,6 +19,7 @@ from weft.serve_any import (
     UniversalSubBitModel,
     _try_triton_gated_mlp,
     _try_triton_i4_embed,
+    _try_triton_residual_rms_norm,
     _try_triton_rms_norm,
 )
 
@@ -178,3 +179,40 @@ def test_eval_fidelity_no_verify_checksum(tmp_path):
     )
     report = evaluate_model_health(str(tmp_path), packed_runtime=True, verify_checksum=False)
     assert report["all_layers_numerically_stable"] is True
+
+
+@requires_cuda_triton
+def test_triton_residual_rms_norm_and_fp32_batched_prefill():
+    from weft.e8_polytope import _try_triton_e8_packed_gemv
+    from weft.leech_polytope import _try_triton_leech24_packed_gemm
+
+    torch.manual_seed(0)
+    res = torch.randn(4, 256, device="cuda")
+    delta = torch.randn(4, 256, device="cuda")
+    w = torch.randn(256, device="cuda")
+    h_out, norm_out = _try_triton_residual_rms_norm(res, delta, w, 1e-5, 0.0)
+    h_ref = res + delta
+    norm_ref = h_ref * torch.rsqrt(h_ref.pow(2).mean(-1, keepdim=True) + 1e-5) * w
+    assert (h_out - h_ref).abs().max().item() < 1e-6
+    assert (norm_out - norm_ref).abs().max().item() < 1e-5
+
+    M, K = 48, 64
+    nb = K // 8
+    x = torch.randn(19, K, device="cuda", dtype=torch.float32)
+    sh = torch.randn(M, device="cuda", dtype=torch.float32)
+    sg = torch.randn(K, device="cuda", dtype=torch.float32)
+    p_u8 = torch.randint(0, 256, (M, nb * 4), device="cuda", dtype=torch.uint8)
+    bs_fp = torch.rand(M, nb, device="cuda", dtype=torch.float32) + 0.1
+    yb = _try_triton_e8_packed_gemv(x, p_u8, bs_fp, sh, sg, None, M, K, nb, super_scale=None, u4_scales=False)
+    ys = torch.cat([_try_triton_e8_packed_gemv(x[i:i + 1], p_u8, bs_fp, sh, sg, None, M, K, nb, super_scale=None, u4_scales=False) for i in range(19)], dim=0)
+    assert (yb - ys).abs().max().item() < 1e-4
+
+    K3 = 72
+    nb3 = K3 // 24
+    x3 = torch.randn(19, K3, device="cuda", dtype=torch.float32)
+    sg3 = torch.randn(K3, device="cuda", dtype=torch.float32)
+    p3 = torch.randint(0, 256, (M, nb3 * 12), device="cuda", dtype=torch.uint8)
+    bs_fp3 = torch.rand(M, nb3, device="cuda", dtype=torch.float32) + 0.1
+    yb3 = _try_triton_leech24_packed_gemm(x3, p3, bs_fp3, sh, sg3, None, M, K3, nb3, super_scale=None, u4_scales=False)
+    ys3 = torch.cat([_try_triton_leech24_packed_gemm(x3[i:i + 1], p3, bs_fp3, sh, sg3, None, M, K3, nb3, super_scale=None, u4_scales=False) for i in range(19)], dim=0)
+    assert (yb3 - ys3).abs().max().item() < 1e-4

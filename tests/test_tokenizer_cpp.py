@@ -183,6 +183,29 @@ def test_server_text_and_chat(tmp_path):
         print("\nserver text:", body["choices"][0]["text"][:60], body["timing"])
         code, body = post("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 2})
         assert code == 500 and "chat_template" in body["error"]  # this toy tokenizer has no recognised chat template: loud, not guessed
+
+        # Verify SSE streaming ("stream": True) and worker_pool concurrent requests
+        sreq = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/completions",
+            data=json.dumps({"prompt": text, "max_tokens": 4, "ignore_eos": True, "stream": True}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with _opener.open(sreq, timeout=60) as sresp:
+            sse_raw = sresp.read().decode("utf-8")
+        assert "data: [DONE]" in sse_raw and "text_completion" in sse_raw
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _hit(i: int):
+            if i % 2 == 0:
+                with _opener.open(f"http://127.0.0.1:{port}/health", timeout=30) as r:
+                    return r.status, json.loads(r.read())["status"] == "healthy"
+            c, b = post("/v1/completions", {"prompt": text, "max_tokens": 4, "ignore_eos": True})
+            return c, b["choices"][0]["token_ids"] == want[:4]
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            results = list(ex.map(_hit, range(6)))
+        assert all(c == 200 and ok for c, ok in results), results
     finally:
         p.kill()
 

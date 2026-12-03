@@ -62,6 +62,48 @@ def _try_triton_rms_norm(
     return out.reshape(x.shape)
 
 
+def _try_triton_residual_rms_norm(
+    residual: torch.Tensor,
+    delta: torch.Tensor,
+    w: torch.Tensor,
+    eps: float,
+    norm_offset: float,
+) -> Optional[Tuple[torch.Tensor, torch.Tensor]]:
+    if not (_HAS_TRITON and residual.is_cuda and residual.shape == delta.shape):
+        return None
+    D = residual.shape[-1]
+    if D > 8192:
+        return None
+    if not hasattr(_try_triton_residual_rms_norm, "_kernel"):
+        @triton.jit
+        def _res_rms_norm_kernel(res_ptr, d_ptr, w_ptr, h_out_ptr, norm_out_ptr, D, eps, norm_offset, BLOCK_D: tl.constexpr):
+            row = tl.program_id(0)
+            offs = tl.arange(0, BLOCK_D)
+            mask = offs < D
+            rv = tl.load(res_ptr + row * D + offs, mask=mask, other=0.0).to(tl.float32)
+            dv = tl.load(d_ptr + row * D + offs, mask=mask, other=0.0).to(tl.float32)
+            hv = rv + dv
+            tl.store(h_out_ptr + row * D + offs, hv, mask=mask)
+            wv = tl.load(w_ptr + offs, mask=mask, other=0.0).to(tl.float32) + norm_offset
+            var = tl.sum(hv * hv, axis=0) / D
+            rstd = tl.rsqrt(var + eps)
+            tl.store(norm_out_ptr + row * D + offs, hv * rstd * wv, mask=mask)
+        _try_triton_residual_rms_norm._kernel = _res_rms_norm_kernel
+
+    rc = residual.reshape(-1, D)
+    rc = rc if rc.is_contiguous() else rc.contiguous()
+    dc = delta.reshape(-1, D)
+    dc = dc if dc.is_contiguous() else dc.contiguous()
+    wc = w if (w.is_contiguous() and w.device == residual.device) else w.to(device=residual.device).contiguous()
+    h_out = torch.empty_like(rc)
+    norm_out = torch.empty_like(rc)
+    BLOCK_D = triton.next_power_of_2(D)
+    _try_triton_residual_rms_norm._kernel[(rc.shape[0],)](
+        rc, dc, wc, h_out, norm_out, D, float(eps), float(norm_offset), BLOCK_D=BLOCK_D,
+    )
+    return h_out.reshape(residual.shape), norm_out.reshape(residual.shape)
+
+
 def _try_triton_gated_mlp(
     gate: torch.Tensor,
     up: torch.Tensor,
@@ -417,6 +459,21 @@ class UniversalSubBitModel(nn.Module):
             w = w + norm_offset
         return self._rms_norm(x, w, eps)
 
+    def _residual_norm_w(
+        self,
+        residual: torch.Tensor,
+        delta: torch.Tensor,
+        w: Optional[torch.Tensor],
+        eps: float,
+        norm_offset: float,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        if w is not None:
+            fused = _try_triton_residual_rms_norm(residual, delta, w, eps, norm_offset)
+            if fused is not None:
+                return fused
+        h = residual + delta
+        return h, self._norm_w(h, w, eps, norm_offset)
+
     @staticmethod
     def _gated_mlp(gate: torch.Tensor, up: torch.Tensor, use_gelu: bool) -> torch.Tensor:
         y = _try_triton_gated_mlp(gate, up, use_gelu)
@@ -472,36 +529,7 @@ class UniversalSubBitModel(nn.Module):
         if new_kv_cache:
             past = int(next(iter(new_kv_cache.values()))[0].shape[2])
 
-        dense_embed = self.get_dense("model.embed_tokens.weight")
-        embed = self.get_layer("model.embed_tokens.weight")
-        if dense_embed is not None:
-            i4_scale = self.get_dense("model.embed_tokens.weight.__i4scale__")
-            i8_scale = self.get_dense("model.embed_tokens.weight.__i8scale__")
-            if i4_scale is not None:
-                if self._i4_cols is None:
-                    i4_shape = self.get_dense("model.embed_tokens.weight.__i4shape__")
-                    self._i4_cols = int(i4_shape[1].item())
-                cols = self._i4_cols
-                emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
-                packed_rows = emb_dev.view(-1, cols // 2)[input_ids]
-                lo = ((packed_rows & 0x0F).to(torch.int8) << 4) >> 4
-                hi = (((packed_rows >> 4) & 0x0F).to(torch.int8) << 4) >> 4
-                q_rows = torch.stack([lo, hi], dim=-1).reshape(*input_ids.shape, cols).to(dtype=torch.float32)
-                s_dev = i4_scale if i4_scale.device == device else i4_scale.to(device)
-                s_rows = s_dev.to(dtype=torch.float32)[input_ids]
-                h = (q_rows * s_rows) * a["embed_scale"]
-            elif i8_scale is not None:
-                q_rows = (dense_embed if dense_embed.device == device else dense_embed.to(device))[input_ids].float()
-                s_rows = (i8_scale if i8_scale.device == device else i8_scale.to(device))[input_ids].float()
-                h = (q_rows * s_rows) * a["embed_scale"]
-            else:
-                emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
-                h = emb_dev[input_ids] * a["embed_scale"]
-        elif embed is not None:
-            # FIX 11: Genuine weight-row gather from reconstructed embedding matrix (never two-hot synthetic)
-            h = embed.reconstruct_weight().to(device)[input_ids] * a["embed_scale"]
-        else:
-            raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")
+        h = self._embed_tokens(input_ids)
 
         if trace is not None:  # optional per-stage dump (used by scripts/export_layer_bundle.py)
             trace["embed"] = h.detach().clone()
@@ -518,6 +546,7 @@ class UniversalSubBitModel(nn.Module):
         for l, (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj,
                 four_norm, in_norm_w, qn, kn, post_attn_norm_w, pre_mlp_norm_w, post_mlp_norm_w) in enumerate(self._get_layer_specs()):
             residual = h
+            h_mlp_pre = None
             if q_proj is not None and k_proj is not None and v_proj is not None:
                 h_attn = self._norm_w(h, in_norm_w, eps, norm_offset)
                 q = q_proj(h_attn)
@@ -541,18 +570,19 @@ class UniversalSubBitModel(nn.Module):
                 new_kv_cache[l] = (k, v)
 
                 rep = nh // nkv
-                kk = k.repeat_interleave(rep, dim=1) if rep > 1 else k
-                vv = v.repeat_interleave(rep, dim=1) if rep > 1 else v
                 scale = attn_scale_cfg or (1.0 / math.sqrt(hd))
-                w = torch.matmul(q, kk.transpose(-1, -2)) * scale
-                if mask is not None:
-                    w = w.masked_fill(~mask, float("-inf"))
-                attn_out = torch.matmul(F.softmax(w, dim=-1), vv)
+                attn_out = F.scaled_dot_product_attention(
+                    q, k, v, attn_mask=mask, scale=scale, enable_gqa=(rep > 1),
+                )
                 attn_out = attn_out.transpose(1, 2).reshape(batch_size, seq_len, nh * hd)
                 attn_out = o_proj(attn_out) if o_proj is not None else attn_out
                 if four_norm:
                     attn_out = self._norm_w(attn_out, post_attn_norm_w, eps, norm_offset)
-                h = residual + attn_out
+                    h = residual + attn_out
+                elif gate_proj is not None and up_proj is not None:
+                    h, h_mlp_pre = self._residual_norm_w(residual, attn_out, pre_mlp_norm_w, eps, norm_offset)
+                else:
+                    h = residual + attn_out
             else:
                 h = residual
 
@@ -560,7 +590,7 @@ class UniversalSubBitModel(nn.Module):
                 trace[f"layer{l}.attn"] = h.detach().clone()
             if gate_proj is not None and up_proj is not None:
                 mlp_residual = h
-                h_mlp = self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
+                h_mlp = h_mlp_pre if h_mlp_pre is not None else self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
                 gp = gate_proj(h_mlp)
                 mlp_out = self._gated_mlp(gp, up_proj(h_mlp), use_gelu)
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out
@@ -574,22 +604,7 @@ class UniversalSubBitModel(nn.Module):
         if trace is not None:
             trace["final_norm"] = h.detach().clone()
 
-        dense_head = self.get_dense("lm_head.weight")
-        lm_head = self.get_layer("lm_head.weight")
-        if dense_head is not None:
-            if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
-                self._dense_head_t_cache = (device, dense_head.to(device).t().contiguous())
-            logits = torch.matmul(h, self._dense_head_t_cache[1])
-        elif lm_head is not None:
-            logits = lm_head(h)
-        elif dense_embed is not None:
-            if self._dense_head_t_cache is None or self._dense_head_t_cache[0] != device:
-                self._dense_head_t_cache = (device, dense_embed.to(device).t().contiguous())
-            logits = torch.matmul(h, self._dense_head_t_cache[1])
-        elif embed is not None:
-            logits = embed(h)
-        else:
-            logits = h
+        logits = self._lm_head_logits(h)
         if trace is not None:
             trace["logits"] = logits.detach().clone()
         return logits, new_kv_cache
@@ -704,22 +719,28 @@ class UniversalSubBitModel(nn.Module):
                 v_all = v_bufs[l]
 
                 rep = nh // nkv
-                kk = k_all.repeat_interleave(rep, dim=1) if rep > 1 else k_all
-                vv = v_all.repeat_interleave(rep, dim=1) if rep > 1 else v_all
                 scale = attn_scale_cfg or (1.0 / math.sqrt(hd))
-                w = torch.matmul(q, kk.transpose(-1, -2)) * scale + attn_mask
-                attn_out = torch.matmul(F.softmax(w, dim=-1), vv)
+                attn_out = F.scaled_dot_product_attention(
+                    q, k_all, v_all, attn_mask=attn_mask, scale=scale, enable_gqa=(rep > 1),
+                )
                 attn_out = attn_out.transpose(1, 2).reshape(batch_size, 1, nh * hd)
                 attn_out = o_proj(attn_out) if o_proj is not None else attn_out
                 if four_norm:
                     attn_out = self._norm_w(attn_out, post_attn_norm_w, eps, norm_offset)
-                h = residual + attn_out
+                    h = residual + attn_out
+                    h_mlp_pre = None
+                elif gate_proj is not None and up_proj is not None:
+                    h, h_mlp_pre = self._residual_norm_w(residual, attn_out, pre_mlp_norm_w, eps, norm_offset)
+                else:
+                    h = residual + attn_out
+                    h_mlp_pre = None
             else:
                 h = residual
+                h_mlp_pre = None
 
             if gate_proj is not None and up_proj is not None:
                 mlp_residual = h
-                h_mlp = self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
+                h_mlp = h_mlp_pre if h_mlp_pre is not None else self._norm_w(h, pre_mlp_norm_w, eps, norm_offset)
                 gp = gate_proj(h_mlp)
                 mlp_out = self._gated_mlp(gp, up_proj(h_mlp), use_gelu)
                 mlp_out = down_proj(mlp_out) if down_proj is not None else mlp_out

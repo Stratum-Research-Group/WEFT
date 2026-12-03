@@ -239,3 +239,77 @@ def test_triton_residual_rms_norm_and_fp32_batched_prefill():
     yb3 = _try_triton_leech24_packed_gemm(x3, p3, bs_fp3, sh, sg3, None, M, K3, nb3, super_scale=None, u4_scales=False)
     ys3 = torch.cat([_try_triton_leech24_packed_gemm(x3[i:i + 1], p3, bs_fp3, sh, sg3, None, M, K3, nb3, super_scale=None, u4_scales=False) for i in range(19)], dim=0)
     assert (yb3 - ys3).abs().max().item() < 1e-4
+
+
+@requires_cuda_triton
+@pytest.mark.parametrize("u4", [False, True])
+def test_e8_and_leech24_2shell_b1_triton_parity(u4: bool):
+    from weft.e8_polytope import quantize_block_scales_u4, quantize_block_scales_u8, quantize_linear_e8
+    from weft.leech_polytope import quantize_linear_leech24
+
+    qfn = quantize_block_scales_u4 if u4 else quantize_block_scales_u8
+    torch.manual_seed(0)
+    w_e8 = torch.randn(32, 64, device="cuda")
+    m_e8 = quantize_linear_e8(w_e8, num_shells=2, pack_int4=True)
+    m_e8.u4_scales = u4
+    m_e8.bs_u8, m_e8.super_scale = qfn(m_e8.block_scale)
+    ebs0, ess0 = qfn(m_e8.extra_block_scale[0])
+    setattr(m_e8, m_e8.extra_bs_u8[0], ebs0)
+    setattr(m_e8, m_e8.extra_super_scale[0], ess0)
+    x_e8 = torch.randn(1, 64, device="cuda")
+    with torch.no_grad():
+        y_tri = m_e8(x_e8)
+        y_ref = F.linear(x_e8, m_e8.reconstruct_weight().to(x_e8.dtype), m_e8.bias)
+    assert (y_tri - y_ref).abs().max().item() < 5e-3
+
+    w_l24 = torch.randn(32, 72, device="cuda")
+    m_l24 = quantize_linear_leech24(w_l24, num_shells=2, pack_int4=True)
+    m_l24.u4_scales = u4
+    m_l24.bs_u8, m_l24.super_scale = qfn(m_l24.block_scale)
+    lbs0, lss0 = qfn(m_l24.extra_block_scale[0])
+    setattr(m_l24, m_l24.extra_bs_u8[0], lbs0)
+    setattr(m_l24, m_l24.extra_super_scale[0], lss0)
+    x_l24 = torch.randn(1, 72, device="cuda")
+    with torch.no_grad():
+        y_tri2 = m_l24(x_l24)
+        y_ref2 = F.linear(x_l24, m_l24.reconstruct_weight().to(x_l24.dtype), m_l24.bias)
+    assert (y_tri2 - y_ref2).abs().max().item() < 5e-3
+
+
+@requires_cuda_triton
+def test_e8_1bpw_ldlq_cudagraph_parity(tmp_path):
+    torch.manual_seed(0)
+    cfg = transformers.LlamaConfig(
+        vocab_size=128,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=64,
+        rms_norm_eps=1e-5,
+        tie_word_embeddings=False,
+    )
+    hf = transformers.LlamaForCausalLM(cfg).eval()
+    p = str(tmp_path / "m1bpw.weft")
+    convert_model_to_weft(
+        {k: v.detach().clone() for k, v in hf.state_dict().items()},
+        cfg.to_dict(),
+        p,
+        quant_mode="e8_1bpw_ldlq",
+    )
+    m = UniversalSubBitModel([p], packed_runtime=True, verify_checksum=False).to("cuda")
+    ids = torch.tensor([[1, 2, 3, 4]], device="cuda")
+    assert torch.equal(
+        m.generate(ids, max_new_tokens=8, use_cuda_graph=False),
+        m.generate(ids, max_new_tokens=8, use_cuda_graph=True),
+    )
+
+
+def test_weft_bench_decode_cli_help():
+    import subprocess
+    import sys
+
+    r = subprocess.run([sys.executable, "-m", "weft.cli", "bench-decode", "--help"], capture_output=True, text=True)
+    assert r.returncode == 0
+    assert "Benchmark WEFT 4L-1024" in r.stdout

@@ -246,17 +246,46 @@ class Leech24PolytopeLinear(nn.Module):
         ):
             orig_prefix = x.shape[:-1]
             x_2d = x if x.ndim == 2 else x.reshape(-1, x.shape[-1])
+            bs0 = self.block_scale if self.bs_u8 is None else self.bs_u8
+            ss0 = self.super_scale
+            if (
+                len(self.extra_packed_leech_points) == 1
+                and x_2d.shape[0] == 1
+                and ss0 is not None
+                and getattr(self, self.extra_packed_leech_points[0]) is not None
+                and getattr(self, self.extra_bs_u8[0]) is not None
+                and getattr(self, self.extra_super_scale[0]) is not None
+            ):
+                y_2s = _try_triton_leech24_packed_2shell_gemv(
+                    x_2d,
+                    self.packed_leech_points,
+                    bs0,
+                    ss0,
+                    self.scale_h,
+                    getattr(self, self.extra_packed_leech_points[0]),
+                    getattr(self, self.extra_bs_u8[0]),
+                    getattr(self, self.extra_super_scale[0]),
+                    self.extra_scale_h[0],
+                    self.scale_g,
+                    self.bias,
+                    self.out_features,
+                    self.in_features,
+                    self.num_blocks,
+                    u4_scales=self.u4_scales,
+                )
+                if y_2s is not None:
+                    return y_2s if x.ndim == 2 else y_2s.reshape(*orig_prefix, self.out_features)
             y_triton = _try_triton_leech24_packed_gemm(
                 x_2d,
                 self.packed_leech_points,
-                self.block_scale if self.bs_u8 is None else self.bs_u8,
+                bs0,
                 self.scale_h,
                 self.scale_g,
                 self.bias,
                 self.out_features,
                 self.in_features,
                 self.num_blocks,
-                super_scale=self.super_scale,
+                super_scale=ss0,
                 u4_scales=self.u4_scales,
             )
             if y_triton is not None:
@@ -553,6 +582,114 @@ def quantize_linear_leech24_ldlq(
     return IncoherentLeech24Linear(base_l24, signs_in=signs_in, block_dim=block_dim, smooth_scales=sq_scales)
 
 
+def _try_triton_leech24_packed_2shell_gemv(
+    x: torch.Tensor,
+    p0: torch.Tensor,
+    bs0: torch.Tensor,
+    ss0: torch.Tensor,
+    sh0: torch.Tensor,
+    p1: torch.Tensor,
+    bs1: torch.Tensor,
+    ss1: torch.Tensor,
+    sh1: torch.Tensor,
+    scale_g: torch.Tensor,
+    bias: Optional[torch.Tensor],
+    out_features: int,
+    in_features: int,
+    num_blocks: int,
+    u4_scales: bool = False,
+) -> Optional[torch.Tensor]:
+    """Fused 2-shell B==1 Triton Leech24 int4-nibble GEMV."""
+    try:
+        import triton
+        import triton.language as tl
+    except Exception:
+        return None
+    if not hasattr(_try_triton_leech24_packed_2shell_gemv, "_kernel"):
+        @triton.jit
+        def _l24_packed_u8_2shell_gemv_kernel(
+            x_ptr, sg_ptr,
+            p0_ptr, bs0_ptr, ss0_ptr, sh0_ptr,
+            p1_ptr, bs1_ptr, ss1_ptr, sh1_ptr,
+            out_ptr, M, K_in, num_blocks, ng, bs_cols,
+            BLOCK_M: tl.constexpr, BLOCK_BLK: tl.constexpr, IS_U4: tl.constexpr,
+        ):
+            pid = tl.program_id(0)
+            m_offs = pid * BLOCK_M + tl.arange(0, BLOCK_M)
+            m_mask = m_offs < M
+            acc0 = tl.zeros((BLOCK_M,), dtype=tl.float32)
+            acc1 = tl.zeros((BLOCK_M,), dtype=tl.float32)
+            w3_offs = tl.arange(0, 4)
+            w3_mask = w3_offs < 3
+            nib_shifts = tl.arange(0, 8) * 4
+            k32 = tl.arange(0, 32)
+            k24_mask = k32 < 24
+            for blk_base in range(0, num_blocks, BLOCK_BLK):
+                blk_offs = blk_base + tl.arange(0, BLOCK_BLK)
+                blk_mask = blk_offs < num_blocks
+                k_offs = blk_offs[:, None] * 24 + k32[None, :]
+                km = (k_offs < K_in) & blk_mask[:, None] & k24_mask[None, :]
+                xs = tl.load(x_ptr + k_offs, mask=km, other=0.0).to(tl.float32) * tl.load(sg_ptr + k_offs, mask=km, other=0.0).to(tl.float32)
+
+                p_offs = m_offs[:, None, None] * (num_blocks * 3) + blk_offs[None, :, None] * 3 + w3_offs[None, None, :]
+                pm = m_mask[:, None, None] & blk_mask[None, :, None] & w3_mask[None, None, :]
+                pw0 = tl.load(p0_ptr + p_offs, mask=pm, other=0).to(tl.int32)
+                pw1 = tl.load(p1_ptr + p_offs, mask=pm, other=0).to(tl.int32)
+                n0 = ((((pw0[:, :, :, None] >> nib_shifts[None, None, None, :]) & 0x0F) << 28) >> 28).reshape(BLOCK_M, BLOCK_BLK, 32)
+                n1 = ((((pw1[:, :, :, None] >> nib_shifts[None, None, None, :]) & 0x0F) << 28) >> 28).reshape(BLOCK_M, BLOCK_BLK, 32)
+                d0 = tl.sum(n0.to(tl.float32) * xs[None, :, :] * 0.5, axis=2)
+                d1 = tl.sum(n1.to(tl.float32) * xs[None, :, :] * 0.5, axis=2)
+
+                rb_mask = m_mask[:, None] & blk_mask[None, :]
+                if IS_U4:
+                    bs_offs = m_offs[:, None] * bs_cols + (blk_offs[None, :] // 2)
+                    b0 = tl.load(bs0_ptr + bs_offs, mask=rb_mask, other=0).to(tl.int32)
+                    b1 = tl.load(bs1_ptr + bs_offs, mask=rb_mask, other=0).to(tl.int32)
+                    bv0 = ((b0 >> ((blk_offs[None, :] & 1) * 4)) & 0xF).to(tl.float32) / 15.0
+                    bv1 = ((b1 >> ((blk_offs[None, :] & 1) * 4)) & 0xF).to(tl.float32) / 15.0
+                else:
+                    bs_offs = m_offs[:, None] * num_blocks + blk_offs[None, :]
+                    bv0 = tl.load(bs0_ptr + bs_offs, mask=rb_mask, other=0).to(tl.float32) / 255.0
+                    bv1 = tl.load(bs1_ptr + bs_offs, mask=rb_mask, other=0).to(tl.float32) / 255.0
+                ss_offs = m_offs[:, None] * ng + (blk_offs[None, :] // 8)
+                sm = rb_mask & ((blk_offs[None, :] // 8) < ng)
+                sv0 = tl.load(ss0_ptr + ss_offs, mask=sm, other=0.0).to(tl.float32)
+                sv1 = tl.load(ss1_ptr + ss_offs, mask=sm, other=0.0).to(tl.float32)
+                acc0 += tl.sum(d0 * bv0 * sv0, axis=1)
+                acc1 += tl.sum(d1 * bv1 * sv1, axis=1)
+
+            val = acc0 * tl.load(sh0_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32) + \
+                  acc1 * tl.load(sh1_ptr + m_offs, mask=m_mask, other=0.0).to(tl.float32)
+            tl.store(out_ptr + m_offs, val, mask=m_mask)
+        _try_triton_leech24_packed_2shell_gemv._kernel = _l24_packed_u8_2shell_gemv_kernel
+
+    ng = int(ss0.shape[1])
+    bs_cols = (num_blocks + 1) // 2 if u4_scales else num_blocks
+    xc = x if x.is_contiguous() else x.contiguous()
+    sgc = scale_g if scale_g.is_contiguous() else scale_g.contiguous()
+    p0_u32 = (p0 if p0.is_contiguous() else p0.contiguous()).view(torch.int32)
+    p1_u32 = (p1 if p1.is_contiguous() else p1.contiguous()).view(torch.int32)
+    b0_f = (bs0 if bs0.is_contiguous() else bs0.contiguous()).view(out_features, bs_cols)
+    b1_f = (bs1 if bs1.is_contiguous() else bs1.contiguous()).view(out_features, bs_cols)
+    s0_c = ss0 if ss0.is_contiguous() else ss0.contiguous()
+    s1_c = ss1 if ss1.is_contiguous() else ss1.contiguous()
+    h0_c = sh0 if sh0.is_contiguous() else sh0.contiguous()
+    h1_c = sh1 if sh1.is_contiguous() else sh1.contiguous()
+    y = torch.empty((1, out_features), device=x.device, dtype=torch.float32)
+    BLOCK_M = 16
+    BLOCK_BLK = 4
+    _try_triton_leech24_packed_2shell_gemv._kernel[(triton.cdiv(out_features, BLOCK_M),)](
+        xc, sgc,
+        p0_u32, b0_f, s0_c, h0_c,
+        p1_u32, b1_f, s1_c, h1_c,
+        y, out_features, in_features, num_blocks, ng, bs_cols,
+        BLOCK_M=BLOCK_M, BLOCK_BLK=BLOCK_BLK, IS_U4=u4_scales,
+    )
+    if bias is not None:
+        y = y + bias.float().unsqueeze(0)
+    return y if x.dtype == torch.float32 else y.to(x.dtype)
+
+
 def _try_triton_leech24_packed_gemm(
     x: torch.Tensor,
     packed_u8: torch.Tensor,
@@ -761,7 +898,7 @@ def _try_triton_leech24_packed_gemm(
             )
         if bias is not None:
             y = y + bias.float().unsqueeze(0)
-        return y.to(x.dtype)
+        return y if x.dtype == torch.float32 else y.to(x.dtype)
     bs_fp = block_scale
     batch = int(x.shape[0])
     BLOCK_B = 16

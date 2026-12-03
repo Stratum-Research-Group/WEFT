@@ -293,6 +293,13 @@ def evaluate_model(weft_path: str, num_samples: int = 10, verify_checksum: bool 
 
 
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] in ("bench-decode", "playbook"):
+        import subprocess
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        script_rel = "scripts/bench_decode.py" if sys.argv[1] == "bench-decode" else "scripts/weft_cmd.py"
+        res = subprocess.run([sys.executable, os.path.join(repo_root, script_rel), *sys.argv[2:]])
+        sys.exit(res.returncode)
+
     parser = argparse.ArgumentParser(prog="weft", description="WEFT Sub-Bit Model Container CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -341,6 +348,14 @@ def main():
     sync_parser.add_argument("--repo-id", default="akarta-315h/weft-subbit-fleet", help="Target Hugging Face repository ID")
     sync_parser.add_argument("--dry-run", action="store_true", help="Perform dry run without uploading")
 
+    # Bench-Decode (delegates directly to scripts/bench_decode.py)
+    bench_decode_parser = subparsers.add_parser(
+        "bench-decode",
+        add_help=False,
+        help="Benchmark 4L-1024 decode & prefill throughput across quantization modes",
+    )
+    bench_decode_parser.add_argument("bench_decode_args", nargs=argparse.REMAINDER)
+
     # Playbook (delegates directly to scripts/weft_cmd.py)
     playbook_parser = subparsers.add_parser(
         "playbook",
@@ -349,7 +364,9 @@ def main():
     )
     playbook_parser.add_argument("playbook_args", nargs=argparse.REMAINDER)
 
-    args = parser.parse_args()
+    args, extra_args = parser.parse_known_args()
+    if args.command not in ("bench-decode", "playbook") and extra_args:
+        parser.error(f"unrecognized arguments: {' '.join(extra_args)}")
 
     if args.command == "inspect":
         inspect_model(args.model_path)
@@ -381,11 +398,17 @@ def main():
         import subprocess
         dry_flag = "--dry-run" if args.dry_run else ""
         subprocess.run(f"python scripts/sync_hf_fleet.py --repo-id {args.repo_id} {dry_flag}", shell=True)
+    elif args.command == "bench-decode":
+        import subprocess
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        bench_script = os.path.join(repo_root, "scripts", "bench_decode.py")
+        res = subprocess.run([sys.executable, bench_script, *args.bench_decode_args, *extra_args])
+        sys.exit(res.returncode)
     elif args.command == "playbook":
         import subprocess
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         cmd_script = os.path.join(repo_root, "scripts", "weft_cmd.py")
-        res = subprocess.run([sys.executable, cmd_script, *args.playbook_args])
+        res = subprocess.run([sys.executable, cmd_script, *args.playbook_args, *extra_args])
         sys.exit(res.returncode)
 
 

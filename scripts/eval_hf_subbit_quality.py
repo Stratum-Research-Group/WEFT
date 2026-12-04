@@ -245,7 +245,7 @@ def evaluate_weft_roundtrip(
         hf_run_device = "cpu"
         hf_dev = hf_model.to("cpu").float().eval()
 
-    calib_texts = list(prompts) + build_default_calib_texts()[:12]
+    calib_texts = list(prompts) + build_default_calib_texts()
     sample_ids = []
     for ct in calib_texts:
         c_ids, _, _ = prepare_prompt_ids(

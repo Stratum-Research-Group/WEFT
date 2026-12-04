@@ -341,6 +341,11 @@ def convert_model_to_weft(
                     effective_mode = "subbit"
                 else:
                     effective_mode = "e8_ldlq"
+            elif quant_mode == "hybrid_1bpw_e8":
+                if ".mlp.gate_proj" in layer_name or ".mlp.up_proj" in layer_name:
+                    effective_mode = "e8_1bpw_ldlq"
+                else:
+                    effective_mode = "e8_ldlq"
 
             target_dev = weight.device
             if quant_device == "auto":
@@ -495,7 +500,7 @@ def convert_model_to_weft(
                     del w_dev, b_dev, h_dev, e8_layer
                     _maybe_empty_cache()
                 continue
-            elif quant_mode == "e8_1bpw_ldlq":
+            elif effective_mode == "e8_1bpw_ldlq":
                 from weft.calibration import refit_polytope_scales_adamw
                 from weft.e8_polytope import E8Codebook1BPWLinear, IncoherentE8_1BPWLinear, quantize_linear_e8_1bpw_ldlq
 

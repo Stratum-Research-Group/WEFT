@@ -674,3 +674,127 @@ def convert_hf_model_to_weft(
     except Exception:
         pass
     return convert_model_to_weft(model.state_dict(), config, output_filepath, conv1d_keys=conv1d_keys, **kwargs)
+
+
+class _WeftDtypeLinearAdapter(torch.nn.Module):
+    """Thin adapter ensuring WEFT quantized linear layers preserve caller activation dtype."""
+
+    def __init__(self, inner: torch.nn.Module):
+        super().__init__()
+        self.inner = inner
+        self.in_features = getattr(inner, "in_features", None)
+        self.out_features = getattr(inner, "out_features", None)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        y = self.inner(x)
+        return y if y.dtype == x.dtype else y.to(x.dtype)
+
+
+def reload_weft_into_hf_model(
+    hf_model: torch.nn.Module,
+    weft_path: str,
+    packed_runtime: bool = True,
+    verify_checksum: bool = True,
+    zero_first: bool = True,
+    skip_prefixes: Tuple[str, ...] = ("vision_tower", "audio_tower", "embed_vision", "embed_audio", "multi_modal"),
+) -> Dict[str, Any]:
+    """
+    Zero-leakage loader that populates an existing HuggingFace `nn.Module` strictly from a
+    serialized `.weft` file on disk:
+      1. Optionally zeroes all non-skipped parameters and floating buffers first so no
+         pre-quantization FP16/BF16 weights can survive or leak.
+      2. Restores dense tensors (`container.dense`) and tied tensor aliases (`tied_tensors`).
+      3. Replaces every quantized linear submodule (`container.e8_layers` and `container.tensors`)
+         with the live reloaded WEFT module (`get_e8_linear` / `get_subbit_linear`).
+    Returns summary counts of zeroed, dense-restored, tied-restored, and quantized-replaced items.
+    """
+    container = WeftModelContainer.load(weft_path, verify_checksum=verify_checksum)
+
+    param_map = dict(hf_model.named_parameters())
+    buf_map = dict(hf_model.named_buffers())
+    state_keys = set(hf_model.state_dict().keys())
+    zeroed_count = 0
+
+    if zero_first:
+        with torch.no_grad():
+            seen_ptrs = set()
+            for name, p in param_map.items():
+                if any(s in name for s in skip_prefixes):
+                    continue
+                ptr = p.data_ptr()
+                if ptr not in seen_ptrs:
+                    p.zero_()
+                    seen_ptrs.add(ptr)
+                    zeroed_count += 1
+            for name, b in buf_map.items():
+                if any(s in name for s in skip_prefixes):
+                    continue
+                # Only zero persistent state_dict buffers (e.g. layer_scalar); never zero
+                # non-persistent derived config constants (embed_scale, rotary inv_freq).
+                if name in state_keys and b.is_floating_point():
+                    ptr = b.data_ptr()
+                    if ptr not in seen_ptrs:
+                        b.zero_()
+                        seen_ptrs.add(ptr)
+
+    dense_restored = 0
+    with torch.no_grad():
+        for name, arr in container.dense.items():
+            target = param_map.get(name)
+            if target is None:
+                target = buf_map.get(name)
+            if target is None:
+                continue
+            t_src = torch.from_numpy(np.ascontiguousarray(arr)).to(device=target.device, dtype=target.dtype)
+            target.copy_(t_src)
+            dense_restored += 1
+
+        tied_map = container.metadata.get("tied_tensors", {}) or {}
+        tied_restored = 0
+        for dst_name, src_name in tied_map.items():
+            dst_p = param_map.get(dst_name)
+            src_p = param_map.get(src_name)
+            if dst_p is not None and src_p is not None:
+                if dst_p.data_ptr() != src_p.data_ptr():
+                    dst_p.copy_(src_p.to(device=dst_p.device, dtype=dst_p.dtype))
+                tied_restored += 1
+            elif dst_p is not None and src_name in container.dense:
+                arr = container.dense[src_name]
+                dst_p.copy_(torch.from_numpy(np.ascontiguousarray(arr)).to(device=dst_p.device, dtype=dst_p.dtype))
+                tied_restored += 1
+
+    model_dev = next((p.device for p in hf_model.parameters()), torch.device("cpu"))
+    quant_replaced = 0
+
+    for layer_name in container.e8_layers:
+        parent_name, _, attr = layer_name.rpartition(".")
+        try:
+            parent = hf_model.get_submodule(parent_name) if parent_name else hf_model
+        except AttributeError:
+            continue
+        if not hasattr(parent, attr):
+            continue
+        q_mod = container.get_e8_linear(layer_name, packed_runtime=packed_runtime).to(model_dev)
+        setattr(parent, attr, _WeftDtypeLinearAdapter(q_mod))
+        quant_replaced += 1
+
+    for layer_name in container.tensors:
+        parent_name, _, attr = layer_name.rpartition(".")
+        try:
+            parent = hf_model.get_submodule(parent_name) if parent_name else hf_model
+        except AttributeError:
+            continue
+        if not hasattr(parent, attr):
+            continue
+        q_mod = container.get_subbit_linear(layer_name).to(model_dev)
+        setattr(parent, attr, _WeftDtypeLinearAdapter(q_mod))
+        quant_replaced += 1
+
+    return {
+        "zeroed_parameters": zeroed_count,
+        "dense_restored": dense_restored,
+        "tied_restored": tied_restored,
+        "quant_replaced": quant_replaced,
+        "e8_layers_in_file": len(container.e8_layers),
+        "subbit_layers_in_file": len(container.tensors),
+    }

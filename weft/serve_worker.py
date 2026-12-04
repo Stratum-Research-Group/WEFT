@@ -21,6 +21,7 @@ from typing import List, Optional
 
 import torch
 
+from weft.chat_template import get_chat_stop_token_ids, render_chat_messages
 from weft.serve_any import load_universal_subbit_model
 
 _LOCK = None
@@ -65,8 +66,10 @@ class Engine:
     def eos_ids(self) -> List[int]:
         e = self.model.config.get("eos_token_id")
         ids = [e] if isinstance(e, int) else list(e or [])
-        if self.tok is not None and self.tok.eos_token_id is not None and self.tok.eos_token_id not in ids:
-            ids.append(self.tok.eos_token_id)
+        if self.tok is not None:
+            for tid in get_chat_stop_token_ids(self.tok):
+                if tid not in ids:
+                    ids.append(tid)
         return ids
 
     def prompt_ids(self, body: dict) -> List[int]:
@@ -74,7 +77,7 @@ class Engine:
             raise ValueError("no tokenizer: start the worker with --tokenizer <hf model dir>")
         if "messages" in body:
             if getattr(self.tok, "chat_template", None):
-                text = self.tok.apply_chat_template(body["messages"], tokenize=False, add_generation_prompt=True)
+                text = render_chat_messages(body["messages"], tokenizer=self.tok, add_generation_prompt=True)
             else:
                 text = "\n".join(f'{m.get("role", "user")}: {m.get("content", "")}' for m in body["messages"]) + "\nassistant:"
             return self.tok(text, add_special_tokens=False)["input_ids"]

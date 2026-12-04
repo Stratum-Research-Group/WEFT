@@ -17,11 +17,13 @@ import torch.nn.functional as F
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from weft.calibration import (
+    build_default_calib_texts,
     capture_model_calib_inputs,
     procrustes_align_activations,
     refit_polytope_scales_adamw,
     refit_row_scales_closed_form,
 )
+from weft.chat_template import detect_chat_family, prepare_prompt_ids
 from weft.e8_polytope import (
     quantize_linear_e8_1bpw_ldlq,
     quantize_linear_e8_incoherent,
@@ -32,11 +34,11 @@ from weft.converter import factorize_linear_layer
 
 
 PROMPTS: List[str] = [
-    "The capital of France is",
-    "In quantum mechanics, the wave function",
-    "def fibonacci(n):",
-    "Explain why the sky is blue:",
-    "2 + 2 * 3 =",
+    "What is the capital of France?",
+    "In quantum mechanics, what does the wave function represent in one sentence?",
+    "Write a concise Python function `def fibonacci(n):` returning the nth Fibonacci number.",
+    "Explain in two sentences why the sky appears blue during the day.",
+    "Compute 2 + 2 * 3 and show the arithmetic order of operations.",
 ]
 
 
@@ -103,8 +105,8 @@ def evaluate_model_prompts(
 ) -> Dict[str, List[Dict]]:
     if modes is None:
         modes = ["e8_incoherent", "e8_ldlq"]
-    tok = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
-    fp32 = AutoModelForCausalLM.from_pretrained(model_id, local_files_only=True).eval()
+    tok = AutoTokenizer.from_pretrained(model_id)
+    fp32 = AutoModelForCausalLM.from_pretrained(model_id).eval()
 
     sample_ids = [tok(p, return_tensors="pt")["input_ids"] for p in PROMPTS]
     calib_inputs = capture_model_calib_inputs(fp32, sample_ids)
@@ -174,7 +176,7 @@ def evaluate_model_prompts(
 def evaluate_weft_roundtrip(
     model_id_or_dir: str = None,
     quant_mode: str = "e8_ldlq",
-    max_new_tokens: int = 20,
+    max_new_tokens: int = 32,
     min_cos_sim: float = 0.90,
     max_kl_div: float = 1.0,
     device: str = None,
@@ -182,71 +184,193 @@ def evaluate_weft_roundtrip(
     prompts: List[str] = None,
     hf_model: torch.nn.Module = None,
     tokenizer=None,
+    use_chat_template: bool = None,
+    system_prompt: str = None,
+    num_shells: int = 1,
+    pack_int4: bool = True,
+    u8_scales: bool = True,
+    use_smoothquant: bool = True,
 ) -> Dict:
     """
-    End-to-end pre- vs post-quantization gate:
-    1) Runs the true HF model on prompts,
-    2) Converts it to a serialized .weft container via convert_model_to_weft,
-    3) Loads the .weft container back with UniversalSubBitModel,
-    4) Verifies logits, PPL, top-1/top-5 agreement, and greedy generation match.
+    End-to-end pre- vs post-quantization zero-leakage gate:
+      1) Formats prompts using `weft.chat_template` (auto-enabled when `tokenizer.chat_template` exists),
+      2) Captures calibration activations and pre-quantization HF logits, PPL, and greedy answers,
+      3) Converts the model to a serialized `.weft` container on disk via `convert_model_to_weft`,
+      4) Zeroes all weights in the HF model and reloads strictly from `.weft` (`reload_weft_into_hf_model`),
+      5) Verifies post-reload logits, PPL, top-1/top-5 agreement, and greedy answers match pre-quantization.
     """
+    import copy
+    import gc
     import math
+    import os
     import tempfile
-    from weft.converter import convert_model_to_weft
-    from weft.serve_any import UniversalSubBitModel
+    from weft.converter import convert_model_to_weft, reload_weft_into_hf_model
 
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
     if prompts is None:
         prompts = PROMPTS
+    caller_passed_model = hf_model is not None
     if hf_model is None or tokenizer is None:
         if not model_id_or_dir:
             raise ValueError("Provide either model_id_or_dir or (hf_model, tokenizer)")
-        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir, local_files_only=True)
-        hf_model = AutoModelForCausalLM.from_pretrained(model_id_or_dir, local_files_only=True).eval()
+        tokenizer = AutoTokenizer.from_pretrained(model_id_or_dir)
+        load_dtype = torch.bfloat16 if device.startswith("cuda") else torch.float32
+        try:
+            hf_model = AutoModelForCausalLM.from_pretrained(model_id_or_dir, dtype=load_dtype).eval()
+        except Exception:
+            from transformers import AutoModelForImageTextToText
+            hf_model = AutoModelForImageTextToText.from_pretrained(model_id_or_dir, dtype=load_dtype).eval()
+    elif caller_passed_model:
+        # Work on a copy so caller's in-memory hf_model is not mutated by zeroing/replacement
+        hf_model = copy.deepcopy(hf_model).eval()
 
-    hf_dev = hf_model.to(device).eval()
-    sample_ids = [tokenizer(p, return_tensors="pt")["input_ids"].to(device) for p in prompts]
+    chat_fam = detect_chat_family(getattr(tokenizer, "chat_template", None))
+    has_tpl = bool(getattr(tokenizer, "chat_template", None))
+    chat_applied = has_tpl if use_chat_template is None else bool(use_chat_template and has_tpl)
+
+    hf_run_device = device
+    try:
+        hf_dev = hf_model.to(device).eval()
+    except torch.OutOfMemoryError:
+        if device.startswith("cuda"):
+            torch.cuda.empty_cache()
+        hf_run_device = "cpu"
+        hf_dev = hf_model.to("cpu").float().eval()
+
+    calib_texts = list(prompts) + build_default_calib_texts()[:12]
+    sample_ids = []
+    for ct in calib_texts:
+        c_ids, _, _ = prepare_prompt_ids(
+            ct, tokenizer, use_chat_template=use_chat_template, system_prompt=system_prompt
+        )
+        sample_ids.append(c_ids.to(hf_run_device))
     calib_inputs = capture_model_calib_inputs(hf_dev, sample_ids)
+    del sample_ids
+    if hf_run_device.startswith("cuda"):
+        torch.cuda.empty_cache()
+
+    skip_terms = ("vision_tower", "audio_tower", "embed_vision", "embed_audio", "multi_modal")
+    calib_cpu = {
+        ck: cv.cpu()
+        for ck, cv in calib_inputs.items()
+        if not any(s in ck for s in skip_terms)
+    }
+    del calib_inputs
+
+    fp_records = []
+    with torch.inference_mode():
+        for prompt in prompts:
+            ids_cpu, rendered, stop_ids = prepare_prompt_ids(
+                prompt, tokenizer, use_chat_template=use_chat_template, system_prompt=system_prompt
+            )
+            input_ids = ids_cpu.to(hf_run_device)
+            fp_out = hf_dev(input_ids=input_ids)
+            fp_all = fp_out.logits.float().cpu()
+            fp_last = fp_all[:, -1, :]
+            fp_top1 = int(fp_last.argmax(dim=-1).item())
+            fp_top5 = set(fp_last.topk(min(5, fp_last.size(-1)), dim=-1).indices[0].tolist())
+            gen_kwargs = {"max_new_tokens": max_new_tokens, "do_sample": False}
+            if stop_ids:
+                gen_kwargs["eos_token_id"] = stop_ids
+            if getattr(tokenizer, "pad_token_id", None) is not None:
+                gen_kwargs["pad_token_id"] = tokenizer.pad_token_id
+            elif stop_ids:
+                gen_kwargs["pad_token_id"] = stop_ids[0]
+            fp_gen_ids = hf_dev.generate(input_ids, **gen_kwargs)
+            new_tokens = fp_gen_ids[0, input_ids.shape[1]:] if chat_applied else fp_gen_ids[0]
+            fp_gen = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+            fp_records.append((prompt, rendered, stop_ids, ids_cpu, fp_all, fp_last, fp_top1, fp_top5, fp_gen))
+
+    cfg_dict = hf_dev.config.to_dict()
+    conv1d_keys = set()
+    try:
+        from transformers.pytorch_utils import Conv1D
+        for m_name, m_mod in hf_dev.named_modules():
+            if isinstance(m_mod, Conv1D):
+                conv1d_keys.add(m_name)
+    except Exception:
+        pass
+
+    sd = {}
+    for k, v in hf_dev.state_dict().items():
+        if any(skip in k for skip in skip_terms):
+            continue
+        sd[k] = v.detach().cpu().clone()
+
+    # Move HF model to CPU during conversion so CUDA VRAM is completely free for LDLQ/SVD
+    hf_dev.cpu()
+    gc.collect()
+    if device.startswith("cuda"):
+        torch.cuda.empty_cache()
 
     td_ctx = None
     if out_weft_path is None:
         td_ctx = tempfile.TemporaryDirectory()
         weft_path = str(Path(td_ctx.name) / f"roundtrip_{quant_mode}.weft")
     else:
+        Path(out_weft_path).parent.mkdir(parents=True, exist_ok=True)
         weft_path = out_weft_path
 
     try:
-        sd = {k: v.detach().cpu().clone() for k, v in hf_dev.state_dict().items()}
         convert_model_to_weft(
             sd,
-            hf_dev.config.to_dict(),
+            cfg_dict,
             weft_path,
             quant_mode=quant_mode,
-            calib_inputs=calib_inputs,
+            calib_inputs=calib_cpu,
+            conv1d_keys=conv1d_keys,
+            num_shells=num_shells,
+            pack_int4=pack_int4,
+            u8_scales=u8_scales,
+            use_smoothquant=use_smoothquant,
+            progress=True,
         )
-        weft_model = UniversalSubBitModel([weft_path], packed_runtime=True, verify_checksum=True).to(device)
+        del sd, calib_cpu
+        gc.collect()
+        if device.startswith("cuda"):
+            torch.cuda.empty_cache()
+
+        weft_size_bytes = os.path.getsize(weft_path)
+
+        reload_stats = reload_weft_into_hf_model(
+            hf_dev,
+            weft_path,
+            packed_runtime=True,
+            verify_checksum=True,
+            zero_first=True,
+            skip_prefixes=skip_terms,
+        )
+
+        weft_run_device = device
+        try:
+            hf_dev = hf_dev.to(device).eval()
+        except torch.OutOfMemoryError:
+            if device.startswith("cuda"):
+                torch.cuda.empty_cache()
+            weft_run_device = "cpu"
+            hf_dev = hf_dev.to("cpu").float().eval()
 
         rows = []
         with torch.inference_mode():
-            for prompt in prompts:
-                enc = tokenizer(prompt, return_tensors="pt")
-                input_ids = enc["input_ids"].to(device)
-                fp_out = hf_dev(input_ids=input_ids)
-                fp_all = fp_out.logits.float()
-                fp_last = fp_all[:, -1, :]
-                fp_top1 = int(fp_last.argmax(dim=-1).item())
-                fp_top5 = set(fp_last.topk(min(5, fp_last.size(-1)), dim=-1).indices[0].tolist())
-                fp_gen_ids = hf_dev.generate(input_ids, max_new_tokens=max_new_tokens, do_sample=False)
-                fp_gen = tokenizer.decode(fp_gen_ids[0], skip_special_tokens=True)
-
-                weft_all, _ = weft_model.forward(input_ids, kv_cache=None)
-                weft_all = weft_all.float()
+            for prompt, rendered, stop_ids, ids_cpu, fp_all, fp_last, fp_top1, fp_top5, fp_gen in fp_records:
+                input_ids = ids_cpu.to(weft_run_device)
+                weft_out = hf_dev(input_ids=input_ids)
+                weft_all = weft_out.logits.float().cpu()
                 weft_last = weft_all[:, -1, :]
                 weft_top1 = int(weft_last.argmax(dim=-1).item())
                 weft_top5 = set(weft_last.topk(min(5, weft_last.size(-1)), dim=-1).indices[0].tolist())
-                weft_gen_ids = weft_model.generate(input_ids, max_new_tokens=max_new_tokens, use_cuda_graph=device.startswith("cuda"))
-                weft_gen = tokenizer.decode(weft_gen_ids[0], skip_special_tokens=True)
+
+                gen_kwargs = {"max_new_tokens": max_new_tokens, "do_sample": False}
+                if stop_ids:
+                    gen_kwargs["eos_token_id"] = stop_ids
+                if getattr(tokenizer, "pad_token_id", None) is not None:
+                    gen_kwargs["pad_token_id"] = tokenizer.pad_token_id
+                elif stop_ids:
+                    gen_kwargs["pad_token_id"] = stop_ids[0]
+                weft_gen_ids = hf_dev.generate(input_ids, **gen_kwargs)
+                new_weft_tokens = weft_gen_ids[0, input_ids.shape[1]:] if chat_applied else weft_gen_ids[0]
+                weft_gen = tokenizer.decode(new_weft_tokens, skip_special_tokens=True).strip()
 
                 cos = float(F.cosine_similarity(fp_last, weft_last, dim=-1).item())
                 kl = float(
@@ -259,7 +383,7 @@ def evaluate_weft_roundtrip(
                 fp_ppl = None
                 weft_ppl = None
                 if input_ids.shape[1] >= 2:
-                    lbl = input_ids[:, 1:].contiguous()
+                    lbl = ids_cpu[:, 1:].contiguous()
                     fp_loss = float(F.cross_entropy(fp_all[:, :-1, :].contiguous().view(-1, fp_all.size(-1)), lbl.view(-1)).item())
                     weft_loss = float(F.cross_entropy(weft_all[:, :-1, :].contiguous().view(-1, weft_all.size(-1)), lbl.view(-1)).item())
                     fp_ppl = math.exp(min(fp_loss, 20.0))
@@ -283,8 +407,17 @@ def evaluate_weft_roundtrip(
         top5_acc = sum(r["top5_overlap"] for r in rows) / max(1, len(rows))
         passed = (avg_cos >= min_cos_sim) and (avg_kl <= max_kl_div)
         return {
+            "model": model_id_or_dir,
             "quant_mode": quant_mode,
-            "device": device,
+            "num_shells": num_shells,
+            "pack_int4": pack_int4,
+            "u8_scales": u8_scales,
+            "device": weft_run_device,
+            "chat_template_used": chat_applied,
+            "chat_family": chat_fam,
+            "weft_path": out_weft_path,
+            "weft_size_mb": round(weft_size_bytes / (1024 * 1024), 2),
+            "reload_stats": reload_stats,
             "avg_cos_sim": avg_cos,
             "avg_kl_div": avg_kl,
             "top1_match_rate": top1_acc,
@@ -328,15 +461,20 @@ if __name__ == "__main__":
     import sys
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default="gpt2")
+    parser.add_argument("--model", default="google/gemma-4-E2B-it")
     parser.add_argument("--out", default="docs/HF_SUBBIT_QUALITY_REPORT.md")
     parser.add_argument("--num-shells", type=int, default=1)
-    parser.add_argument("--modes", nargs="+", default=["e8_incoherent", "e8_ldlq"])
-    parser.add_argument("--use-smoothquant", action="store_true")
+    parser.add_argument("--modes", nargs="+", default=["e8_ldlq"])
+    parser.add_argument("--use-smoothquant", action="store_true", default=True)
+    parser.add_argument("--no-smoothquant", dest="use_smoothquant", action="store_false")
+    parser.add_argument("--no-pack-int4", dest="pack_int4", action="store_false", default=True)
+    parser.add_argument("--no-u8-scales", dest="u8_scales", action="store_false", default=True)
     parser.add_argument("--procrustes", action="store_true", help="Fit Plato's Key Procrustes alignment on calibration logits")
-    parser.add_argument("--weft-roundtrip", action="store_true", help="Run end-to-end .weft conversion -> UniversalSubBitModel vs HF gate")
+    parser.add_argument("--weft-roundtrip", action="store_true", help="Run end-to-end .weft conversion -> zero-leakage HF reload gate")
+    parser.add_argument("--raw-prompts", action="store_true", help="Disable chat template rendering even when tokenizer has chat_template")
+    parser.add_argument("--system-prompt", default=None, help="Optional system message when applying chat template")
     parser.add_argument("--device", default=None)
-    parser.add_argument("--max-new-tokens", type=int, default=20)
+    parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--min-cos-sim", type=float, default=0.90)
     parser.add_argument("--max-kl-div", type=float, default=1.0)
     parser.add_argument("--save-weft", default=None, help="Optional path to keep the verified .weft output")
@@ -345,6 +483,10 @@ if __name__ == "__main__":
         all_ok = True
         reports = []
         for qm in args.modes:
+            save_target = args.save_weft
+            if save_target and len(args.modes) > 1:
+                sp = Path(save_target)
+                save_target = str(sp.with_name(f"{sp.stem}_{qm}{sp.suffix}"))
             rep = evaluate_weft_roundtrip(
                 model_id_or_dir=args.model,
                 quant_mode=qm,
@@ -352,7 +494,13 @@ if __name__ == "__main__":
                 min_cos_sim=args.min_cos_sim,
                 max_kl_div=args.max_kl_div,
                 device=args.device,
-                out_weft_path=args.save_weft,
+                out_weft_path=save_target,
+                use_chat_template=(False if args.raw_prompts else None),
+                system_prompt=args.system_prompt,
+                num_shells=args.num_shells,
+                pack_int4=args.pack_int4,
+                u8_scales=args.u8_scales,
+                use_smoothquant=args.use_smoothquant,
             )
             reports.append(rep)
             all_ok = all_ok and rep["passed"]

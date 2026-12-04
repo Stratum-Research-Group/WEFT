@@ -320,8 +320,18 @@ def test_weft_roundtrip_pre_vs_post_gate():
     from scripts.eval_hf_subbit_quality import evaluate_weft_roundtrip
 
     class _ToyTok:
-        def __call__(self, text, return_tensors="pt"):
-            ids = [max(1, (ord(c) % 60) + 1) for c in text[:8]]
+        chat_template = "{# Google Gemma 4 Canonical Chat Template #}<|turn>user\n<turn|>"
+        bos_token = "<bos>"
+        eos_token = "<eos>"
+        eos_token_id = 2
+        unk_token_id = 0
+        pad_token_id = 0
+
+        def convert_tokens_to_ids(self, tok):
+            return 3 if tok == "<turn|>" else 0
+
+        def __call__(self, text, return_tensors="pt", add_special_tokens=True):
+            ids = [max(1, (ord(c) % 60) + 1) for c in text[:16]]
             return {"input_ids": torch.tensor([ids], dtype=torch.long)}
 
         def decode(self, ids, skip_special_tokens=True):
@@ -337,7 +347,7 @@ def test_weft_roundtrip_pre_vs_post_gate():
         num_key_value_heads=2,
         max_position_embeddings=64,
         rms_norm_eps=1e-5,
-        tie_word_embeddings=False,
+        tie_word_embeddings=True,
     )
     hf = transformers.LlamaForCausalLM(cfg).eval()
     rep = evaluate_weft_roundtrip(
@@ -351,5 +361,9 @@ def test_weft_roundtrip_pre_vs_post_gate():
         tokenizer=_ToyTok(),
     )
     assert rep["passed"] is True
+    assert rep["chat_template_used"] is True
+    assert rep["chat_family"] == "gemma4"
+    assert rep["reload_stats"]["zeroed_parameters"] > 0
+    assert rep["reload_stats"]["quant_replaced"] == 14
     assert rep["avg_cos_sim"] > 0.5
     assert len(rep["rows"]) == 2

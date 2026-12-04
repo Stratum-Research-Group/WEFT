@@ -157,7 +157,7 @@ def refit_polytope_scales_adamw(
     lr: float = 1e-2,
     anchor_reg: float = 1e-2,
 ) -> torch.nn.Module:
-    """20-step scale-only (block_scale, scale_h, scale_g) AdamW calibration with scale-anchor L2 reg."""
+    """20-step scale-only (block_scale, scale_h, scale_g) AdamW calibration with scale-relative L2 reg and best-loss rollback."""
     if X_calib.numel() == 0:
         return layer
     x = X_calib.to(device=W_orig.device, dtype=torch.float32)
@@ -172,21 +172,52 @@ def refit_polytope_scales_adamw(
             bias = getattr(layer.base_1bpw, "bias", None)
         if bias is not None:
             y_ref = y_ref + bias.to(device=x.device, dtype=torch.float32)
-        y_scale = float(y_ref.pow(2).mean().clamp_min(1e-6))
+        y_scale = float(y_ref.pow(2).mean().clamp_min(1e-12))
+        init_mse = float(torch.nn.functional.mse_loss(layer(x).float(), y_ref).item())
     params = [p for n, p in layer.named_parameters() if "scale" in n and p.requires_grad]
     if not params:
         return layer
     init_vals = [p.detach().clone() for p in params]
-    opt = torch.optim.AdamW(params, lr=lr)
+    best_vals = [p.detach().clone() for p in params]
+    best_mse = init_mse
+
+    # Scale-invariant AdamW step size: bound per-step update relative to each parameter's initial RMS
+    param_groups = []
+    for p, p0 in zip(params, init_vals):
+        p_rms = float(p0.float().pow(2).mean().sqrt().item())
+        eff_lr = lr * min(1.0, max(1e-5, p_rms))
+        param_groups.append({"params": [p], "lr": eff_lr})
+    opt = torch.optim.AdamW(param_groups)
+
     with torch.enable_grad():
         for _ in range(steps):
             opt.zero_grad()
-            loss = torch.nn.functional.mse_loss(layer(x).float(), y_ref)
+            mse = torch.nn.functional.mse_loss(layer(x).float(), y_ref)
+            mse_val = float(mse.detach().item())
+            if mse_val < best_mse:
+                best_mse = mse_val
+                best_vals = [p.detach().clone() for p in params]
+            loss = mse / y_scale
             if anchor_reg > 0.0:
-                reg = sum((p - p0).pow(2).mean() for p, p0 in zip(params, init_vals))
-                loss = loss + (anchor_reg * y_scale) * reg
+                reg = sum(
+                    ((p - p0) / p0.abs().mean().clamp_min(1e-6)).pow(2).mean()
+                    for p, p0 in zip(params, init_vals)
+                )
+                loss = loss + anchor_reg * reg
             loss.backward()
             opt.step()
+
+    with torch.no_grad():
+        final_mse = float(torch.nn.functional.mse_loss(layer(x).float(), y_ref).item())
+        if final_mse > best_mse:
+            for p, bv in zip(params, best_vals):
+                p.copy_(bv)
+        if hasattr(layer, "reconstruct_weight"):
+            w_denom = max(float(torch.norm(W_orig.float()).item()), 1e-12)
+            ratio = float(torch.norm(layer.reconstruct_weight().float()).item()) / w_denom
+            if not (0.2 <= ratio <= 1.8):
+                for p, p0 in zip(params, init_vals):
+                    p.copy_(p0)
     return layer
 
 

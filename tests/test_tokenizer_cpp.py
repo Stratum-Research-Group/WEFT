@@ -260,3 +260,34 @@ def test_step9_mistral_rejects_tools_and_bad_roles(tok_bin):
     for m in bad:
         r = subprocess.run([tok_bin, "chat", d], input=json.dumps(m) + "\n", capture_output=True, text=True)
         assert r.returncode != 0 and "FAIL" in r.stderr, (m, r.stdout, r.stderr)
+
+
+def test_gemma4_chat_template_cpp_and_python_parity(tok_bin, tmp_path):
+    """Verifies C++ weft_chat_template.h (including chat_template.jinja loading) and weft/chat_template.py
+    match on Gemma 4 canonical chat formatting (<|turn>...<turn|>), plus real Gemma 4 tokenizer parity when cached."""
+    from weft.chat_template import detect_chat_family, render_builtin_chat_template
+
+    ref, d = _make("gemmalike", str(tmp_path / "gemma4_tok"))
+    jinja_src = "{# Google Gemma 4 Canonical Chat Template #}\n<|turn>user\n...<turn|>\n<|turn>model\n"
+    (tmp_path / "gemma4_tok" / "chat_template.jinja").write_text(jinja_src, encoding="utf-8")
+    assert detect_chat_family(jinja_src) == "gemma4"
+
+    chats = [
+        [{"role": "user", "content": "What is the capital of France?"}],
+        [
+            {"role": "system", "content": " Be concise. "},
+            {"role": "user", "content": "Hi"},
+            {"role": "assistant", "content": "<|channel>thought\nstep 1<channel|>Hello!"},
+            {"role": "user", "content": "2+2?"},
+        ],
+    ]
+    cpp_rendered = _run(tok_bin, "chat", d, chats)
+    for msgs, cpp_out in zip(chats, cpp_rendered):
+        py_out = render_builtin_chat_template(msgs, family="gemma4", bos_token="<bos>", eos_token="<eos>")
+        assert cpp_out == py_out
+
+    import glob
+    hub_snaps = sorted(glob.glob(os.path.expanduser("~/.cache/huggingface/hub/models--google--gemma-4-E2B-it/snapshots/*")))
+    if hub_snaps:
+        r = subprocess.run([sys.executable, "scripts/check_tokenizer_parity.py", hub_snaps[-1], "--bin", tok_bin], capture_output=True, text=True)
+        assert r.returncode == 0 and "chat ids: 5/5 match" in r.stdout, r.stdout + r.stderr

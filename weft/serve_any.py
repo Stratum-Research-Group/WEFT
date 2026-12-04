@@ -267,8 +267,12 @@ class UniversalSubBitModel(nn.Module):
         device, dtype, non_blocking, _ = torch._C._nn._parse_to(*args, **kwargs)
         if device is not None or dtype is not None:
             for k, t in list(self.dense.items()):
+                # Keep oversized auxiliary embedding tables (e.g. Gemma 4 embed_tokens_per_layer) on CPU
+                if device is not None and torch.device(device).type == "cuda" and "embed_tokens_per_layer" in k:
+                    continue
                 if t.is_floating_point():
-                    self.dense[k] = t.to(device=device, dtype=dtype, non_blocking=non_blocking)
+                    target_dt = t.dtype if (dtype is None and t.ndim >= 2 and t.numel() > 10_000_000) else dtype
+                    self.dense[k] = t.to(device=device, dtype=target_dt, non_blocking=non_blocking)
                 elif device is not None:
                     self.dense[k] = t.to(device=device, non_blocking=non_blocking)
         self._layer_specs_cache = None
@@ -292,6 +296,9 @@ class UniversalSubBitModel(nn.Module):
                 np_arr = np.asarray(arr)
                 if np_arr.dtype in (np.int8, np.uint8, np.int64):
                     self.dense[dense_name] = torch.from_numpy(np_arr)
+                elif np_arr.ndim >= 2 and np_arr.size > 10_000_000:
+                    # Keep large 2D dense tables (vocab embeddings / lm_head) in native fp16 to halve RAM/VRAM
+                    self.dense[dense_name] = torch.from_numpy(np_arr).half()
                 else:
                     self.dense[dense_name] = torch.from_numpy(np_arr).float()
                 self.dense_shards[dense_name] = os.path.basename(shard_path)
@@ -669,8 +676,8 @@ class UniversalSubBitModel(nn.Module):
                 q_rows = (dense_embed if dense_embed.device == device else dense_embed.to(device))[input_ids].float()
                 s_rows = (i8_scale if i8_scale.device == device else i8_scale.to(device))[input_ids].float()
                 return (q_rows * s_rows) * a["embed_scale"]
-            emb_dev = dense_embed if dense_embed.device == device else dense_embed.to(device)
-            return emb_dev[input_ids] * a["embed_scale"]
+            rows_out = dense_embed[input_ids] if dense_embed.device == device else dense_embed[input_ids.to(dense_embed.device)].to(device=device)
+            return rows_out.to(dtype=torch.float32) * a["embed_scale"]
         if embed is not None:
             return embed.reconstruct_weight().to(device)[input_ids] * a["embed_scale"]
         raise RuntimeError("model.embed_tokens.weight not found in the container: refusing to run on random activations")

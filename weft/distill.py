@@ -22,18 +22,24 @@ def precompute_teacher_probs(
     teacher_model: nn.Module,
     sample_ids: Sequence[torch.Tensor],
     device: torch.device | str | None = None,
-) -> List[torch.Tensor]:
-    """Runs the frozen teacher once per sequence and returns CPU float32 softmax probabilities at the last token."""
+    topk: int = 128,
+) -> List[tuple[torch.Tensor, torch.Tensor]]:
+    """
+    Runs the frozen teacher once per sequence and returns CPU `(topk_indices, topk_probs)`
+    at the last token. Using sparse top-k (`128` vs `262,144`) cuts memory by >2000x.
+    """
     teacher_model.eval()
     dev = torch.device(device) if device is not None else next(
         (p.device for p in teacher_model.parameters()), torch.device("cpu")
     )
-    probs: List[torch.Tensor] = []
+    out_list: List[tuple[torch.Tensor, torch.Tensor]] = []
     for ids in sample_ids:
-        out = teacher_model(input_ids=ids.to(dev))
-        p = F.softmax(out.logits[:, -1, :].float(), dim=-1).cpu()
-        probs.append(p)
-    return probs
+        logits = teacher_model(input_ids=ids.to(dev)).logits[:, -1, :].float()
+        k = min(topk, logits.size(-1))
+        vals, idx = torch.topk(logits, k=k, dim=-1)
+        probs = F.softmax(vals, dim=-1).cpu()
+        out_list.append((idx.cpu(), probs))
+    return out_list
 
 
 def collect_scale_parameters(model: nn.Module) -> List[nn.Parameter]:
@@ -46,6 +52,14 @@ def collect_scale_parameters(model: nn.Module) -> List[nn.Parameter]:
         else:
             p.requires_grad_(False)
     return scale_params
+
+
+def _sparse_or_dense_kl(logits: torch.Tensor, target: torch.Tensor | tuple[torch.Tensor, torch.Tensor], dev: torch.device) -> torch.Tensor:
+    if isinstance(target, tuple):
+        t_idx, t_prob = target
+        s_vals = logits.gather(-1, t_idx.to(dev))
+        return F.kl_div(F.log_softmax(s_vals, dim=-1), t_prob.to(dev), reduction="batchmean")
+    return F.kl_div(F.log_softmax(logits, dim=-1), target.to(dev), reduction="batchmean")
 
 
 def distill_weft_scales_kl(
@@ -74,7 +88,7 @@ def distill_weft_scales_kl(
         init_kl = 0.0
         for ids, t_prob in zip(sample_ids, teacher_probs):
             logits = student_model(input_ids=ids.to(dev)).logits[:, -1, :].float()
-            init_kl += float(F.kl_div(F.log_softmax(logits, dim=-1), t_prob.to(dev), reduction="batchmean").item())
+            init_kl += float(_sparse_or_dense_kl(logits, t_prob, dev).item())
         init_kl /= len(sample_ids)
 
     best_kl = init_kl
@@ -98,7 +112,7 @@ def distill_weft_scales_kl(
                 total_loss = torch.zeros((), device=dev, dtype=torch.float32)
                 for ids, t_prob in zip(sample_ids, teacher_probs):
                     logits = student_model(input_ids=ids.to(dev), use_cache=False).logits[:, -1, :].float()
-                    loss = F.kl_div(F.log_softmax(logits, dim=-1), t_prob.to(dev), reduction="batchmean")
+                    loss = _sparse_or_dense_kl(logits, t_prob, dev)
                     (loss / len(sample_ids)).backward()
                     total_loss = total_loss + loss.detach() / len(sample_ids)
                 torch.nn.utils.clip_grad_norm_(scale_params, max_norm=1.0)

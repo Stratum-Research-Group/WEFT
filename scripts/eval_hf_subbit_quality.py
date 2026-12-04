@@ -189,6 +189,10 @@ def evaluate_weft_roundtrip(
     num_shells: int = 1,
     pack_int4: bool = True,
     u8_scales: bool = True,
+    u4_scales: bool = False,
+    quantize_embeddings: bool = False,
+    quantize_embeddings_int4: bool = False,
+    compress_entropy: bool = False,
     use_smoothquant: bool = True,
 ) -> Dict:
     """
@@ -323,6 +327,10 @@ def evaluate_weft_roundtrip(
             num_shells=num_shells,
             pack_int4=pack_int4,
             u8_scales=u8_scales,
+            u4_scales=u4_scales,
+            quantize_embeddings=quantize_embeddings,
+            quantize_embeddings_int4=quantize_embeddings_int4,
+            compress_entropy=compress_entropy,
             use_smoothquant=use_smoothquant,
             progress=True,
         )

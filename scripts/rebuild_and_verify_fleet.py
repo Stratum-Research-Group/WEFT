@@ -83,6 +83,10 @@ def run_fleet_pipeline(
     max_new_tokens: int = 48,
     num_shells: int = 1,
     max_shells: int = 2,
+    u4_scales: bool = False,
+    quantize_embeddings: bool = False,
+    quantize_embeddings_int4: bool = False,
+    compress_entropy: bool = False,
     device: str | None = None,
     local_files_only: bool = False,
     cleanup_failed: bool = True,
@@ -111,6 +115,10 @@ def run_fleet_pipeline(
                     device=device,
                     out_weft_path=str(weft_file),
                     num_shells=shells,
+                    u4_scales=u4_scales,
+                    quantize_embeddings=quantize_embeddings,
+                    quantize_embeddings_int4=quantize_embeddings_int4,
+                    compress_entropy=compress_entropy,
                 )
                 rep["model"] = model_id
                 rep["attempt_shells"] = shells
@@ -160,6 +168,10 @@ def main() -> int:
     parser.add_argument("--max-new-tokens", type=int, default=48)
     parser.add_argument("--num-shells", type=int, default=1)
     parser.add_argument("--max-shells", type=int, default=2, help="Auto-escalate num_shells up to this value if the gate fails")
+    parser.add_argument("--u4-scales", action="store_true", help="Use 4-bit block scales")
+    parser.add_argument("--quantize-embeddings", action="store_true", help="Quantize dense embeddings to row-wise int8")
+    parser.add_argument("--quantize-embeddings-int4", action="store_true", help="Quantize dense embeddings to row-wise int4")
+    parser.add_argument("--compress-entropy", action="store_true", help="Zlib-compress quantized payloads")
     parser.add_argument("--device", default=None)
     parser.add_argument("--local-files-only", action="store_true", help="Do not contact HF Hub; use cached snapshots only")
     parser.add_argument("--keep-failed", action="store_true", help="Keep .weft artifacts even if the verification gate fails")
@@ -175,6 +187,10 @@ def main() -> int:
         max_new_tokens=args.max_new_tokens,
         num_shells=args.num_shells,
         max_shells=args.max_shells,
+        u4_scales=args.u4_scales,
+        quantize_embeddings=args.quantize_embeddings,
+        quantize_embeddings_int4=args.quantize_embeddings_int4,
+        compress_entropy=args.compress_entropy,
         device=args.device,
         local_files_only=args.local_files_only,
         cleanup_failed=not args.keep_failed,

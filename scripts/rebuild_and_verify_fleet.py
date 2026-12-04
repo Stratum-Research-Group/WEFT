@@ -82,6 +82,7 @@ def run_fleet_pipeline(
     max_kl_div: float = 1.0,
     max_new_tokens: int = 48,
     num_shells: int = 1,
+    max_shells: int = 2,
     device: str | None = None,
     local_files_only: bool = False,
     cleanup_failed: bool = True,
@@ -95,26 +96,51 @@ def run_fleet_pipeline(
         snap_dir = fetch_model_snapshot(model_id, local_files_only=local_files_only)
         for mode in modes:
             weft_file = out_dir / f"{_safe_name(model_id)}-{mode}.weft"
-            print(f"[fleet] Converting & verifying {model_id} [{mode}] -> {weft_file}", flush=True)
-            rep = evaluate_weft_roundtrip(
-                model_id_or_dir=snap_dir,
-                quant_mode=mode,
-                max_new_tokens=max_new_tokens,
-                min_cos_sim=min_cos_sim,
-                max_kl_div=max_kl_div,
-                device=device,
-                out_weft_path=str(weft_file),
-                num_shells=num_shells,
-            )
-            rep["model"] = model_id
-            if not rep["passed"] and cleanup_failed and weft_file.exists():
-                weft_file.unlink()
-                rep["weft_path"] = None
-            reports.append(rep)
-            all_ok = all_ok and bool(rep["passed"])
-            gc.collect()
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+            final_rep: Dict[str, Any] | None = None
+            for shells in range(num_shells, max(num_shells, max_shells) + 1):
+                print(
+                    f"[fleet] Converting & verifying {model_id} [{mode}, num_shells={shells}] -> {weft_file}",
+                    flush=True,
+                )
+                rep = evaluate_weft_roundtrip(
+                    model_id_or_dir=snap_dir,
+                    quant_mode=mode,
+                    max_new_tokens=max_new_tokens,
+                    min_cos_sim=min_cos_sim,
+                    max_kl_div=max_kl_div,
+                    device=device,
+                    out_weft_path=str(weft_file),
+                    num_shells=shells,
+                )
+                rep["model"] = model_id
+                rep["attempt_shells"] = shells
+                final_rep = rep
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+
+                if rep["passed"]:
+                    print(
+                        f"[fleet] PASS {model_id} [{mode}, num_shells={shells}]: "
+                        f"cos_sim={rep['avg_cos_sim']:.4f}, kl_div={rep['avg_kl_div']:.4f}",
+                        flush=True,
+                    )
+                    break
+
+                if cleanup_failed and weft_file.exists():
+                    weft_file.unlink()
+                    rep["weft_path"] = None
+                if shells < max_shells:
+                    print(
+                        f"[fleet] FAIL {model_id} [{mode}, num_shells={shells}] "
+                        f"(cos_sim={rep['avg_cos_sim']:.4f} < {min_cos_sim} or kl_div={rep['avg_kl_div']:.4f} > {max_kl_div}); "
+                        f"retrying with num_shells={shells + 1}...",
+                        flush=True,
+                    )
+
+            assert final_rep is not None
+            reports.append(final_rep)
+            all_ok = all_ok and bool(final_rep["passed"])
 
     write_fleet_report(reports, report_path)
     json_path = report_path.with_suffix(".json")
@@ -133,6 +159,7 @@ def main() -> int:
     parser.add_argument("--max-kl-div", type=float, default=1.0)
     parser.add_argument("--max-new-tokens", type=int, default=48)
     parser.add_argument("--num-shells", type=int, default=1)
+    parser.add_argument("--max-shells", type=int, default=2, help="Auto-escalate num_shells up to this value if the gate fails")
     parser.add_argument("--device", default=None)
     parser.add_argument("--local-files-only", action="store_true", help="Do not contact HF Hub; use cached snapshots only")
     parser.add_argument("--keep-failed", action="store_true", help="Keep .weft artifacts even if the verification gate fails")
@@ -147,6 +174,7 @@ def main() -> int:
         max_kl_div=args.max_kl_div,
         max_new_tokens=args.max_new_tokens,
         num_shells=args.num_shells,
+        max_shells=args.max_shells,
         device=args.device,
         local_files_only=args.local_files_only,
         cleanup_failed=not args.keep_failed,

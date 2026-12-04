@@ -87,6 +87,8 @@ def run_fleet_pipeline(
     quantize_embeddings: bool = False,
     quantize_embeddings_int4: bool = False,
     compress_entropy: bool = False,
+    distill_steps: int = 0,
+    distill_lr: float = 1e-3,
     device: str | None = None,
     local_files_only: bool = False,
     cleanup_failed: bool = True,
@@ -119,6 +121,8 @@ def run_fleet_pipeline(
                     quantize_embeddings=quantize_embeddings,
                     quantize_embeddings_int4=quantize_embeddings_int4,
                     compress_entropy=compress_entropy,
+                    distill_steps=distill_steps,
+                    distill_lr=distill_lr,
                 )
                 rep["model"] = model_id
                 rep["attempt_shells"] = shells
@@ -172,6 +176,8 @@ def main() -> int:
     parser.add_argument("--quantize-embeddings", action="store_true", help="Quantize dense embeddings to row-wise int8")
     parser.add_argument("--quantize-embeddings-int4", action="store_true", help="Quantize dense embeddings to row-wise int4")
     parser.add_argument("--compress-entropy", action="store_true", help="Zlib-compress quantized payloads")
+    parser.add_argument("--distill-steps", type=int, default=0, help="Optional end-to-end KL scale distillation steps")
+    parser.add_argument("--distill-lr", type=float, default=1e-3, help="Learning rate for KL scale distillation")
     parser.add_argument("--device", default=None)
     parser.add_argument("--local-files-only", action="store_true", help="Do not contact HF Hub; use cached snapshots only")
     parser.add_argument("--keep-failed", action="store_true", help="Keep .weft artifacts even if the verification gate fails")
@@ -191,6 +197,8 @@ def main() -> int:
         quantize_embeddings=args.quantize_embeddings,
         quantize_embeddings_int4=args.quantize_embeddings_int4,
         compress_entropy=args.compress_entropy,
+        distill_steps=args.distill_steps,
+        distill_lr=args.distill_lr,
         device=args.device,
         local_files_only=args.local_files_only,
         cleanup_failed=not args.keep_failed,

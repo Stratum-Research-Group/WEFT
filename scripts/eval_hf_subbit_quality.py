@@ -194,6 +194,8 @@ def evaluate_weft_roundtrip(
     quantize_embeddings_int4: bool = False,
     compress_entropy: bool = False,
     use_smoothquant: bool = True,
+    distill_steps: int = 0,
+    distill_lr: float = 1e-3,
 ) -> Dict:
     """
     End-to-end pre- vs post-quantization zero-leakage gate:
@@ -359,6 +361,20 @@ def evaluate_weft_roundtrip(
             weft_run_device = "cpu"
             hf_dev = hf_dev.to("cpu").float().eval()
 
+        distill_stats = None
+        if distill_steps > 0:
+            from weft.distill import distill_weft_scales_kl
+
+            t_probs = [F.softmax(fp_last, dim=-1) for (_, _, _, _, _, fp_last, _, _, _) in fp_records]
+            s_ids = [ids_cpu for (_, _, _, ids_cpu, _, _, _, _, _) in fp_records]
+            distill_stats = distill_weft_scales_kl(
+                hf_dev,
+                s_ids,
+                t_probs,
+                steps=distill_steps,
+                lr=distill_lr,
+            )
+
         rows = []
         with torch.inference_mode():
             for prompt, rendered, stop_ids, ids_cpu, fp_all, fp_last, fp_top1, fp_top5, fp_gen in fp_records:
@@ -426,6 +442,7 @@ def evaluate_weft_roundtrip(
             "weft_path": out_weft_path,
             "weft_size_mb": round(weft_size_bytes / (1024 * 1024), 2),
             "reload_stats": reload_stats,
+            "distill_stats": distill_stats,
             "avg_cos_sim": avg_cos,
             "avg_kl_div": avg_kl,
             "top1_match_rate": top1_acc,

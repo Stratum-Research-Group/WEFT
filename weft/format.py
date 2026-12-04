@@ -1125,7 +1125,7 @@ class WeftModelContainer:
         quantize_int8: bool = False,
         quantize_int4: bool = False,
         quantize_pq: bool = False,
-        pq_subdim: int = 64,
+        pq_subdim: int = 32,
     ) -> None:
         """Stores a tensor un-factorized as float16, row-wise int8, packed row-wise int4, or Product-Quantized (PQ)."""
         if isinstance(tensor, torch.Tensor):

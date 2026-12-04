@@ -455,7 +455,7 @@ class WeftSubBitLinear(nn.Module):
         y = sum_p [ ( ( (x * g_p) @ V_b,p ) * l_p ) @ U_b,p^T ] * h_p
         """
         orig_dtype = x.dtype
-        if x.is_cuda and _HAS_TRITON:
+        if not torch.is_grad_enabled() and x.is_cuda and _HAS_TRITON:
             x_2d = x.reshape(-1, self.in_features)
             y_triton = _try_triton_subbit_forward(
                 x_2d,

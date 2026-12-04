@@ -1,0 +1,113 @@
+"""
+weft/distill.py
+===============
+End-to-end Logit KL Distillation (QAT) for WEFT quantized models.
+Precomputes frozen FP16/BF16 teacher output distributions so only one model
+needs to reside in VRAM, then optimizes continuous scale parameters
+(`scale_h`, `scale_l`, `scale_g`, `block_scale`) on the quantized student
+using AdamW + cosine LR decay to maximize top-1 / top-5 / KL fidelity.
+"""
+
+from __future__ import annotations
+
+from typing import Dict, List, Sequence
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+@torch.no_grad()
+def precompute_teacher_probs(
+    teacher_model: nn.Module,
+    sample_ids: Sequence[torch.Tensor],
+    device: torch.device | str | None = None,
+) -> List[torch.Tensor]:
+    """Runs the frozen teacher once per sequence and returns CPU float32 softmax probabilities at the last token."""
+    teacher_model.eval()
+    dev = torch.device(device) if device is not None else next(
+        (p.device for p in teacher_model.parameters()), torch.device("cpu")
+    )
+    probs: List[torch.Tensor] = []
+    for ids in sample_ids:
+        out = teacher_model(input_ids=ids.to(dev))
+        p = F.softmax(out.logits[:, -1, :].float(), dim=-1).cpu()
+        probs.append(p)
+    return probs
+
+
+def collect_scale_parameters(model: nn.Module) -> List[nn.Parameter]:
+    """Returns all continuous scale parameters in quantized WEFT layers."""
+    scale_params: List[nn.Parameter] = []
+    for name, p in model.named_parameters():
+        if any(tag in name for tag in ("scale_h", "scale_l", "scale_g", "block_scale")):
+            p.requires_grad_(True)
+            scale_params.append(p)
+        else:
+            p.requires_grad_(False)
+    return scale_params
+
+
+def distill_weft_scales_kl(
+    student_model: nn.Module,
+    sample_ids: Sequence[torch.Tensor],
+    teacher_probs: Sequence[torch.Tensor],
+    steps: int = 40,
+    lr: float = 1e-3,
+    weight_decay: float = 0.0,
+) -> Dict[str, float]:
+    """
+    Optimizes WEFT scale parameters end-to-end against precomputed teacher probabilities
+    using KL divergence (`F.kl_div`), keeping bitboards/lattice points frozen.
+    Returns `{"initial_kl": ..., "best_kl": ..., "num_scale_params": ...}`.
+    """
+    if not sample_ids or len(sample_ids) != len(teacher_probs):
+        raise ValueError("sample_ids and teacher_probs must be non-empty and equal length")
+
+    dev = next((p.device for p in student_model.parameters()), torch.device("cpu"))
+    scale_params = collect_scale_parameters(student_model)
+    if not scale_params:
+        return {"initial_kl": 0.0, "best_kl": 0.0, "num_scale_params": 0}
+
+    student_model.eval()
+    with torch.no_grad():
+        init_kl = 0.0
+        for ids, t_prob in zip(sample_ids, teacher_probs):
+            logits = student_model(input_ids=ids.to(dev)).logits[:, -1, :].float()
+            init_kl += float(F.kl_div(F.log_softmax(logits, dim=-1), t_prob.to(dev), reduction="batchmean").item())
+        init_kl /= len(sample_ids)
+
+    best_kl = init_kl
+    best_state = [p.detach().clone() for p in scale_params]
+
+    opt = torch.optim.AdamW(scale_params, lr=lr, weight_decay=weight_decay)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, steps), eta_min=lr * 0.1)
+
+    with torch.enable_grad():
+        for _ in range(steps):
+            opt.zero_grad()
+            total_loss = torch.zeros((), device=dev, dtype=torch.float32)
+            for ids, t_prob in zip(sample_ids, teacher_probs):
+                logits = student_model(input_ids=ids.to(dev)).logits[:, -1, :].float()
+                loss = F.kl_div(F.log_softmax(logits, dim=-1), t_prob.to(dev), reduction="batchmean")
+                (loss / len(sample_ids)).backward()
+                total_loss = total_loss + loss.detach() / len(sample_ids)
+            torch.nn.utils.clip_grad_norm_(scale_params, max_norm=1.0)
+            opt.step()
+            sched.step()
+            cur_kl = float(total_loss.item())
+            if cur_kl < best_kl:
+                best_kl = cur_kl
+                best_state = [p.detach().clone() for p in scale_params]
+
+    with torch.no_grad():
+        for p, bp in zip(scale_params, best_state):
+            p.copy_(bp)
+        for p in scale_params:
+            p.requires_grad_(False)
+
+    return {
+        "initial_kl": init_kl,
+        "best_kl": best_kl,
+        "num_scale_params": len(scale_params),
+    }

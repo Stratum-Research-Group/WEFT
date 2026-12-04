@@ -367,3 +367,35 @@ def test_weft_roundtrip_pre_vs_post_gate():
     assert rep["reload_stats"]["quant_replaced"] == 14
     assert rep["avg_cos_sim"] > 0.5
     assert len(rep["rows"]) == 2
+
+
+def test_distill_weft_scales_kl_reduces_kl():
+    from weft.converter import factorize_linear_layer
+    from weft.distill import distill_weft_scales_kl, precompute_teacher_probs
+
+    torch.manual_seed(0)
+    cfg = transformers.LlamaConfig(
+        vocab_size=64,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=64,
+        rms_norm_eps=1e-5,
+        tie_word_embeddings=False,
+    )
+    teacher = transformers.LlamaForCausalLM(cfg).eval()
+    import copy
+    student = copy.deepcopy(teacher).eval()
+    for name, mod in list(student.named_modules()):
+        if isinstance(mod, torch.nn.Linear) and "lm_head" not in name:
+            sub = factorize_linear_layer(mod.weight.data, bias=(mod.bias.data if mod.bias is not None else None), base_rank=16, adaptive_rank=False)
+            parent_name, _, attr = name.rpartition(".")
+            setattr(student.get_submodule(parent_name) if parent_name else student, attr, sub)
+
+    sample_ids = [torch.randint(1, 63, (1, 8)) for _ in range(3)]
+    t_probs = precompute_teacher_probs(teacher, sample_ids)
+    stats = distill_weft_scales_kl(student, sample_ids, t_probs, steps=20, lr=1e-2)
+    assert stats["num_scale_params"] > 0
+    assert stats["best_kl"] < stats["initial_kl"]

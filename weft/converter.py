@@ -298,12 +298,15 @@ def convert_model_to_weft(
                 continue
             if not (quantize_lm_head and "lm_head" in key.lower() and weight.ndim == 2):
                 is_embed = "embed" in key.lower() and weight.ndim == 2
+                use_pq = bool(quantize_embeddings_pq and is_embed and "per_layer" in key.lower())
+                use_i8 = bool((quantize_embeddings or (quantize_embeddings_pq and not use_pq)) and not quantize_embeddings_int4 and is_embed)
+                use_i4 = bool(quantize_embeddings_int4 and not use_pq and is_embed)
                 container.add_dense_tensor(
                     key,
                     weight,
-                    quantize_int8=(quantize_embeddings and not quantize_embeddings_int4 and not quantize_embeddings_pq and is_embed),
-                    quantize_int4=(quantize_embeddings_int4 and not quantize_embeddings_pq and is_embed),
-                    quantize_pq=(quantize_embeddings_pq and is_embed),
+                    quantize_int8=use_i8,
+                    quantize_int4=use_i4,
+                    quantize_pq=use_pq,
                 )
                 continue
         if key.endswith(".weight") and weight.ndim == 2:

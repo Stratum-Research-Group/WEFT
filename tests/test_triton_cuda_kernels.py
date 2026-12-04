@@ -313,3 +313,43 @@ def test_weft_bench_decode_cli_help():
     r = subprocess.run([sys.executable, "-m", "weft.cli", "bench-decode", "--help"], capture_output=True, text=True)
     assert r.returncode == 0
     assert "Benchmark WEFT 4L-1024" in r.stdout
+
+
+@requires_cuda_triton
+def test_weft_roundtrip_pre_vs_post_gate():
+    from scripts.eval_hf_subbit_quality import evaluate_weft_roundtrip
+
+    class _ToyTok:
+        def __call__(self, text, return_tensors="pt"):
+            ids = [max(1, (ord(c) % 60) + 1) for c in text[:8]]
+            return {"input_ids": torch.tensor([ids], dtype=torch.long)}
+
+        def decode(self, ids, skip_special_tokens=True):
+            return " ".join(str(int(x)) for x in ids)
+
+    torch.manual_seed(0)
+    cfg = transformers.LlamaConfig(
+        vocab_size=64,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        max_position_embeddings=64,
+        rms_norm_eps=1e-5,
+        tie_word_embeddings=False,
+    )
+    hf = transformers.LlamaForCausalLM(cfg).eval()
+    rep = evaluate_weft_roundtrip(
+        quant_mode="e8_ldlq",
+        max_new_tokens=6,
+        min_cos_sim=0.5,
+        max_kl_div=5.0,
+        device="cuda",
+        prompts=["hello world", "quantum lattice"],
+        hf_model=hf,
+        tokenizer=_ToyTok(),
+    )
+    assert rep["passed"] is True
+    assert rep["avg_cos_sim"] > 0.5
+    assert len(rep["rows"]) == 2

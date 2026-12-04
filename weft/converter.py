@@ -330,6 +330,13 @@ def convert_model_to_weft(
                     max_sub_fp16 = max(1, int(15.5 // bpw_per_shell))
                     layer_shells = min(max_sub_fp16, num_shells + 1)
 
+            effective_mode = quant_mode
+            if quant_mode == "hybrid_subbit_e8":
+                if ".mlp.gate_proj" in layer_name or ".mlp.up_proj" in layer_name:
+                    effective_mode = "subbit"
+                else:
+                    effective_mode = "e8_ldlq"
+
             target_dev = weight.device
             if quant_device == "auto":
                 if torch.cuda.is_available() and weight.shape[0] <= 50000:
@@ -343,7 +350,7 @@ def convert_model_to_weft(
             b_dev = bias.to(target_dev) if bias is not None else None
             h_dev = h_diag.to(target_dev) if h_diag is not None else None
 
-            if quant_mode in ("e8", "e8_incoherent", "e8_ldlq") and weight.shape[0] > 50000 and quant_device == "auto" and torch.cuda.is_available():
+            if effective_mode in ("e8", "e8_incoherent", "e8_ldlq") and weight.shape[0] > 50000 and quant_device == "auto" and torch.cuda.is_available():
                 from weft.e8_polytope import (
                     E8PolytopeLinear,
                     IncoherentE8Linear,
@@ -361,9 +368,9 @@ def convert_model_to_weft(
                     wc = weight[r0:r1].to("cuda")
                     bc = bias[r0:r1].to("cuda") if bias is not None else None
                     hc = h_diag.to("cuda") if h_diag is not None else None
-                    if quant_mode == "e8":
+                    if effective_mode == "e8":
                         lc = quantize_linear_e8(wc, bias=bc, hessian_diag=hc, pack_int4=pack_int4, num_shells=layer_shells)
-                    elif quant_mode == "e8_ldlq" and x_cal_src is not None:
+                    elif effective_mode == "e8_ldlq" and x_cal_src is not None:
                         lc = quantize_linear_e8_ldlq(wc, x_cal_src.to("cuda"), bias=bc, pack_int4=pack_int4, num_shells=layer_shells, use_smoothquant=use_smoothquant, seed=0)
                     else:
                         lc = quantize_linear_e8_incoherent(wc, bias=bc, hessian_diag=hc, pack_int4=pack_int4, num_shells=layer_shells, seed=0)
@@ -371,7 +378,7 @@ def convert_model_to_weft(
                     del wc, bc, hc, lc
                     _maybe_empty_cache()
 
-                if quant_mode == "e8":
+                if effective_mode == "e8":
                     full_l = E8PolytopeLinear(n_tot, m_tot, bias=bias is not None, num_shells=layer_shells, pack_int4=pack_int4)
                     full_l.e8_points.copy_(torch.cat([p.e8_points for p in parts], dim=0))
                     full_l.block_scale.data.copy_(torch.cat([p.block_scale.data for p in parts], dim=0))
@@ -408,7 +415,7 @@ def convert_model_to_weft(
                     container.add_incoherent_e8_linear(layer_name, full_inc, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 continue
 
-            if quant_mode == "e8":
+            if effective_mode == "e8":
                 from weft.e8_polytope import quantize_linear_e8
 
                 e8_layer = quantize_linear_e8(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=layer_shells)
@@ -418,7 +425,7 @@ def convert_model_to_weft(
                     del w_dev, b_dev, h_dev, e8_layer
                     _maybe_empty_cache()
                 continue
-            elif quant_mode == "e8_incoherent":
+            elif effective_mode == "e8_incoherent":
                 from weft.e8_polytope import quantize_linear_e8_incoherent
 
                 e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=layer_shells)
@@ -428,7 +435,7 @@ def convert_model_to_weft(
                     del w_dev, b_dev, h_dev, e8_layer
                     _maybe_empty_cache()
                 continue
-            elif quant_mode == "e8_ldlq":
+            elif effective_mode == "e8_ldlq":
                 from weft.calibration import refit_polytope_scales_adamw
                 from weft.e8_polytope import quantize_linear_e8_incoherent, quantize_linear_e8_ldlq
 

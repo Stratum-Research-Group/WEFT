@@ -548,6 +548,54 @@ def _load_extra_shell_scales(target_mod: Any, idx: int, sh: dict, num_blocks: in
         target_mod.extra_block_scale[idx].data.copy_(torch.from_numpy(sh["block_scale"].astype(np.float32)))
 
 
+def quantize_embedding_pq(arr: np.ndarray, subdim: int = 64, num_centroids: int = 256, iters: int = 10) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Product Quantization for large 2D embedding tables (V, D) -> (codes[V, M] uint8, centroids[M, K, subdim] float16).
+    Uses batched PyTorch k-means on CUDA when available.
+    """
+    v_rows, d_cols = arr.shape
+    m_sub = d_cols // subdim
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    x = torch.from_numpy(np.ascontiguousarray(arr)).to(device=dev, dtype=torch.float32).view(v_rows, m_sub, subdim)
+
+    sample_n = min(v_rows, 16384)
+    gen = torch.Generator(device="cpu").manual_seed(0)
+    perm = torch.randperm(v_rows, generator=gen)[:sample_n].to(dev)
+    xs = x[perm].permute(1, 0, 2).contiguous()  # (M, sample_n, subdim)
+    centroids = xs[:, :num_centroids, :].clone()  # (M, K, subdim)
+
+    for _ in range(iters):
+        # (M, sample_n, K)
+        dists = torch.cdist(xs, centroids)
+        assign = dists.argmin(dim=-1)  # (M, sample_n)
+        new_c = torch.zeros_like(centroids)
+        counts = torch.zeros((m_sub, num_centroids, 1), device=dev, dtype=torch.float32)
+        new_c.scatter_add_(1, assign.unsqueeze(-1).expand(-1, -1, subdim), xs)
+        counts.scatter_add_(1, assign.unsqueeze(-1), torch.ones((m_sub, sample_n, 1), device=dev, dtype=torch.float32))
+        empty = counts.squeeze(-1) == 0
+        centroids = torch.where(empty.unsqueeze(-1), centroids, new_c / counts.clamp_min(1.0))
+
+    codes = torch.empty((v_rows, m_sub), device="cpu", dtype=torch.uint8)
+    chunk = 32768
+    for r0 in range(0, v_rows, chunk):
+        r1 = min(v_rows, r0 + chunk)
+        xc = x[r0:r1].permute(1, 0, 2)  # (M, chunk, subdim)
+        idx = torch.cdist(xc, centroids).argmin(dim=-1).t()  # (chunk, M)
+        codes[r0:r1] = idx.to(torch.uint8).cpu()
+
+    return codes.numpy(), centroids.cpu().to(torch.float16).numpy()
+
+
+def dequantize_embedding_pq(codes: np.ndarray, centroids: np.ndarray) -> np.ndarray:
+    """Reconstructs (V, D) float16 embedding table from PQ codes[V, M] and centroids[M, K, subdim]."""
+    v_rows, m_sub = codes.shape
+    subdim = centroids.shape[2]
+    out = np.empty((v_rows, m_sub * subdim), dtype=np.float16)
+    for m in range(m_sub):
+        out[:, m * subdim: (m + 1) * subdim] = centroids[m][codes[:, m]]
+    return out
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.
@@ -1067,13 +1115,25 @@ class WeftModelContainer:
         smooth_scales = torch.from_numpy(d["smooth_scales"].astype(np.float32)) if "smooth_scales" in d else None
         return IncoherentE8_1BPWLinear(base, signs_in=signs_in, block_dim=block_dim, smooth_scales=smooth_scales)
 
-    def add_dense_tensor(self, name: str, tensor, quantize_int8: bool = False, quantize_int4: bool = False) -> None:
-        """Stores a tensor un-factorized as float16, row-wise int8, or packed row-wise int4."""
+    def add_dense_tensor(
+        self,
+        name: str,
+        tensor,
+        quantize_int8: bool = False,
+        quantize_int4: bool = False,
+        quantize_pq: bool = False,
+        pq_subdim: int = 64,
+    ) -> None:
+        """Stores a tensor un-factorized as float16, row-wise int8, packed row-wise int4, or Product-Quantized (PQ)."""
         if isinstance(tensor, torch.Tensor):
             arr = tensor.detach().cpu().float().numpy()
         else:
             arr = np.asarray(tensor, dtype=np.float32)
-        if quantize_int4 and arr.ndim == 2 and arr.size % 2 == 0:
+        if quantize_pq and arr.ndim == 2 and arr.shape[0] >= 1024 and arr.shape[1] >= pq_subdim and arr.shape[1] % pq_subdim == 0:
+            codes, centroids = quantize_embedding_pq(arr, subdim=pq_subdim)
+            self.dense[name] = codes
+            self.dense[f"{name}.__pq_centroids__"] = centroids
+        elif quantize_int4 and arr.ndim == 2 and arr.size % 2 == 0:
             from weft.e8_polytope import pack_int4_nibbles
 
             row_max = np.maximum(np.max(np.abs(arr), axis=1, keepdims=True), 1e-8)
@@ -1511,6 +1571,13 @@ class WeftModelContainer:
                 }
 
             if not keep_packed_embeddings:
+                pq_keys = [k for k in container.dense if k.endswith(".__pq_centroids__")]
+                for pk in pq_keys:
+                    base_k = pk[: -len(".__pq_centroids__")]
+                    centroids = container.dense.pop(pk)
+                    if base_k in container.dense:
+                        container.dense[base_k] = dequantize_embedding_pq(container.dense[base_k], centroids)
+
                 scale4_keys = [k for k in container.dense if k.endswith(".__i4scale__")]
                 for sk in scale4_keys:
                     base_k = sk[: -len(".__i4scale__")]

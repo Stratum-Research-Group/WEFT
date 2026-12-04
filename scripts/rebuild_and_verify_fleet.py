@@ -86,6 +86,7 @@ def run_fleet_pipeline(
     u4_scales: bool = False,
     quantize_embeddings: bool = False,
     quantize_embeddings_int4: bool = False,
+    quantize_embeddings_pq: bool = False,
     compress_entropy: bool = False,
     distill_steps: int = 0,
     distill_lr: float = 1e-3,
@@ -120,6 +121,7 @@ def run_fleet_pipeline(
                     u4_scales=u4_scales,
                     quantize_embeddings=quantize_embeddings,
                     quantize_embeddings_int4=quantize_embeddings_int4,
+                    quantize_embeddings_pq=quantize_embeddings_pq,
                     compress_entropy=compress_entropy,
                     distill_steps=distill_steps,
                     distill_lr=distill_lr,
@@ -175,6 +177,7 @@ def main() -> int:
     parser.add_argument("--u4-scales", action="store_true", help="Use 4-bit block scales")
     parser.add_argument("--quantize-embeddings", action="store_true", help="Quantize dense embeddings to row-wise int8")
     parser.add_argument("--quantize-embeddings-int4", action="store_true", help="Quantize dense embeddings to row-wise int4")
+    parser.add_argument("--quantize-embeddings-pq", action="store_true", help="Product-Quantize (PQ) dense embeddings for <1GB builds")
     parser.add_argument("--compress-entropy", action="store_true", help="Zlib-compress quantized payloads")
     parser.add_argument("--distill-steps", type=int, default=0, help="Optional end-to-end KL scale distillation steps")
     parser.add_argument("--distill-lr", type=float, default=1e-3, help="Learning rate for KL scale distillation")
@@ -196,6 +199,7 @@ def main() -> int:
         u4_scales=args.u4_scales,
         quantize_embeddings=args.quantize_embeddings,
         quantize_embeddings_int4=args.quantize_embeddings_int4,
+        quantize_embeddings_pq=args.quantize_embeddings_pq,
         compress_entropy=args.compress_entropy,
         distill_steps=args.distill_steps,
         distill_lr=args.distill_lr,

@@ -269,6 +269,7 @@ def convert_model_to_weft(
     sensitivity_allocate: bool = False,
     quantize_embeddings: bool = False,
     quantize_embeddings_int4: bool = False,
+    quantize_embeddings_pq: bool = False,
     u8_scales: bool = False,
     u4_scales: bool = False,
 ) -> Tuple[WeftModelContainer, Optional[Dict[str, Any]]]:
@@ -300,8 +301,9 @@ def convert_model_to_weft(
                 container.add_dense_tensor(
                     key,
                     weight,
-                    quantize_int8=(quantize_embeddings and not quantize_embeddings_int4 and is_embed),
-                    quantize_int4=(quantize_embeddings_int4 and is_embed),
+                    quantize_int8=(quantize_embeddings and not quantize_embeddings_int4 and not quantize_embeddings_pq and is_embed),
+                    quantize_int4=(quantize_embeddings_int4 and not quantize_embeddings_pq and is_embed),
+                    quantize_pq=(quantize_embeddings_pq and is_embed),
                 )
                 continue
         if key.endswith(".weight") and weight.ndim == 2:

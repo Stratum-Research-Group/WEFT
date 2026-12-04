@@ -556,18 +556,17 @@ def quantize_embedding_pq(arr: np.ndarray, subdim: int = 64, num_centroids: int 
     v_rows, d_cols = arr.shape
     m_sub = d_cols // subdim
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    x = torch.from_numpy(np.ascontiguousarray(arr)).to(device=dev, dtype=torch.float32).view(v_rows, m_sub, subdim)
+    x_cpu = torch.from_numpy(np.ascontiguousarray(arr)).view(v_rows, m_sub, subdim)
 
-    sample_n = min(v_rows, 16384)
+    sample_n = min(v_rows, 8192)
     gen = torch.Generator(device="cpu").manual_seed(0)
-    perm = torch.randperm(v_rows, generator=gen)[:sample_n].to(dev)
-    xs = x[perm].permute(1, 0, 2).contiguous()  # (M, sample_n, subdim)
+    perm = torch.randperm(v_rows, generator=gen)[:sample_n]
+    xs = x_cpu[perm].to(device=dev, dtype=torch.float32).permute(1, 0, 2).contiguous()  # (M, sample_n, subdim)
     centroids = xs[:, :num_centroids, :].clone()  # (M, K, subdim)
 
     for _ in range(iters):
-        # (M, sample_n, K)
         dists = torch.cdist(xs, centroids)
-        assign = dists.argmin(dim=-1)  # (M, sample_n)
+        assign = dists.argmin(dim=-1)
         new_c = torch.zeros_like(centroids)
         counts = torch.zeros((m_sub, num_centroids, 1), device=dev, dtype=torch.float32)
         new_c.scatter_add_(1, assign.unsqueeze(-1).expand(-1, -1, subdim), xs)
@@ -575,11 +574,15 @@ def quantize_embedding_pq(arr: np.ndarray, subdim: int = 64, num_centroids: int 
         empty = counts.squeeze(-1) == 0
         centroids = torch.where(empty.unsqueeze(-1), centroids, new_c / counts.clamp_min(1.0))
 
+    del xs
+    if dev.type == "cuda":
+        torch.cuda.empty_cache()
+
     codes = torch.empty((v_rows, m_sub), device="cpu", dtype=torch.uint8)
-    chunk = 32768
+    chunk = 8192
     for r0 in range(0, v_rows, chunk):
         r1 = min(v_rows, r0 + chunk)
-        xc = x[r0:r1].permute(1, 0, 2)  # (M, chunk, subdim)
+        xc = x_cpu[r0:r1].to(device=dev, dtype=torch.float32).permute(1, 0, 2)  # (M, chunk, subdim)
         idx = torch.cdist(xc, centroids).argmin(dim=-1).t()  # (chunk, M)
         codes[r0:r1] = idx.to(torch.uint8).cpu()
 

@@ -399,3 +399,22 @@ def test_distill_weft_scales_kl_reduces_kl():
     stats = distill_weft_scales_kl(student, sample_ids, t_probs, steps=20, lr=1e-2)
     assert stats["num_scale_params"] > 0
     assert stats["best_kl"] < stats["initial_kl"]
+
+
+def test_rvq_embedding_roundtrip_beats_pq(tmp_path):
+    import numpy as np
+    from weft.format import WeftModelContainer, dequantize_embedding_pq, quantize_embedding_pq
+
+    rng = np.random.default_rng(0)
+    w = rng.standard_normal((1024, 128)).astype(np.float32)
+    c_pq, cent_pq = quantize_embedding_pq(w, subdim=32, iters=6)
+    err_pq = float(np.linalg.norm(dequantize_embedding_pq(c_pq, cent_pq).astype(np.float32) - w))
+
+    cont = WeftModelContainer(metadata={"hidden_size": 128, "vocab_size": 1024})
+    cont.add_dense_tensor("embed.weight", w, quantize_pq=True, pq_subdim=32)
+    p = str(tmp_path / "rvq.weft")
+    cont.save(p)
+    loaded = WeftModelContainer.load(p, verify_checksum=True)
+    w_rvq = loaded.dense["embed.weight"].astype(np.float32)
+    err_rvq = float(np.linalg.norm(w_rvq - w))
+    assert err_rvq < err_pq

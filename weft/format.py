@@ -599,6 +599,22 @@ def dequantize_embedding_pq(codes: np.ndarray, centroids: np.ndarray) -> np.ndar
     return out
 
 
+def quantize_embedding_rvq(arr: np.ndarray, subdim: int = 32, num_centroids: int = 256, iters: int = 10) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """2-stage Residual Vector Quantization (RVQ) for large 2D embedding tables."""
+    codes0, cent0 = quantize_embedding_pq(arr, subdim=subdim, num_centroids=num_centroids, iters=iters)
+    recon0 = dequantize_embedding_pq(codes0, cent0).astype(np.float32)
+    residual = arr.astype(np.float32) - recon0
+    codes1, cent1 = quantize_embedding_pq(residual, subdim=subdim, num_centroids=num_centroids, iters=iters)
+    return codes0, cent0, codes1, cent1
+
+
+def dequantize_embedding_rvq(codes0: np.ndarray, cent0: np.ndarray, codes1: np.ndarray, cent1: np.ndarray) -> np.ndarray:
+    """Reconstructs (V, D) float16 embedding table from 2-stage RVQ codes and centroids."""
+    r0 = dequantize_embedding_pq(codes0, cent0).astype(np.float32)
+    r1 = dequantize_embedding_pq(codes1, cent1).astype(np.float32)
+    return (r0 + r1).astype(np.float16)
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.
@@ -1133,9 +1149,11 @@ class WeftModelContainer:
         else:
             arr = np.asarray(tensor, dtype=np.float32)
         if quantize_pq and arr.ndim == 2 and arr.shape[0] >= 1024 and arr.shape[1] >= pq_subdim and arr.shape[1] % pq_subdim == 0:
-            codes, centroids = quantize_embedding_pq(arr, subdim=pq_subdim)
-            self.dense[name] = codes
-            self.dense[f"{name}.__pq_centroids__"] = centroids
+            codes0, cent0, codes1, cent1 = quantize_embedding_rvq(arr, subdim=pq_subdim)
+            self.dense[name] = codes0
+            self.dense[f"{name}.__pq_centroids__"] = cent0
+            self.dense[f"{name}.__rvq_codes1__"] = codes1
+            self.dense[f"{name}.__rvq_cent1__"] = cent1
         elif quantize_int4 and arr.ndim == 2 and arr.size % 2 == 0:
             from weft.e8_polytope import pack_int4_nibbles
 
@@ -1578,8 +1596,13 @@ class WeftModelContainer:
                 for pk in pq_keys:
                     base_k = pk[: -len(".__pq_centroids__")]
                     centroids = container.dense.pop(pk)
+                    codes1 = container.dense.pop(f"{base_k}.__rvq_codes1__", None)
+                    cent1 = container.dense.pop(f"{base_k}.__rvq_cent1__", None)
                     if base_k in container.dense:
-                        container.dense[base_k] = dequantize_embedding_pq(container.dense[base_k], centroids)
+                        if codes1 is not None and cent1 is not None:
+                            container.dense[base_k] = dequantize_embedding_rvq(container.dense[base_k], centroids, codes1, cent1)
+                        else:
+                            container.dense[base_k] = dequantize_embedding_pq(container.dense[base_k], centroids)
 
                 scale4_keys = [k for k in container.dense if k.endswith(".__i4scale__")]
                 for sk in scale4_keys:

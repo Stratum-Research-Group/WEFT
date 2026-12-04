@@ -83,22 +83,34 @@ def distill_weft_scales_kl(
     opt = torch.optim.AdamW(scale_params, lr=lr, weight_decay=weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, steps), eta_min=lr * 0.1)
 
-    with torch.enable_grad():
-        for _ in range(steps):
-            opt.zero_grad()
-            total_loss = torch.zeros((), device=dev, dtype=torch.float32)
-            for ids, t_prob in zip(sample_ids, teacher_probs):
-                logits = student_model(input_ids=ids.to(dev)).logits[:, -1, :].float()
-                loss = F.kl_div(F.log_softmax(logits, dim=-1), t_prob.to(dev), reduction="batchmean")
-                (loss / len(sample_ids)).backward()
-                total_loss = total_loss + loss.detach() / len(sample_ids)
-            torch.nn.utils.clip_grad_norm_(scale_params, max_norm=1.0)
-            opt.step()
-            sched.step()
-            cur_kl = float(total_loss.item())
-            if cur_kl < best_kl:
-                best_kl = cur_kl
-                best_state = [p.detach().clone() for p in scale_params]
+    used_gc = False
+    if hasattr(student_model, "gradient_checkpointing_enable"):
+        try:
+            student_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            used_gc = True
+        except Exception:
+            pass
+
+    try:
+        with torch.enable_grad():
+            for _ in range(steps):
+                opt.zero_grad()
+                total_loss = torch.zeros((), device=dev, dtype=torch.float32)
+                for ids, t_prob in zip(sample_ids, teacher_probs):
+                    logits = student_model(input_ids=ids.to(dev), use_cache=False).logits[:, -1, :].float()
+                    loss = F.kl_div(F.log_softmax(logits, dim=-1), t_prob.to(dev), reduction="batchmean")
+                    (loss / len(sample_ids)).backward()
+                    total_loss = total_loss + loss.detach() / len(sample_ids)
+                torch.nn.utils.clip_grad_norm_(scale_params, max_norm=1.0)
+                opt.step()
+                sched.step()
+                cur_kl = float(total_loss.item())
+                if cur_kl < best_kl:
+                    best_kl = cur_kl
+                    best_state = [p.detach().clone() for p in scale_params]
+    finally:
+        if used_gc and hasattr(student_model, "gradient_checkpointing_disable"):
+            student_model.gradient_checkpointing_disable()
 
     with torch.no_grad():
         for p, bp in zip(scale_params, best_state):

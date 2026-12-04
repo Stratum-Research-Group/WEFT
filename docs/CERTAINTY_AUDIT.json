@@ -1,0 +1,40 @@
+[
+  {
+    "model": "google/gemma-4-E2B-it",
+    "weft_path": "/run/media/akarta/AI/weft/gemma-4-E2B-it-e8_ldlq.weft",
+    "heldout_sequences": 40,
+    "fp16_ppl": 50160.4356,
+    "weft_ppl": 4331.9261,
+    "ppl_ratio": 0.0864,
+    "layers_audited": 276,
+    "mean_rel_frob_err": 0.3574,
+    "max_rel_frob_err": 0.4523,
+    "reload_stats": {
+      "zeroed_parameters": 505,
+      "dense_restored": 264,
+      "tied_restored": 0,
+      "quant_replaced": 276,
+      "e8_layers_in_file": 276,
+      "subbit_layers_in_file": 0
+    }
+  },
+  {
+    "model": "allenai/DR-Tulu2-4B",
+    "weft_path": "/run/media/akarta/AI/weft/DR-Tulu2-4B-e8_ldlq.weft",
+    "heldout_sequences": 40,
+    "fp16_ppl": 16.8103,
+    "weft_ppl": 19.7903,
+    "ppl_ratio": 1.1773,
+    "layers_audited": 248,
+    "mean_rel_frob_err": 0.2157,
+    "max_rel_frob_err": 0.3136,
+    "reload_stats": {
+      "zeroed_parameters": 426,
+      "dense_restored": 178,
+      "tied_restored": 0,
+      "quant_replaced": 248,
+      "e8_layers_in_file": 248,
+      "subbit_layers_in_file": 0
+    }
+  }
+]

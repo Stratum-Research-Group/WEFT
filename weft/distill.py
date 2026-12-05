@@ -137,3 +137,68 @@ def distill_weft_scales_kl(
         "best_kl": best_kl,
         "num_scale_params": len(scale_params),
     }
+
+
+def distill_block_scales_mse(
+    block_module: nn.Module,
+    block_inputs: Sequence[torch.Tensor],
+    teacher_outputs: Sequence[torch.Tensor],
+    steps: int = 20,
+    lr: float = 1e-3,
+    extra_kwargs: Sequence[Dict] | None = None,
+) -> Dict[str, float]:
+    """
+    Point 21: Block-wise (1-layer-at-a-time) distillation fitting 16 GB VRAM.
+    Optimizes only the continuous scale parameters inside `block_module` against
+    cached FP16 teacher block outputs using MSE loss.
+    """
+    if not block_inputs or len(block_inputs) != len(teacher_outputs):
+        raise ValueError("block_inputs and teacher_outputs must be non-empty and equal length")
+
+    dev = next((p.device for p in block_module.parameters()), torch.device("cpu"))
+    scale_params = collect_scale_parameters(block_module)
+    if not scale_params:
+        return {"initial_mse": 0.0, "best_mse": 0.0, "num_scale_params": 0}
+
+    block_module.eval()
+    kw_list = list(extra_kwargs) if extra_kwargs is not None else [{} for _ in block_inputs]
+
+    with torch.no_grad():
+        init_mse = 0.0
+        for x, y_ref, kw in zip(block_inputs, teacher_outputs, kw_list):
+            out = block_module(x.to(dev), **kw)
+            y_hat = out[0] if isinstance(out, tuple) else out
+            init_mse += float(F.mse_loss(y_hat.float(), y_ref.to(dev).float()).item())
+        init_mse /= len(block_inputs)
+
+    best_mse = init_mse
+    best_state = [p.detach().clone() for p in scale_params]
+    opt = torch.optim.AdamW(scale_params, lr=lr)
+
+    with torch.enable_grad():
+        for _ in range(steps):
+            opt.zero_grad()
+            total_mse = 0.0
+            for x, y_ref, kw in zip(block_inputs, teacher_outputs, kw_list):
+                out = block_module(x.to(dev), **kw)
+                y_hat = out[0] if isinstance(out, tuple) else out
+                loss = F.mse_loss(y_hat.float(), y_ref.to(dev).float())
+                (loss / len(block_inputs)).backward()
+                total_mse += float(loss.detach().item()) / len(block_inputs)
+            torch.nn.utils.clip_grad_norm_(scale_params, max_norm=1.0)
+            opt.step()
+            if total_mse < best_mse:
+                best_mse = total_mse
+                best_state = [p.detach().clone() for p in scale_params]
+
+    with torch.no_grad():
+        for p, bp in zip(scale_params, best_state):
+            p.copy_(bp)
+        for p in scale_params:
+            p.requires_grad_(False)
+
+    return {
+        "initial_mse": init_mse,
+        "best_mse": best_mse,
+        "num_scale_params": len(scale_params),
+    }

@@ -3,7 +3,7 @@
 ## Phase 1: Embedding & Output-Head Compression (Breaking the 5.5 GB Table Floor)
 1. ~~**Separate Tied `lm_head` from Input Embeddings**: Decouple `embed_tokens` (`lm_head`) from `embed_tokens_per_layer` so the 262K-way output head stays high-precision while per-layer tables are aggressively compressed.~~
 2. ~~**Residual Vector Quantization (RVQ) for Per-Layer Embeddings**: Replace single-stage PQ on `embed_tokens_per_layer` with 2-stage RVQ (`subdim=32`, 256 centroids) to cut `4.7 GB -> ~80 MB` with <0.5% cosine loss.~~
-3. **Frequency-Weighted Embedding Precision (Zipf Allocation)**: Guided by `Weft/formal/ZipfTheorems.lean`, keep the top 4,096 most frequent tokens in `int8`/`fp16` and compress the long tail (258K+ tokens) with RVQ.
+3. ~~**Frequency-Weighted Embedding Precision (Zipf Allocation)**: Guided by `Weft/formal/ZipfTheorems.lean`, keep the top 4,096 most frequent tokens in `int8`/`fp16` and compress the long tail (258K+ tokens) with RVQ.~~
 4. **Low-Rank + Sparse Residual Output Head (`lm_head`)**: Factor `lm_head` (`[V, d]`) into a shared `int8` low-rank core plus sparse top-k outlier rows instead of uniform `int4`.
 5. ~~**On-the-Fly Dequantized Gather (`_embed_tokens`)**: Keep compressed embedding codes in CPU/GPU RAM and gather+dequantize only the active token rows per step (`O(B * seq_len)`).~~
 6. **Sub-Byte Codebook Packing for `int4`/PQ Indices**: Pack 4-bit/6-bit codebook indices into `uint32` words with zero padding overhead.
@@ -27,7 +27,7 @@
 20. **MoE Expert Pruning & Shared-Expert Folding**: For MoE models (`Qwen4-35B-A3B`, `Weft/formal/MoERoutingInvariants.lean`, `PreGatedMoERoutingInvariants.lean`), quantize cold experts to `1 BPW` and hot/shared experts to `leech24_ldlq`.
 
 ## Phase 4: Proof-Guided Block-Wise Distillation (Fitting 16 GB VRAM)
-21. **Layer-by-Layer Block-Wise KL Distillation**: Instead of full-model 35-layer autograd (which OOMs 16 GB VRAM), distill **one transformer block at a time** against cached FP16 block outputs.
+21. ~~**Layer-by-Layer Block-Wise KL Distillation**: Instead of full-model 35-layer autograd (which OOMs 16 GB VRAM), distill **one transformer block at a time** against cached FP16 block outputs.~~
 22. **Streaming CPU-Offloaded Optimizer States**: Keep AdamW `exp_avg`/`exp_avg_sq` on 64 GB DDR5 while running forward/backward of a single block on 16 GB CUDA.
 23. ~~**Top-K Sparse Logit KL Loss**: Distill only the top-128 teacher logits per token instead of all `262,144` vocab logits, cutting `lm_head` backward memory by **2000x**.~~
 24. **Straight-Through Estimator (STE) for Bitboards**: Allow `WeftSubBitLinear` bitboards (`u_packed`, `v_packed`) to flip during block-wise distillation.

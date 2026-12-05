@@ -615,6 +615,34 @@ def dequantize_embedding_rvq(codes0: np.ndarray, cent0: np.ndarray, codes1: np.n
     return (r0 + r1).astype(np.float16)
 
 
+def quantize_embedding_zipf_rvq(
+    arr: np.ndarray,
+    head_rows: int = 4096,
+    subdim: int = 32,
+    num_centroids: int = 256,
+    iters: int = 10,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Point 3 (ZipfTheorems.lean): Keeps the top `head_rows` most frequent token rows in `float16`
+    and compresses the long tail `[head_rows:]` with 2-stage RVQ.
+    """
+    head_fp16 = arr[:head_rows].astype(np.float16)
+    c0, cent0, c1, cent1 = quantize_embedding_rvq(arr[head_rows:], subdim=subdim, num_centroids=num_centroids, iters=iters)
+    return head_fp16, c0, cent0, c1, cent1
+
+
+def dequantize_embedding_zipf_rvq(
+    head_fp16: np.ndarray,
+    codes0: np.ndarray,
+    cent0: np.ndarray,
+    codes1: np.ndarray,
+    cent1: np.ndarray,
+) -> np.ndarray:
+    """Reconstructs (V, D) float16 embedding table from Zipf head + 2-stage RVQ tail."""
+    tail_fp16 = dequantize_embedding_rvq(codes0, cent0, codes1, cent1)
+    return np.concatenate([head_fp16, tail_fp16], axis=0)
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.

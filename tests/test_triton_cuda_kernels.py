@@ -418,3 +418,25 @@ def test_rvq_embedding_roundtrip_beats_pq(tmp_path):
     w_rvq = loaded.dense["embed.weight"].astype(np.float32)
     err_rvq = float(np.linalg.norm(w_rvq - w))
     assert err_rvq < err_pq
+
+
+def test_blockwise_distill_and_zipf_rvq():
+    import numpy as np
+    from weft.converter import factorize_linear_layer
+    from weft.distill import distill_block_scales_mse
+    from weft.format import dequantize_embedding_zipf_rvq, quantize_embedding_zipf_rvq
+
+    torch.manual_seed(0)
+    teacher_lin = torch.nn.Linear(64, 64, bias=False)
+    student_lin = factorize_linear_layer(teacher_lin.weight.data, base_rank=16, adaptive_rank=False).float()
+    xs = [torch.randn(2, 8, 64) for _ in range(3)]
+    ys = [teacher_lin(x).detach() for x in xs]
+    stats = distill_block_scales_mse(student_lin, xs, ys, steps=20, lr=1e-2)
+    assert stats["best_mse"] < stats["initial_mse"]
+
+    rng = np.random.default_rng(1)
+    w = rng.standard_normal((2048, 64)).astype(np.float32)
+    h, c0, cent0, c1, cent1 = quantize_embedding_zipf_rvq(w, head_rows=512, subdim=32, iters=6)
+    rec = dequantize_embedding_zipf_rvq(h, c0, cent0, c1, cent1)
+    assert rec.shape == w.shape
+    assert np.allclose(rec[:512].astype(np.float32), w[:512], atol=1e-2)

@@ -380,6 +380,37 @@ def _try_triton_subbit_forward(
         out = out + bias.float().unsqueeze(0)
     return out
 
+
+class BlockDiagonalSubBitLinear(nn.Module):
+    """
+    Point 16: Partitions (out_features, in_features) into `num_groups` independent
+    `WeftSubBitLinear` blocks to avoid the global rank-64 bottleneck.
+    """
+
+    def __init__(self, in_features: int, out_features: int, num_groups: int = 4, rank_per_group: int = 32, bias: bool = False):
+        super().__init__()
+        if in_features % num_groups != 0 or out_features % num_groups != 0:
+            raise ValueError("in_features and out_features must be divisible by num_groups")
+        self.in_features = in_features
+        self.out_features = out_features
+        self.num_groups = num_groups
+        self.in_g = in_features // num_groups
+        self.out_g = out_features // num_groups
+        self.blocks = nn.ModuleList([
+            WeftSubBitLinear(self.in_g, self.out_g, rank=rank_per_group, num_paths=2, bias=False)
+            for _ in range(num_groups)
+        ])
+        self.bias = nn.Parameter(torch.zeros(out_features, dtype=torch.float16)) if bias else None
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        chunks = x.split(self.in_g, dim=-1)
+        outs = [blk(c) for blk, c in zip(self.blocks, chunks)]
+        y = torch.cat(outs, dim=-1)
+        if self.bias is not None:
+            y = y + self.bias.to(y.dtype)
+        return y
+
+
 WEFT_MAGIC = b"WEFTMOD\x01"
 WEFT_VERSION_MAJOR = 1
 WEFT_VERSION_MINOR = 1  # 1: real payload checksum + optional dense (fp16) entries; minor 0 files still load

@@ -815,3 +815,37 @@ def reload_weft_into_hf_model(
         "e8_layers_in_file": len(container.e8_layers),
         "subbit_layers_in_file": len(container.tensors),
     }
+
+
+def factorize_cross_layer_shared_basis(
+    weights: list[torch.Tensor],
+    rank: int = 64,
+) -> tuple[torch.Tensor, torch.Tensor, list[torch.Tensor]]:
+    """
+    Point 17: Factors a stack of `L` (out, in) matrices across layers into a shared
+    orthonormal U (out, r), V (in, r) basis and per-layer diagonal scale vectors `l_scales`.
+    """
+    w_mean = torch.stack([w.float() for w in weights], dim=0).mean(dim=0)
+    u, _, vh = torch.linalg.svd(w_mean, full_matrices=False)
+    r = min(rank, u.shape[1])
+    u_r = u[:, :r].contiguous()
+    v_r = vh[:r, :].t().contiguous()
+    l_scales = [torch.diag(u_r.t() @ w.float() @ v_r) for w in weights]
+    return u_r.to(torch.float16), v_r.to(torch.float16), l_scales
+
+
+def allocate_spectral_decay_modes(
+    state_dict: Dict[str, torch.Tensor],
+    gamma_threshold: float = 0.45,
+) -> Dict[str, str]:
+    """
+    Point 18 (SpectralDecayTheorems.lean): Assigns `e8_1bpw_ldlq` to high-decay layers
+    (`gamma >= gamma_threshold`) and `leech24_ldlq` to flat-spectrum layers.
+    """
+    plan: Dict[str, str] = {}
+    for k, v in state_dict.items():
+        if not is_dense_tensor(k, v):
+            lname = k[: -len(".weight")]
+            gamma = estimate_spectral_decay(v)
+            plan[lname] = "e8_1bpw_ldlq" if gamma >= gamma_threshold else "leech24_ldlq"
+    return plan

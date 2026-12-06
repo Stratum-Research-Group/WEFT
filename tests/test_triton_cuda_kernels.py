@@ -500,3 +500,23 @@ def test_points_4_15_lm_head_and_coset_consistency():
     bad = pts.clone()
     bad[0, 0] += 0.25
     assert verify_e8_coset_consistency(bad) is False
+
+
+def test_points_16_17_18_blockdiag_crosslayer_and_spectral():
+    from weft.converter import allocate_spectral_decay_modes, factorize_cross_layer_shared_basis
+    from weft.format import BlockDiagonalSubBitLinear
+
+    # Point 16: BlockDiagonalSubBitLinear
+    blk = BlockDiagonalSubBitLinear(64, 128, num_groups=4, rank_per_group=16, bias=True)
+    y = blk(torch.randn(2, 64))
+    assert y.shape == (2, 128)
+
+    # Point 17: Cross-layer shared basis
+    ws = [torch.randn(32, 64) for _ in range(3)]
+    u_r, v_r, l_scales = factorize_cross_layer_shared_basis(ws, rank=16)
+    assert u_r.shape == (32, 16) and v_r.shape == (64, 16) and len(l_scales) == 3
+
+    # Point 18: Spectral-decay adaptive bit allocation
+    sd = {"layers.0.mlp.gate_proj.weight": torch.randn(32, 64)}
+    plan = allocate_spectral_decay_modes(sd)
+    assert plan["layers.0.mlp.gate_proj"] in ("e8_1bpw_ldlq", "leech24_ldlq")

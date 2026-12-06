@@ -20,9 +20,9 @@
 15. ~~**Lattice Coset Consistency Checks**: Leverage `0.Leanmathlibs/formal-math/lattices/ConsistencyDefs.lean` to verify lattice coset decoding invariants at conversion time.~~
 
 ## Phase 3: Breaking the `WeftSubBitLinear` Rank-64 Bottleneck
-16. **Block-Diagonal / Multi-Head `WeftSubBitLinear`**: Partition `(out, in)` into `G` independent blocks instead of a single global `rank=64` bottleneck (`Weft/formal/LittleBitTheorems.lean`).
-17. **Cross-Layer Tensor-Train / Shared-Basis Factorization**: Factor `(L, out, in)` across all `L` transformer layers into a shared `U`/`V` dictionary + tiny per-layer `l_scale` vectors.
-18. **Spectral-Decay Adaptive Bit Allocation**: Use `Weft/formal/SpectralDecayTheorems.lean` (`gamma`) to assign `e8_1bpw_ldlq` to high-decay layers and `leech24_ldlq` to flat-spectrum layers.
+16. ~~**Block-Diagonal / Multi-Head `WeftSubBitLinear`**: Partition `(out, in)` into `G` independent blocks instead of a single global `rank=64` bottleneck (`Weft/formal/LittleBitTheorems.lean`).~~
+17. ~~**Cross-Layer Tensor-Train / Shared-Basis Factorization**: Factor `(L, out, in)` across all `L` transformer layers into a shared `U`/`V` dictionary + tiny per-layer `l_scale` vectors.~~
+18. ~~**Spectral-Decay Adaptive Bit Allocation**: Use `Weft/formal/SpectralDecayTheorems.lean` (`gamma`) to assign `e8_1bpw_ldlq` to high-decay layers and `leech24_ldlq` to flat-spectrum layers.~~
 19. ~~**Attention vs. MLP Mixed Precision (`hybrid_1bpw_e8` / `hybrid_1bpw_leech24`)**: Keep `q_proj`, `k_proj`, `v_proj`, `o_proj`, and `down_proj` at `leech24_ldlq` while compressing `gate_proj`/`up_proj` to `1 BPW`.~~
 20. **MoE Expert Pruning & Shared-Expert Folding**: For MoE models (`Qwen4-35B-A3B`, `Weft/formal/MoERoutingInvariants.lean`, `PreGatedMoERoutingInvariants.lean`), quantize cold experts to `1 BPW` and hot/shared experts to `leech24_ldlq`.
 

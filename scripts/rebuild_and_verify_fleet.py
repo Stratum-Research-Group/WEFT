@@ -73,6 +73,35 @@ def write_fleet_report(reports: List[Dict[str, Any]], out_path: Path) -> None:
     out_path.write_text("\n".join(lines), encoding="utf-8")
 
 
+def write_fleet_manifest(reports: List[Dict[str, Any]], manifest_path: Path) -> None:
+    """Point 39: Writes a versioned JSON manifest of verified .weft models with SHA256 and metrics."""
+    import hashlib
+
+    entries = []
+    for r in reports:
+        wp = r.get("weft_path")
+        sha256 = None
+        if wp and Path(wp).exists():
+            h = hashlib.sha256()
+            with open(wp, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            sha256 = h.hexdigest()
+        entries.append({
+            "model": r.get("model"),
+            "mode": r.get("quant_mode"),
+            "passed": bool(r.get("passed")),
+            "weft_path": wp,
+            "weft_size_mb": r.get("weft_size_mb"),
+            "sha256": sha256,
+            "avg_cos_sim": r.get("avg_cos_sim"),
+            "avg_kl_div": r.get("avg_kl_div"),
+            "top1_match_rate": r.get("top1_match_rate"),
+        })
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps({"models": entries}, indent=2), encoding="utf-8")
+
+
 def run_fleet_pipeline(
     models: List[str],
     modes: List[str],

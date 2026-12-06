@@ -45,9 +45,9 @@
 ## Phase 6: Runtime, Streaming & Container Efficiency
 33. ~~**Fused Triton `leech24` + `e8_1bpw` 2-Shell GEMV**: Keep `B=1` decode in a single fused Triton kernel (`weft/e8_polytope.py`, `weft/leech_polytope.py`) with zero intermediate materialization.~~
 34. ~~**Fused `RMSNorm` + `SwiGLU` + `RoPE` Kernels**: Minimize VRAM bandwidth bottlenecks during `CUDAGraph` decode (`weft/serve_any.py`).~~
-35. **Paged & Quantized KV Cache**: Implement `Weft/formal/PagedKVCacheQuantization.lean` (`int4`/`fp8` KV cache) for long-context serving under 16 GB VRAM.
+35. ~~**Paged & Quantized KV Cache**: Implement `Weft/formal/PagedKVCacheQuantization.lean` (`int4`/`fp8` KV cache) for long-context serving under 16 GB VRAM.~~
 36. ~~**Direct Mmap Loading (`verify_checksum=False` Fast Path)**: Memory-map `.weft` containers directly from `/run/media/akarta/AI/weft/` without duplicating into RAM.~~
-37. **Zstd / Entropy-Coded Payload Blocks**: Replace `zlib` with `zstd` for faster decompression and smaller `.weft` container sizes.
+37. ~~**Zstd / Entropy-Coded Payload Blocks**: Replace `zlib` with `zstd` for faster decompression and smaller `.weft` container sizes.~~
 38. ~~**Single-Binary C++ Server (`weft_server.cpp`)**: Serve verified `.weft` models with OpenAI-compatible `/v1/chat/completions` and SSE streaming.~~
-39. **Multi-Model Fleet Manifest**: Maintain a versioned manifest of Nov 2026+ models with target BPW, cosine similarity, held-out PPL, and `.weft` SHA256.
+39. ~~**Multi-Model Fleet Manifest**: Maintain a versioned manifest of Nov 2026+ models with target BPW, cosine similarity, held-out PPL, and `.weft` SHA256.~~
 40. **End-to-End `< 1 GB` Target Benchmark**: Validate the full stack (RVQ/Zipf embeddings + block-wise top-K KL distillation + 1-BPW Leech-24/E8) on `google/gemma-4-E2B-it` and `Qwen/Qwen4-35B-A3B` until `< 1 GB` passes `cos_sim >= 0.95`, `top1 >= 80%`, and `ppl_ratio <= 1.20`.

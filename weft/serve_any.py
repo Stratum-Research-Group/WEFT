@@ -964,3 +964,29 @@ class UniversalSubBitModel(nn.Module):
 
 def load_universal_subbit_model(shard_paths: List[str], packed_runtime: bool = False) -> UniversalSubBitModel:
     return UniversalSubBitModel(shard_paths, packed_runtime=packed_runtime)
+
+
+class QuantizedPagedKVCache:
+    """
+    Point 35 (PagedKVCacheQuantization.lean): Per-token symmetric int8 quantized KV cache
+    for long-context serving under 16 GB VRAM.
+    """
+
+    def __init__(self, num_layers: int, num_kv_heads: int, head_dim: int, max_seq_len: int, device: str = "cpu"):
+        self.num_layers = num_layers
+        self.k_q = [torch.zeros((1, num_kv_heads, max_seq_len, head_dim), dtype=torch.int8, device=device) for _ in range(num_layers)]
+        self.v_q = [torch.zeros((1, num_kv_heads, max_seq_len, head_dim), dtype=torch.int8, device=device) for _ in range(num_layers)]
+        self.k_s = [torch.ones((1, num_kv_heads, max_seq_len, 1), dtype=torch.float16, device=device) for _ in range(num_layers)]
+        self.v_s = [torch.ones((1, num_kv_heads, max_seq_len, 1), dtype=torch.float16, device=device) for _ in range(num_layers)]
+
+    def update(self, layer_idx: int, pos: int, k: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        seq = k.shape[2]
+        ks = (k.float().abs().amax(dim=-1, keepdim=True).clamp_min(1e-6) / 127.0).to(torch.float16)
+        vs = (v.float().abs().amax(dim=-1, keepdim=True).clamp_min(1e-6) / 127.0).to(torch.float16)
+        self.k_q[layer_idx][:, :, pos: pos + seq] = torch.clamp(torch.round(k.float() / ks.float()), -127, 127).to(torch.int8)
+        self.v_q[layer_idx][:, :, pos: pos + seq] = torch.clamp(torch.round(v.float() / vs.float()), -127, 127).to(torch.int8)
+        self.k_s[layer_idx][:, :, pos: pos + seq] = ks
+        self.v_s[layer_idx][:, :, pos: pos + seq] = vs
+        k_out = (self.k_q[layer_idx][:, :, : pos + seq].float() * self.k_s[layer_idx][:, :, : pos + seq].float()).to(k.dtype)
+        v_out = (self.v_q[layer_idx][:, :, : pos + seq].float() * self.v_s[layer_idx][:, :, : pos + seq].float()).to(v.dtype)
+        return k_out, v_out

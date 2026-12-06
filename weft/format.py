@@ -793,6 +793,25 @@ def compute_container_asymptotic_bpw(container: "WeftModelContainer") -> Dict[st
     }
 
 
+def compress_payload_block(raw_bytes: bytes) -> tuple[bytes, str]:
+    """Point 37: Compresses payload bytes with zstd when available, falling back to zlib."""
+    try:
+        import zstandard as zstd  # type: ignore
+
+        return zstd.ZstdCompressor(level=3).compress(raw_bytes), "zstd"
+    except Exception:
+        return zlib.compress(raw_bytes, level=6), "zlib"
+
+
+def decompress_payload_block(comp_bytes: bytes, codec: str = "zlib") -> bytes:
+    """Decompresses a payload block encoded with `zstd` or `zlib`."""
+    if codec == "zstd":
+        import zstandard as zstd  # type: ignore
+
+        return zstd.ZstdDecompressor().decompress(comp_bytes)
+    return zlib.decompress(comp_bytes)
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.

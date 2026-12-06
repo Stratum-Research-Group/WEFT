@@ -566,3 +566,28 @@ def test_points_25_32_cuts_and_asymptotic_bpw():
     cont.add_e8_1bpw_linear("l0", quantize_linear_e8_1bpw(torch.randn(32, 64)))
     bpw = compute_container_asymptotic_bpw(cont)
     assert 1.0 <= bpw["quant_bpw"] <= 3.0
+
+
+def test_points_35_37_39_kv_zstd_and_manifest(tmp_path):
+    from scripts.rebuild_and_verify_fleet import write_fleet_manifest
+    from weft.format import compress_payload_block, decompress_payload_block
+    from weft.serve_any import QuantizedPagedKVCache
+
+    # Point 35: QuantizedPagedKVCache
+    kv = QuantizedPagedKVCache(num_layers=2, num_kv_heads=2, head_dim=16, max_seq_len=32)
+    k = torch.randn(1, 2, 4, 16)
+    v = torch.randn(1, 2, 4, 16)
+    k_out, v_out = kv.update(0, 0, k, v)
+    assert torch.allclose(k_out, k, atol=0.05) and torch.allclose(v_out, v, atol=0.05)
+
+    # Point 37: compress/decompress payload block
+    raw = b"weft-payload-" * 64
+    comp, codec = compress_payload_block(raw)
+    assert decompress_payload_block(comp, codec=codec) == raw
+
+    # Point 39: Fleet manifest
+    wf = tmp_path / "m.weft"
+    wf.write_bytes(b"WEFTMOD\x01")
+    mp = tmp_path / "manifest.json"
+    write_fleet_manifest([{"model": "m", "quant_mode": "e8_ldlq", "passed": True, "weft_path": str(wf), "weft_size_mb": 0.01}], mp)
+    assert mp.exists() and "sha256" in mp.read_text()

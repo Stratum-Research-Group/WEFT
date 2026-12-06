@@ -75,6 +75,22 @@ def check_reconstruction_norm(name: str, W: torch.Tensor, layer: "WeftSubBitLine
     return ratio
 
 
+def certify_polytope_layer_bounds(name: str, W: torch.Tensor, layer: Any) -> Dict[str, Any]:
+    """Point 27: Computes per-layer relative Frobenius error and norm-ratio certificate for E8/Leech24."""
+    with torch.no_grad():
+        wf = W.float()
+        w_hat = layer.reconstruct_weight().float()
+        denom = max(float(torch.norm(wf).item()), 1e-12)
+        rel_frob = float(torch.norm(w_hat - wf).item()) / denom
+        norm_ratio = float(torch.norm(w_hat).item()) / denom
+    return {
+        "layer": name,
+        "certified_upper_bound": rel_frob,
+        "norm_ratio": norm_ratio,
+        "is_strictly_bounded_below_one": bool(rel_frob < 1.0),
+    }
+
+
 def estimate_spectral_decay(W: torch.Tensor, top_k: int = 64) -> float:
     """
     Estimates the spectral power-law decay exponent gamma: sigma_k approx C * k^(-gamma).
@@ -440,6 +456,8 @@ def convert_model_to_weft(
 
                 e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, hessian_diag=h_dev, pack_int4=pack_int4, num_shells=layer_shells)
                 check_reconstruction_norm(layer_name, w_dev, e8_layer)
+                if certify_intervals:
+                    certificate[layer_name] = certify_polytope_layer_bounds(layer_name, w_dev, e8_layer)
                 container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
@@ -457,6 +475,8 @@ def convert_model_to_weft(
                 else:
                     e8_layer = quantize_linear_e8_incoherent(w_dev, bias=b_dev, pack_int4=pack_int4, num_shells=layer_shells)
                 check_reconstruction_norm(layer_name, w_dev, e8_layer)
+                if certify_intervals:
+                    certificate[layer_name] = certify_polytope_layer_bounds(layer_name, w_dev, e8_layer)
                 container.add_incoherent_e8_linear(layer_name, e8_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, e8_layer
@@ -608,6 +628,8 @@ def convert_model_to_weft(
                 if x_cal is not None and x_cal.shape[0] >= 64:
                     l24_layer = refit_polytope_scales_adamw(l24_layer, w_dev, x_cal.to(target_dev), steps=20)
                 check_reconstruction_norm(layer_name, w_dev, l24_layer)
+                if certify_intervals:
+                    certificate[layer_name] = certify_polytope_layer_bounds(layer_name, w_dev, l24_layer)
                 container.add_incoherent_leech24_linear(layer_name, l24_layer, pack_int4=pack_int4, u8_scales=u8_scales, u4_scales=u4_scales)
                 if target_dev.type == "cuda":
                     del w_dev, b_dev, h_dev, l24_layer

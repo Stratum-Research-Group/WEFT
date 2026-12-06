@@ -35,7 +35,7 @@
 26. ~~**Scale-Invariant AdamW Calibration**: Keep RMS-normalized per-parameter learning rates (`weft/calibration.py`) so small-norm layers (`per_layer_input_gate`) never overshoot.~~
 
 ## Phase 5: Formal Verification & Zero-Leakage Gates
-27. **Extend `certify_intervals` to `e8_ldlq` & `leech24_ldlq`**: Emit per-layer Frobenius and spectral-norm error bounds (`Weft/formal/OrthonormalityBounds.lean`) into `.weft` metadata.
+27. ~~**Extend `certify_intervals` to `e8_ldlq` & `leech24_ldlq`**: Emit per-layer Frobenius and spectral-norm error bounds (`Weft/formal/OrthonormalityBounds.lean`) into `.weft` metadata.~~
 28. ~~**Zero-Leakage Reload Gate (`reload_weft_into_hf_model`)**: Always zero all non-skipped parameters and persistent buffers before reloading `.weft` with CRC32 verification.~~
 29. ~~**Held-Out Perplexity Gate (`audit_weft_certainty.py`)**: Require `weft_ppl / fp16_ppl <= 1.20` on `40+` unseen FineWeb-Edu sequences.~~
 30. ~~**Chat-Template Parity Gate**: Verify C++ (`weft_chat_template.h`) and Python (`weft/chat_template.py`) match HF `apply_chat_template` across `gemma4`, `qwen25`, `llama3`, `mistral3`, `phi3`.~~

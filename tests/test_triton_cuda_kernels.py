@@ -591,3 +591,13 @@ def test_points_35_37_39_kv_zstd_and_manifest(tmp_path):
     mp = tmp_path / "manifest.json"
     write_fleet_manifest([{"model": "m", "quant_mode": "e8_ldlq", "passed": True, "weft_path": str(wf), "weft_size_mb": 0.01}], mp)
     assert mp.exists() and "sha256" in mp.read_text()
+
+
+def test_point_27_certify_intervals_e8_and_leech24(tmp_path):
+    from weft.converter import convert_model_to_weft
+
+    sd = {"l0.weight": torch.randn(24, 48)}
+    for mode in ("e8_ldlq", "leech24_ldlq"):
+        _, cert = convert_model_to_weft(sd, {"hidden_size": 48, "vocab_size": 100}, str(tmp_path / f"{mode}.weft"), quant_mode=mode, certify_intervals=True)
+        assert cert is not None and "l0" in cert
+        assert cert["l0"]["is_strictly_bounded_below_one"] is True

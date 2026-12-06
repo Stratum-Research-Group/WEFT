@@ -520,3 +520,35 @@ def test_points_16_17_18_blockdiag_crosslayer_and_spectral():
     sd = {"layers.0.mlp.gate_proj.weight": torch.randn(32, 64)}
     plan = allocate_spectral_decay_modes(sd)
     assert plan["layers.0.mlp.gate_proj"] in ("e8_1bpw_ldlq", "leech24_ldlq")
+
+
+def test_points_20_22_24_moe_cpu_offload_and_ste():
+    from weft.converter import allocate_moe_expert_modes, factorize_linear_layer
+    from weft.distill import distill_block_scales_cpu_offload, ste_binarize
+
+    # Point 20: MoE expert tiering
+    sd = {
+        "layers.0.mlp.shared_expert.gate_proj.weight": torch.randn(32, 64),
+        "layers.0.mlp.experts.0.gate_proj.weight": torch.randn(32, 64),
+        "layers.0.mlp.experts.1.gate_proj.weight": torch.randn(32, 64),
+    }
+    plan = allocate_moe_expert_modes(sd, hot_experts={0})
+    assert plan["layers.0.mlp.shared_expert.gate_proj"] == "leech24_ldlq"
+    assert plan["layers.0.mlp.experts.0.gate_proj"] == "leech24_ldlq"
+    assert plan["layers.0.mlp.experts.1.gate_proj"] == "e8_1bpw_ldlq"
+
+    # Point 24: STE bitboard binarization
+    w = torch.tensor([-0.5, 0.25, 0.0], requires_grad=True)
+    b = ste_binarize(w)
+    assert torch.equal(b.detach(), torch.tensor([-1.0, 1.0, 1.0]))
+    b.sum().backward()
+    assert torch.equal(w.grad, torch.ones(3))
+
+    # Point 22: CPU-offloaded optimizer states
+    torch.manual_seed(0)
+    t_lin = torch.nn.Linear(64, 64, bias=False)
+    s_lin = factorize_linear_layer(t_lin.weight.data, base_rank=16, adaptive_rank=False).float()
+    xs = [torch.randn(2, 8, 64) for _ in range(2)]
+    ys = [t_lin(x).detach() for x in xs]
+    stats = distill_block_scales_cpu_offload(s_lin, xs, ys, steps=15, lr=1e-2)
+    assert stats["best_mse"] <= stats["initial_mse"]

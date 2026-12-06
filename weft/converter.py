@@ -849,3 +849,26 @@ def allocate_spectral_decay_modes(
             gamma = estimate_spectral_decay(v)
             plan[lname] = "e8_1bpw_ldlq" if gamma >= gamma_threshold else "leech24_ldlq"
     return plan
+
+
+def allocate_moe_expert_modes(
+    state_dict: Dict[str, torch.Tensor],
+    hot_experts: set[int] | None = None,
+) -> Dict[str, str]:
+    """
+    Point 20 (MoERoutingInvariants.lean): Assigns `leech24_ldlq` to shared/hot experts
+    and `e8_1bpw_ldlq` to cold routed experts.
+    """
+    hot = hot_experts or set()
+    plan: Dict[str, str] = {}
+    for k, v in state_dict.items():
+        if is_dense_tensor(k, v):
+            continue
+        lname = k[: -len(".weight")]
+        low = lname.lower()
+        if "shared_expert" in low or "experts" not in low:
+            plan[lname] = "leech24_ldlq"
+        else:
+            is_hot = any(f".experts.{idx}." in low for idx in hot)
+            plan[lname] = "leech24_ldlq" if is_hot else "e8_1bpw_ldlq"
+    return plan

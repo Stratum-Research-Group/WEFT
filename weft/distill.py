@@ -202,3 +202,63 @@ def distill_block_scales_mse(
         "best_mse": best_mse,
         "num_scale_params": len(scale_params),
     }
+
+
+def ste_binarize(w: torch.Tensor) -> torch.Tensor:
+    """
+    Point 24: Straight-Through Estimator (STE) for {-1, +1} bitboards.
+    Forward returns sign(w) (with 0 -> +1); backward passes gradient through clamped to [-1, 1].
+    """
+    w_clamped = w.clamp(-1.0, 1.0)
+    b = torch.where(w >= 0, torch.ones_like(w), -torch.ones_like(w))
+    return w_clamped + (b - w_clamped).detach()
+
+
+def distill_block_scales_cpu_offload(
+    block_module: nn.Module,
+    block_inputs: Sequence[torch.Tensor],
+    teacher_outputs: Sequence[torch.Tensor],
+    steps: int = 10,
+    lr: float = 1e-3,
+) -> Dict[str, float]:
+    """
+    Point 22: Streaming CPU-offloaded AdamW optimizer states (exp_avg / exp_avg_sq on 64 GB DDR5)
+    while running forward/backward on `block_module`'s device.
+    """
+    dev = next((p.device for p in block_module.parameters()), torch.device("cpu"))
+    scale_params = collect_scale_parameters(block_module)
+    if not scale_params:
+        return {"initial_mse": 0.0, "best_mse": 0.0, "num_scale_params": 0}
+
+    cpu_params = [torch.nn.Parameter(p.detach().cpu().float().clone()) for p in scale_params]
+    opt = torch.optim.AdamW(cpu_params, lr=lr)
+
+    with torch.no_grad():
+        init_mse = sum(
+            float(F.mse_loss(block_module(x.to(dev)).float(), y.to(dev).float()).item())
+            for x, y in zip(block_inputs, teacher_outputs)
+        ) / len(block_inputs)
+
+    best_mse = init_mse
+    for _ in range(steps):
+        opt.zero_grad()
+        for p in scale_params:
+            if p.grad is not None:
+                p.grad.zero_()
+        total_mse = 0.0
+        with torch.enable_grad():
+            for x, y in zip(block_inputs, teacher_outputs):
+                loss = F.mse_loss(block_module(x.to(dev)).float(), y.to(dev).float())
+                (loss / len(block_inputs)).backward()
+                total_mse += float(loss.detach().item()) / len(block_inputs)
+        for p_gpu, p_cpu in zip(scale_params, cpu_params):
+            p_cpu.grad = p_gpu.grad.detach().cpu().float() if p_gpu.grad is not None else torch.zeros_like(p_cpu)
+        opt.step()
+        with torch.no_grad():
+            for p_gpu, p_cpu in zip(scale_params, cpu_params):
+                p_gpu.copy_(p_cpu.to(device=p_gpu.device, dtype=p_gpu.dtype))
+        best_mse = min(best_mse, total_mse)
+
+    for p in scale_params:
+        p.requires_grad_(False)
+    return {"initial_mse": init_mse, "best_mse": best_mse, "num_scale_params": len(scale_params)}

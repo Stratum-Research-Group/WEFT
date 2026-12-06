@@ -24,13 +24,13 @@
 17. ~~**Cross-Layer Tensor-Train / Shared-Basis Factorization**: Factor `(L, out, in)` across all `L` transformer layers into a shared `U`/`V` dictionary + tiny per-layer `l_scale` vectors.~~
 18. ~~**Spectral-Decay Adaptive Bit Allocation**: Use `Weft/formal/SpectralDecayTheorems.lean` (`gamma`) to assign `e8_1bpw_ldlq` to high-decay layers and `leech24_ldlq` to flat-spectrum layers.~~
 19. ~~**Attention vs. MLP Mixed Precision (`hybrid_1bpw_e8` / `hybrid_1bpw_leech24`)**: Keep `q_proj`, `k_proj`, `v_proj`, `o_proj`, and `down_proj` at `leech24_ldlq` while compressing `gate_proj`/`up_proj` to `1 BPW`.~~
-20. **MoE Expert Pruning & Shared-Expert Folding**: For MoE models (`Qwen4-35B-A3B`, `Weft/formal/MoERoutingInvariants.lean`, `PreGatedMoERoutingInvariants.lean`), quantize cold experts to `1 BPW` and hot/shared experts to `leech24_ldlq`.
+20. ~~**MoE Expert Pruning & Shared-Expert Folding**: For MoE models (`Qwen4-35B-A3B`, `Weft/formal/MoERoutingInvariants.lean`, `PreGatedMoERoutingInvariants.lean`), quantize cold experts to `1 BPW` and hot/shared experts to `leech24_ldlq`.~~
 
 ## Phase 4: Proof-Guided Block-Wise Distillation (Fitting 16 GB VRAM)
 21. ~~**Layer-by-Layer Block-Wise KL Distillation**: Instead of full-model 35-layer autograd (which OOMs 16 GB VRAM), distill **one transformer block at a time** against cached FP16 block outputs.~~
-22. **Streaming CPU-Offloaded Optimizer States**: Keep AdamW `exp_avg`/`exp_avg_sq` on 64 GB DDR5 while running forward/backward of a single block on 16 GB CUDA.
+22. ~~**Streaming CPU-Offloaded Optimizer States**: Keep AdamW `exp_avg`/`exp_avg_sq` on 64 GB DDR5 while running forward/backward of a single block on 16 GB CUDA.~~
 23. ~~**Top-K Sparse Logit KL Loss**: Distill only the top-128 teacher logits per token instead of all `262,144` vocab logits, cutting `lm_head` backward memory by **2000x**.~~
-24. **Straight-Through Estimator (STE) for Bitboards**: Allow `WeftSubBitLinear` bitboards (`u_packed`, `v_packed`) to flip during block-wise distillation.
+24. ~~**Straight-Through Estimator (STE) for Bitboards**: Allow `WeftSubBitLinear` bitboards (`u_packed`, `v_packed`) to flip during block-wise distillation.~~
 25. **Standalone Proof-Guided Cut Selection**: Use WEFT's own Hessian/spectral sensitivity bounds to identify minimal-error layer cut points for block-wise distillation.
 26. ~~**Scale-Invariant AdamW Calibration**: Keep RMS-normalized per-parameter learning rates (`weft/calibration.py`) so small-norm layers (`per_layer_input_gate`) never overshoot.~~
 

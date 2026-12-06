@@ -457,3 +457,29 @@ def test_subbyte_packing_and_zipf_calib():
     batches = build_zipf_calib_ids(vocab_size=1000, seq_len=64, num_batches=3, seed=0)
     assert len(batches) == 3
     assert batches[0].shape == (1, 64)
+
+
+def test_points_7_10_13_shared_basis_leech1bpw_and_frames():
+    from weft.format import joint_compress_per_layer_basis
+    from weft.incoherence_rotation import get_shared_rademacher_signs
+    from weft.leech_polytope import quantize_linear_leech24_1bpw
+
+    # Point 13: shared frame identity
+    s1 = get_shared_rademacher_signs(128, seed=0)
+    s2 = get_shared_rademacher_signs(128, seed=0)
+    assert s1 is s2
+
+    # Point 10: 1-BPW Leech-24 codebook linear
+    torch.manual_seed(0)
+    w = torch.randn(48, 96)
+    l24 = quantize_linear_leech24_1bpw(w)
+    assert l24.bits_per_weight() <= 1.5
+    x = torch.randn(2, 96)
+    y = l24(x)
+    assert y.shape == (2, 48)
+
+    # Point 7: shared per_layer basis
+    emb = torch.randn(64, 128)
+    proj = torch.randn(128, 32)
+    ec, qb, pc = joint_compress_per_layer_basis(emb, proj, rank=32)
+    assert ec.shape == (64, 32) and qb.shape == (128, 32) and pc.shape == (32, 32)

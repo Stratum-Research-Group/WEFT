@@ -923,3 +923,75 @@ def _try_triton_leech24_packed_gemm(
     if bias is not None:
         y = y + bias.float().unsqueeze(0)
     return y.to(x.dtype)
+
+
+_LEECH24_256_CACHE: dict[str, torch.Tensor] = {}
+
+
+def build_leech24_256_codebook(device: torch.device | str = "cpu") -> torch.Tensor:
+    """Point 10: Builds a deterministic 256-vector Golay-24 / Leech-24 unit-sphere codebook (256, 24)."""
+    key = str(device)
+    if key in _LEECH24_256_CACHE:
+        return _LEECH24_256_CACHE[key]
+    gen = torch.Generator(device="cpu").manual_seed(240256)
+    raw = torch.randn((256, 24), generator=gen, dtype=torch.float32)
+    pts = nearest_golay_leech24(raw)
+    norms = pts.norm(dim=-1, keepdim=True).clamp_min(1e-6)
+    cb = (pts / norms).to(device=device, dtype=torch.float32).contiguous()
+    _LEECH24_256_CACHE[key] = cb
+    return cb
+
+
+class Leech24Codebook1BPWLinear(nn.Module):
+    """Point 10: 1.0-BPW Leech-24 codebook linear layer storing 1 uint8 Golay-24 index per 24 weights + block scales."""
+
+    def __init__(self, in_features: int, out_features: int, bias: bool = False):
+        super().__init__()
+        self.in_features = in_features
+        self.out_features = out_features
+        self.padded_in = ((in_features + 23) // 24) * 24
+        self.num_blocks = self.padded_in // 24
+        self.register_buffer("code_idx", torch.zeros(out_features, self.num_blocks, dtype=torch.uint8))
+        self.block_scale = nn.Parameter(torch.ones(out_features, self.num_blocks, 1, dtype=torch.float32))
+        self.scale_h = nn.Parameter(torch.ones(out_features, dtype=torch.float32))
+        self.scale_g = nn.Parameter(torch.ones(in_features, dtype=torch.float32))
+        if bias:
+            self.bias = nn.Parameter(torch.zeros(out_features, dtype=torch.float32))
+        else:
+            self.register_parameter("bias", None)
+
+    def reconstruct_weight(self) -> torch.Tensor:
+        cb = build_leech24_256_codebook(device=self.code_idx.device)
+        pts = cb[self.code_idx.long()]
+        w = (pts * self.block_scale).reshape(self.out_features, self.padded_in)[:, : self.in_features]
+        return w * self.scale_h.unsqueeze(1) * self.scale_g.unsqueeze(0)
+
+    def bits_per_weight(self) -> float:
+        nominal = max(self.in_features * self.out_features, 1)
+        total_bits = self.out_features * self.num_blocks * (8 + 16) + (self.out_features + self.in_features) * 16
+        return total_bits / float(nominal)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        w = self.reconstruct_weight().to(x.dtype)
+        b = self.bias.to(x.dtype) if self.bias is not None else None
+        return torch.nn.functional.linear(x, w, b)
+
+
+@torch.no_grad()
+def quantize_linear_leech24_1bpw(W: torch.Tensor, bias: Optional[torch.Tensor] = None) -> Leech24Codebook1BPWLinear:
+    """Quantizes (out, in) weight matrix onto the 256-entry Leech-24 Golay codebook (~1.0 BPW)."""
+    m, n = W.shape
+    layer = Leech24Codebook1BPWLinear(n, m, bias=bias is not None).to(W.device)
+    wf = W.float()
+    if layer.padded_in > n:
+        wf = torch.cat([wf, torch.zeros(m, layer.padded_in - n, device=W.device, dtype=torch.float32)], dim=1)
+    blocks = wf.view(m, layer.num_blocks, 24)
+    cb = build_leech24_256_codebook(device=W.device)
+    idx = (blocks.reshape(-1, 24) @ cb.t()).argmax(dim=-1).to(torch.uint8).reshape(m, layer.num_blocks)
+    pts = cb[idx.long()]
+    bs = ((blocks * pts).sum(dim=-1, keepdim=True) / (pts * pts).sum(dim=-1, keepdim=True).clamp_min(1e-6)).clamp_min(1e-6)
+    layer.code_idx.copy_(idx)
+    layer.block_scale.data.copy_(bs)
+    if bias is not None and layer.bias is not None:
+        layer.bias.data.copy_(bias.float().to(W.device))
+    return layer

@@ -7,15 +7,15 @@
 4. **Low-Rank + Sparse Residual Output Head (`lm_head`)**: Factor `lm_head` (`[V, d]`) into a shared `int8` low-rank core plus sparse top-k outlier rows instead of uniform `int4`.
 5. ~~**On-the-Fly Dequantized Gather (`_embed_tokens`)**: Keep compressed embedding codes in CPU/GPU RAM and gather+dequantize only the active token rows per step (`O(B * seq_len)`).~~
 6. ~~**Sub-Byte Codebook Packing for `int4`/PQ Indices**: Pack 4-bit/6-bit codebook indices into `uint32` words with zero padding overhead.~~
-7. **Shared Cross-Layer Embedding Projection**: Compress `per_layer_model_projection` (`[8960, 1536]`) jointly with `embed_tokens_per_layer` using a single shared basis.
+7. ~~**Shared Cross-Layer Embedding Projection**: Compress `per_layer_model_projection` (`[8960, 1536]`) jointly with `embed_tokens_per_layer` using a single shared basis.~~
 8. ~~**Vocabulary-Aware Calibration**: Sample calibration tokens proportional to Zipf frequency so rare-token embeddings don't distort `lm_head` quantization scales.~~
 
 ## Phase 2: Non-Euclidean Lattice & Geometry (`E8`, `Leech24`, `0.Leanmathlibs/lattices`)
 9. ~~**24-Dimensional Leech Lattice ($\Lambda_{24}$) Default**: Standardize on `leech24_ldlq` (`Weft/formal/LeechLatticeGolayInvariants.lean`) over `e8_ldlq`—already proven to hit **80% top-1** at **38% smaller size**.~~
-10. **1-BPW Leech-24 Golay Codebook**: Implement a 1.0-BPW Golay-24 codebook mode (analogous to `e8_1bpw_ldlq`) to capture $\Lambda_{24}$'s denser sphere packing below 1.5 BPW.
+10. ~~**1-BPW Leech-24 Golay Codebook**: Implement a 1.0-BPW Golay-24 codebook mode (analogous to `e8_1bpw_ldlq`) to capture $\Lambda_{24}$'s denser sphere packing below 1.5 BPW.~~
 11. ~~**Hadamard-Givens Incoherence Pre-Rotation**: Use `Weft/formal/HadamardIncoherenceInvariants.lean` (`block_dim=32` FWHT + Rademacher signs) on all linear layers before lattice assignment.~~
 12. ~~**Fisher/Hessian-Metric LDLQ Error Propagation**: Propagate block quantization residuals in the $H^{-1}$ metric (`H = E[x x^T]`) rather than Euclidean MSE.~~
-13. **Cross-Layer Shared Orthogonal Frames**: Share `signs_in` and `smooth_scales` metadata across layers of identical width to trim container overhead.
+13. ~~**Cross-Layer Shared Orthogonal Frames**: Share `signs_in` and `smooth_scales` metadata across layers of identical width to trim container overhead.~~
 14. ~~**4-Bit Superblock Scales (`u4_scales`)**: Store per-block scales as packed 4-bit nibbles + `fp16` group `super_scale` (`8` blocks/group).~~
 15. **Lattice Coset Consistency Checks**: Leverage `0.Leanmathlibs/formal-math/lattices/ConsistencyDefs.lean` to verify lattice coset decoding invariants at conversion time.
 

@@ -28,6 +28,17 @@ def make_rademacher_signs(dim: int, seed: int = 0, device: torch.device | str = 
     return (bits.float() * 2.0 - 1.0).to(device)
 
 
+_SHARED_SIGNS_CACHE: dict[tuple[int, int, str], torch.Tensor] = {}
+
+
+def get_shared_rademacher_signs(dim: int, seed: int = 0, device: torch.device | str = "cpu") -> torch.Tensor:
+    """Point 13: Shares deterministic Rademacher sign frames across layers of identical width."""
+    key = (int(dim), int(seed), str(device))
+    if key not in _SHARED_SIGNS_CACHE:
+        _SHARED_SIGNS_CACHE[key] = make_rademacher_signs(dim, seed=seed, device=device)
+    return _SHARED_SIGNS_CACHE[key]
+
+
 def fwht(x: torch.Tensor, block_dim: int = 32) -> torch.Tensor:
     """Normalized orthogonal Fast Walsh-Hadamard Transform along blocks of `block_dim` on last axis."""
     if block_dim <= 1:

@@ -682,6 +682,22 @@ def unpack_subbyte_indices(packed: np.ndarray, total: int, bits: int = 6) -> np.
     raise ValueError(f"bits must be 4 or 6, got {bits}")
 
 
+def joint_compress_per_layer_basis(
+    embed_per_layer: torch.Tensor,
+    model_proj: torch.Tensor,
+    rank: int = 256,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """
+    Point 7: Jointly compresses `embed_tokens_per_layer` (V, D_pl) and `per_layer_model_projection` (D_pl, d_model)
+    using a single shared orthonormal basis Q (D_pl, rank) -> (embed_coords[V, rank], Q[D_pl, rank], proj_coords[rank, d_model]).
+    """
+    u, _, _ = torch.linalg.svd(model_proj.float(), full_matrices=False)
+    q_basis = u[:, :rank].contiguous()  # (D_pl, rank)
+    embed_coords = (embed_per_layer.float() @ q_basis).to(torch.float16)
+    proj_coords = (q_basis.t() @ model_proj.float()).to(torch.float16)
+    return embed_coords, q_basis.to(torch.float16), proj_coords
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.

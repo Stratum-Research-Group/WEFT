@@ -483,3 +483,20 @@ def test_points_7_10_13_shared_basis_leech1bpw_and_frames():
     proj = torch.randn(128, 32)
     ec, qb, pc = joint_compress_per_layer_basis(emb, proj, rank=32)
     assert ec.shape == (64, 32) and qb.shape == (128, 32) and pc.shape == (32, 32)
+
+
+def test_points_4_15_lm_head_and_coset_consistency():
+    from weft.e8_polytope import nearest_e8, verify_e8_coset_consistency
+    from weft.format import factorize_lm_head_lowrank_sparse
+
+    torch.manual_seed(0)
+    lm_w = torch.randn(256, 64)
+    fac = factorize_lm_head_lowrank_sparse(lm_w, rank=16, outlier_frac=0.05)
+    assert fac["u_i8"].shape == (256, 16)
+    assert fac["outlier_idx"].numel() == 12
+
+    pts = nearest_e8(torch.randn(32, 8))
+    assert verify_e8_coset_consistency(pts) is True
+    bad = pts.clone()
+    bad[0, 0] += 0.25
+    assert verify_e8_coset_consistency(bad) is False

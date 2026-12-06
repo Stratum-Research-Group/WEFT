@@ -698,6 +698,39 @@ def joint_compress_per_layer_basis(
     return embed_coords, q_basis.to(torch.float16), proj_coords
 
 
+def factorize_lm_head_lowrank_sparse(
+    lm_head_w: torch.Tensor,
+    rank: int = 256,
+    outlier_frac: float = 0.01,
+) -> dict[str, torch.Tensor]:
+    """
+    Point 4: Factors `lm_head` (V, d) into an int8-quantized low-rank core (U_i8, U_scale, V_fp16)
+    plus exact float16 sparse outlier rows for the highest-norm/error vocabulary entries.
+    """
+    wf = lm_head_w.float()
+    v_rows, d_cols = wf.shape
+    r = min(rank, min(v_rows, d_cols))
+    u, s, vh = torch.linalg.svd(wf, full_matrices=False)
+    u_r = u[:, :r] * s[:r].unsqueeze(0)
+    v_r = vh[:r, :]  # (r, d)
+    recon = u_r @ v_r
+    row_err = (wf - recon).norm(dim=-1)
+    k_out = max(1, int(v_rows * outlier_frac))
+    out_idx = torch.topk(row_err, k=k_out).indices
+    out_rows = wf[out_idx].to(torch.float16)
+
+    u_max = u_r.abs().amax(dim=1, keepdim=True).clamp_min(1e-8)
+    u_scale = (u_max / 127.0).to(torch.float16)
+    u_i8 = torch.clamp(torch.round(u_r / u_scale.float()), -127, 127).to(torch.int8)
+    return {
+        "u_i8": u_i8,
+        "u_scale": u_scale,
+        "v_fp16": v_r.to(torch.float16),
+        "outlier_idx": out_idx.to(torch.int32),
+        "outlier_rows": out_rows,
+    }
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.

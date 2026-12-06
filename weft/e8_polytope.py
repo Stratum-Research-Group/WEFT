@@ -1248,6 +1248,21 @@ def _try_triton_e8_1bpw_gemv(
     return y.to(x.dtype)
 
 
+def verify_e8_coset_consistency(pts: torch.Tensor) -> bool:
+    """
+    Point 15: Verifies E8 lattice coset invariants (all coordinates are either all-integer
+    or all-half-integer, and the coordinate sum per 8-vector is an even integer).
+    """
+    p = pts.float().reshape(-1, 8)
+    doubled = torch.round(p * 2.0)
+    if not torch.allclose(p * 2.0, doubled, atol=1e-4):
+        return False
+    parity = (doubled.to(torch.int64) & 1).sum(dim=-1)
+    all_even_or_odd = bool(((parity == 0) | (parity == 8)).all().item())
+    even_sum = bool((torch.round(p.sum(dim=-1)).to(torch.int64) % 2 == 0).all().item())
+    return all_even_or_odd and even_sum
+
+
 def _try_triton_e8_packed_2shell_gemv(
     x: torch.Tensor,
     p0: torch.Tensor,
@@ -1578,3 +1593,18 @@ def _try_triton_e8_packed_gemv(
     if bias is not None:
         y = y + bias.float().unsqueeze(0)
     return y.to(x.dtype)
+
+
+def verify_e8_coset_consistency(pts: torch.Tensor) -> bool:
+    """
+    Point 15: Verifies E8 lattice coset invariants (all coordinates are either all-integer
+    or all-half-integer, and the coordinate sum per 8-vector is an even integer).
+    """
+    p = pts.float().reshape(-1, 8)
+    doubled = torch.round(p * 2.0)
+    if not torch.allclose(p * 2.0, doubled, atol=1e-4):
+        return False
+    parity = (doubled.to(torch.int64) & 1).sum(dim=-1)
+    all_even_or_odd = bool(((parity == 0) | (parity == 8)).all().item())
+    even_sum = bool((torch.round(p.sum(dim=-1)).to(torch.int64) % 2 == 0).all().item())
+    return all_even_or_odd and even_sum

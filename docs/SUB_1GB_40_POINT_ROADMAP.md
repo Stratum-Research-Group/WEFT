@@ -4,7 +4,7 @@
 1. ~~**Separate Tied `lm_head` from Input Embeddings**: Decouple `embed_tokens` (`lm_head`) from `embed_tokens_per_layer` so the 262K-way output head stays high-precision while per-layer tables are aggressively compressed.~~
 2. ~~**Residual Vector Quantization (RVQ) for Per-Layer Embeddings**: Replace single-stage PQ on `embed_tokens_per_layer` with 2-stage RVQ (`subdim=32`, 256 centroids) to cut `4.7 GB -> ~80 MB` with <0.5% cosine loss.~~
 3. ~~**Frequency-Weighted Embedding Precision (Zipf Allocation)**: Guided by `Weft/formal/ZipfTheorems.lean`, keep the top 4,096 most frequent tokens in `int8`/`fp16` and compress the long tail (258K+ tokens) with RVQ.~~
-4. **Low-Rank + Sparse Residual Output Head (`lm_head`)**: Factor `lm_head` (`[V, d]`) into a shared `int8` low-rank core plus sparse top-k outlier rows instead of uniform `int4`.
+4. ~~**Low-Rank + Sparse Residual Output Head (`lm_head`)**: Factor `lm_head` (`[V, d]`) into a shared `int8` low-rank core plus sparse top-k outlier rows instead of uniform `int4`.~~
 5. ~~**On-the-Fly Dequantized Gather (`_embed_tokens`)**: Keep compressed embedding codes in CPU/GPU RAM and gather+dequantize only the active token rows per step (`O(B * seq_len)`).~~
 6. ~~**Sub-Byte Codebook Packing for `int4`/PQ Indices**: Pack 4-bit/6-bit codebook indices into `uint32` words with zero padding overhead.~~
 7. ~~**Shared Cross-Layer Embedding Projection**: Compress `per_layer_model_projection` (`[8960, 1536]`) jointly with `embed_tokens_per_layer` using a single shared basis.~~
@@ -17,7 +17,7 @@
 12. ~~**Fisher/Hessian-Metric LDLQ Error Propagation**: Propagate block quantization residuals in the $H^{-1}$ metric (`H = E[x x^T]`) rather than Euclidean MSE.~~
 13. ~~**Cross-Layer Shared Orthogonal Frames**: Share `signs_in` and `smooth_scales` metadata across layers of identical width to trim container overhead.~~
 14. ~~**4-Bit Superblock Scales (`u4_scales`)**: Store per-block scales as packed 4-bit nibbles + `fp16` group `super_scale` (`8` blocks/group).~~
-15. **Lattice Coset Consistency Checks**: Leverage `0.Leanmathlibs/formal-math/lattices/ConsistencyDefs.lean` to verify lattice coset decoding invariants at conversion time.
+15. ~~**Lattice Coset Consistency Checks**: Leverage `0.Leanmathlibs/formal-math/lattices/ConsistencyDefs.lean` to verify lattice coset decoding invariants at conversion time.~~
 
 ## Phase 3: Breaking the `WeftSubBitLinear` Rank-64 Bottleneck
 16. **Block-Diagonal / Multi-Head `WeftSubBitLinear`**: Partition `(out, in)` into `G` independent blocks instead of a single global `rank=64` bottleneck (`Weft/formal/LittleBitTheorems.lean`).

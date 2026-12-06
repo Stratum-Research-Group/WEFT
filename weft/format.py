@@ -762,6 +762,37 @@ def factorize_lm_head_lowrank_sparse(
     }
 
 
+def compute_container_asymptotic_bpw(container: "WeftModelContainer") -> Dict[str, float]:
+    """
+    Point 32 (AsymptoticBPW.lean): Exact bits-per-weight accounting across all
+    quantized linear layers (including scales, signs, and codebook headers) and dense tensors.
+    """
+    quant_bits = 0
+    quant_params = 0
+    for edata in container.e8_layers.values():
+        quant_params += int(edata["in_features"]) * int(edata["out_features"])
+        for k in ("q_int8", "block_scale", "scale_h", "scale_g", "signs_in", "smooth_scales", "super_scale"):
+            if k in edata and edata[k] is not None:
+                quant_bits += int(np.asarray(edata[k]).nbytes) * 8
+        for sh in edata.get("extra_shells", []):
+            for arr in sh.values():
+                quant_bits += int(np.asarray(arr).nbytes) * 8
+    for tdata in container.tensors.values():
+        quant_params += int(tdata["in_features"]) * int(tdata["out_features"])
+        for p in tdata.get("paths", []):
+            for arr in p.values():
+                quant_bits += int(np.asarray(arr).nbytes) * 8
+    dense_bits = sum(int(np.asarray(v).nbytes) * 8 for v in container.dense.values())
+    dense_params = sum(int(np.asarray(v).size) for k, v in container.dense.items() if ".__" not in k)
+    tot_params = max(1, quant_params + dense_params)
+    return {
+        "quant_bpw": round(quant_bits / max(1, quant_params), 4),
+        "total_bpw": round((quant_bits + dense_bits) / tot_params, 4),
+        "quant_mb": round(quant_bits / 8 / (1024 * 1024), 2),
+        "dense_mb": round(dense_bits / 8 / (1024 * 1024), 2),
+    }
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.

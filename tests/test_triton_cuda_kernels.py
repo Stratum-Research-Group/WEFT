@@ -552,3 +552,17 @@ def test_points_20_22_24_moe_cpu_offload_and_ste():
     ys = [t_lin(x).detach() for x in xs]
     stats = distill_block_scales_cpu_offload(s_lin, xs, ys, steps=15, lr=1e-2)
     assert stats["best_mse"] <= stats["initial_mse"]
+
+
+def test_points_25_32_cuts_and_asymptotic_bpw():
+    from weft.distill import select_proof_guided_cuts
+    from weft.e8_polytope import quantize_linear_e8_1bpw
+    from weft.format import WeftModelContainer, compute_container_asymptotic_bpw
+
+    cuts = select_proof_guided_cuts({"l0": 0.1, "l1": 0.45, "l2": 0.25}, max_cuts=2)
+    assert cuts == ["l1", "l2"]
+
+    cont = WeftModelContainer()
+    cont.add_e8_1bpw_linear("l0", quantize_linear_e8_1bpw(torch.randn(32, 64)))
+    bpw = compute_container_asymptotic_bpw(cont)
+    assert 1.0 <= bpw["quant_bpw"] <= 3.0

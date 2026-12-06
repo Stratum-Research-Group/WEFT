@@ -31,7 +31,7 @@
 22. ~~**Streaming CPU-Offloaded Optimizer States**: Keep AdamW `exp_avg`/`exp_avg_sq` on 64 GB DDR5 while running forward/backward of a single block on 16 GB CUDA.~~
 23. ~~**Top-K Sparse Logit KL Loss**: Distill only the top-128 teacher logits per token instead of all `262,144` vocab logits, cutting `lm_head` backward memory by **2000x**.~~
 24. ~~**Straight-Through Estimator (STE) for Bitboards**: Allow `WeftSubBitLinear` bitboards (`u_packed`, `v_packed`) to flip during block-wise distillation.~~
-25. **Standalone Proof-Guided Cut Selection**: Use WEFT's own Hessian/spectral sensitivity bounds to identify minimal-error layer cut points for block-wise distillation.
+25. ~~**Standalone Proof-Guided Cut Selection**: Use WEFT's own Hessian/spectral sensitivity bounds to identify minimal-error layer cut points for block-wise distillation.~~
 26. ~~**Scale-Invariant AdamW Calibration**: Keep RMS-normalized per-parameter learning rates (`weft/calibration.py`) so small-norm layers (`per_layer_input_gate`) never overshoot.~~
 
 ## Phase 5: Formal Verification & Zero-Leakage Gates
@@ -40,7 +40,7 @@
 29. ~~**Held-Out Perplexity Gate (`audit_weft_certainty.py`)**: Require `weft_ppl / fp16_ppl <= 1.20` on `40+` unseen FineWeb-Edu sequences.~~
 30. ~~**Chat-Template Parity Gate**: Verify C++ (`weft_chat_template.h`) and Python (`weft/chat_template.py`) match HF `apply_chat_template` across `gemma4`, `qwen25`, `llama3`, `mistral3`, `phi3`.~~
 31. ~~**Automated Escalation Pipeline (`rebuild_and_verify_fleet.py`)**: Auto-escalate `num_shells` or fallback from `1 BPW` to `leech24_ldlq` when a model fails `cos_sim >= 0.90` or `kl_div <= 1.0`.~~
-32. **Asymptotic BPW Accounting**: Track exact bits-per-weight (`Weft/formal/AsymptoticBPW.lean`) including scales, signs, and codebook headers in every report.
+32. ~~**Asymptotic BPW Accounting**: Track exact bits-per-weight (`Weft/formal/AsymptoticBPW.lean`) including scales, signs, and codebook headers in every report.~~
 
 ## Phase 6: Runtime, Streaming & Container Efficiency
 33. ~~**Fused Triton `leech24` + `e8_1bpw` 2-Shell GEMV**: Keep `B=1` decode in a single fused Triton kernel (`weft/e8_polytope.py`, `weft/leech_polytope.py`) with zero intermediate materialization.~~

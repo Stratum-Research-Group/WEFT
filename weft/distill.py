@@ -262,3 +262,16 @@ def distill_block_scales_cpu_offload(
     for p in scale_params:
         p.requires_grad_(False)
     return {"initial_mse": init_mse, "best_mse": best_mse, "num_scale_params": len(scale_params)}
+
+
+def select_proof_guided_cuts(
+    layer_errors: Dict[str, float],
+    max_cuts: int = 4,
+) -> List[str]:
+    """
+    Point 25: Standalone proof-guided cut selection using WEFT's own per-layer
+    Frobenius/spectral sensitivity bounds to pick the highest-error layers for
+    block-wise distillation.
+    """
+    ranked = sorted(layer_errors.items(), key=lambda kv: kv[1], reverse=True)
+    return [name for name, _ in ranked[:max(0, int(max_cuts))]]

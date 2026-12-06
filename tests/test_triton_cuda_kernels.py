@@ -440,3 +440,20 @@ def test_blockwise_distill_and_zipf_rvq():
     rec = dequantize_embedding_zipf_rvq(h, c0, cent0, c1, cent1)
     assert rec.shape == w.shape
     assert np.allclose(rec[:512].astype(np.float32), w[:512], atol=1e-2)
+
+
+def test_subbyte_packing_and_zipf_calib():
+    import numpy as np
+    from weft.calibration import build_zipf_calib_ids
+    from weft.format import pack_subbyte_indices, unpack_subbyte_indices
+
+    rng = np.random.default_rng(0)
+    for bits in (4, 6):
+        arr = rng.integers(0, 1 << bits, size=101, dtype=np.uint8)
+        packed, total = pack_subbyte_indices(arr, bits=bits)
+        rec = unpack_subbyte_indices(packed, total, bits=bits)
+        assert np.array_equal(arr, rec)
+
+    batches = build_zipf_calib_ids(vocab_size=1000, seq_len=64, num_batches=3, seed=0)
+    assert len(batches) == 3
+    assert batches[0].shape == (1, 64)

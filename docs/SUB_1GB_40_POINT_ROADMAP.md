@@ -6,9 +6,9 @@
 3. ~~**Frequency-Weighted Embedding Precision (Zipf Allocation)**: Guided by `Weft/formal/ZipfTheorems.lean`, keep the top 4,096 most frequent tokens in `int8`/`fp16` and compress the long tail (258K+ tokens) with RVQ.~~
 4. **Low-Rank + Sparse Residual Output Head (`lm_head`)**: Factor `lm_head` (`[V, d]`) into a shared `int8` low-rank core plus sparse top-k outlier rows instead of uniform `int4`.
 5. ~~**On-the-Fly Dequantized Gather (`_embed_tokens`)**: Keep compressed embedding codes in CPU/GPU RAM and gather+dequantize only the active token rows per step (`O(B * seq_len)`).~~
-6. **Sub-Byte Codebook Packing for `int4`/PQ Indices**: Pack 4-bit/6-bit codebook indices into `uint32` words with zero padding overhead.
+6. ~~**Sub-Byte Codebook Packing for `int4`/PQ Indices**: Pack 4-bit/6-bit codebook indices into `uint32` words with zero padding overhead.~~
 7. **Shared Cross-Layer Embedding Projection**: Compress `per_layer_model_projection` (`[8960, 1536]`) jointly with `embed_tokens_per_layer` using a single shared basis.
-8. **Vocabulary-Aware Calibration**: Sample calibration tokens proportional to Zipf frequency so rare-token embeddings don't distort `lm_head` quantization scales.
+8. ~~**Vocabulary-Aware Calibration**: Sample calibration tokens proportional to Zipf frequency so rare-token embeddings don't distort `lm_head` quantization scales.~~
 
 ## Phase 2: Non-Euclidean Lattice & Geometry (`E8`, `Leech24`, `0.Leanmathlibs/lattices`)
 9. ~~**24-Dimensional Leech Lattice ($\Lambda_{24}$) Default**: Standardize on `leech24_ldlq` (`Weft/formal/LeechLatticeGolayInvariants.lean`) over `e8_ldlq`—already proven to hit **80% top-1** at **38% smaller size**.~~

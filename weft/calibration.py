@@ -275,3 +275,16 @@ def build_default_calib_texts() -> list[str]:
         "In probability theory, Bayes' theorem relates conditional and marginal probabilities of events.",
         "SQL joins combine rows from two or more tables based on a related column between them.",
     ]
+
+
+def build_zipf_calib_ids(vocab_size: int, seq_len: int = 128, num_batches: int = 4, seed: int = 0) -> list[torch.Tensor]:
+    """Point 8: Samples calibration token IDs proportional to Zipf frequency 1/(rank+1)."""
+    gen = torch.Generator(device="cpu").manual_seed(int(seed))
+    ranks = torch.arange(1, vocab_size + 1, dtype=torch.float32)
+    probs = (1.0 / ranks)
+    probs = probs / probs.sum()
+    batches = []
+    for _ in range(num_batches):
+        idx = torch.multinomial(probs, seq_len, replacement=True, generator=gen)
+        batches.append(idx.unsqueeze(0))
+    return batches

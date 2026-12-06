@@ -643,6 +643,45 @@ def dequantize_embedding_zipf_rvq(
     return np.concatenate([head_fp16, tail_fp16], axis=0)
 
 
+def pack_subbyte_indices(indices: np.ndarray, bits: int = 6) -> tuple[np.ndarray, int]:
+    """Point 6: Packs integer indices (< 2^bits) into a compact uint32 bitstream."""
+    if bits not in (4, 6):
+        raise ValueError(f"bits must be 4 or 6, got {bits}")
+    flat = np.asarray(indices, dtype=np.uint32).ravel()
+    total = int(flat.size)
+    if bits == 4:
+        if total % 2 != 0:
+            flat = np.concatenate([flat, np.zeros(1, dtype=np.uint32)])
+        packed = (flat[0::2] & 0xF) | ((flat[1::2] & 0xF) << 4)
+        return packed.astype(np.uint8), total
+    # 6-bit packing: 4 indices (24 bits) per 3 bytes
+    pad = (-total) % 4
+    if pad:
+        flat = np.concatenate([flat, np.zeros(pad, dtype=np.uint32)])
+    g = flat.reshape(-1, 4)
+    w = (g[:, 0] & 0x3F) | ((g[:, 1] & 0x3F) << 6) | ((g[:, 2] & 0x3F) << 12) | ((g[:, 3] & 0x3F) << 18)
+    b0 = (w & 0xFF).astype(np.uint8)
+    b1 = ((w >> 8) & 0xFF).astype(np.uint8)
+    b2 = ((w >> 16) & 0xFF).astype(np.uint8)
+    return np.stack([b0, b1, b2], axis=1).ravel(), total
+
+
+def unpack_subbyte_indices(packed: np.ndarray, total: int, bits: int = 6) -> np.ndarray:
+    """Unpacks 4-bit or 6-bit packed indices back to uint8."""
+    if bits == 4:
+        p = np.asarray(packed, dtype=np.uint8).ravel()
+        out = np.empty(p.size * 2, dtype=np.uint8)
+        out[0::2] = p & 0xF
+        out[1::2] = (p >> 4) & 0xF
+        return out[:total]
+    if bits == 6:
+        b = np.asarray(packed, dtype=np.uint32).reshape(-1, 3)
+        w = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)
+        out = np.stack([w & 0x3F, (w >> 6) & 0x3F, (w >> 12) & 0x3F, (w >> 18) & 0x3F], axis=1).ravel()
+        return out[:total].astype(np.uint8)
+    raise ValueError(f"bits must be 4 or 6, got {bits}")
+
+
 class WeftModelContainer:
     """
     Reader and Writer for the .weft binary model format.

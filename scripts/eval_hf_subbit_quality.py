@@ -394,10 +394,11 @@ def evaluate_weft_roundtrip(
                         embed = hf_dev.get_input_embeddings()
                         h_list = [embed(ids_cpu).float() for ids_cpu in s_ids[:2]]
                     for blk in list(layers)[-min(4, len(layers)):]:
-                        blk.to(weft_run_device)
+                        target_mod = getattr(blk, "mlp", blk)
+                        target_mod.to(weft_run_device)
                         targets = [h.to(weft_run_device) for h in h_list]
-                        distill_block_scales_cpu_offload(blk, h_list, targets, steps=max(2, distill_steps // 2), lr=distill_lr)
-                        blk.cpu()
+                        distill_block_scales_cpu_offload(target_mod, h_list, targets, steps=max(2, distill_steps // 2), lr=distill_lr)
+                        target_mod.cpu()
                         if torch.cuda.is_available():
                             torch.cuda.empty_cache()
                 hf_dev.to(weft_run_device)

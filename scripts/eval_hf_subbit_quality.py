@@ -369,13 +369,18 @@ def evaluate_weft_roundtrip(
 
             t_probs = [F.softmax(fp_last, dim=-1) for (_, _, _, _, _, fp_last, _, _, _) in fp_records]
             s_ids = [ids_cpu for (_, _, _, ids_cpu, _, _, _, _, _) in fp_records]
-            distill_stats = distill_weft_scales_kl(
-                hf_dev,
-                s_ids,
-                t_probs,
-                steps=distill_steps,
-                lr=distill_lr,
-            )
+            try:
+                distill_stats = distill_weft_scales_kl(
+                    hf_dev,
+                    s_ids,
+                    t_probs,
+                    steps=distill_steps,
+                    lr=distill_lr,
+                )
+            except torch.OutOfMemoryError:
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                distill_stats = {"skipped_oom": True}
 
         rows = []
         with torch.inference_mode():

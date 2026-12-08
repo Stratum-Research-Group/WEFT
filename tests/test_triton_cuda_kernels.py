@@ -601,3 +601,16 @@ def test_point_27_certify_intervals_e8_and_leech24(tmp_path):
         _, cert = convert_model_to_weft(sd, {"hidden_size": 48, "vocab_size": 100}, str(tmp_path / f"{mode}.weft"), quant_mode=mode, certify_intervals=True)
         assert cert is not None and "l0" in cert
         assert cert["l0"]["is_strictly_bounded_below_one"] is True
+
+
+def test_stage1_carvq_corrective_adaptor():
+    from weft.format import apply_carvq_corrective_adaptor, fit_carvq_corrective_adaptor
+
+    torch.manual_seed(0)
+    w_orig = torch.randn(512, 64)
+    w_quant = torch.round(w_orig * 2.0) / 2.0
+    err_before = float(torch.norm(w_orig - w_quant))
+    a, b = fit_carvq_corrective_adaptor(w_orig, w_quant, rank=16)
+    w_corr = apply_carvq_corrective_adaptor(w_quant, a, b)
+    err_after = float(torch.norm(w_orig - w_corr))
+    assert err_after < err_before

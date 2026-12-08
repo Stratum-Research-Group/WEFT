@@ -793,6 +793,32 @@ def compute_container_asymptotic_bpw(container: "WeftModelContainer") -> Dict[st
     }
 
 
+def fit_carvq_corrective_adaptor(
+    w_orig: torch.Tensor,
+    w_quant: torch.Tensor,
+    rank: int = 16,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """
+    Stage 1 (CARVQ, EMNLP Findings 2026): Fits a lightweight low-rank corrective adaptor
+    (A[V, r], B[r, d]) to the embedding quantization residual `W_orig - W_quant`.
+    """
+    res = w_orig.float() - w_quant.float()
+    r = min(rank, min(res.shape))
+    if min(res.shape) > 1024 and r < min(res.shape) // 4:
+        u, s, v = torch.svd_lowrank(res, q=r, niter=2)
+        vh = v.t()
+    else:
+        u, s, vh = torch.linalg.svd(res, full_matrices=False)
+    a = (u[:, :r] * s[:r].unsqueeze(0)).to(torch.float16)
+    b = vh[:r, :].to(torch.float16)
+    return a, b
+
+
+def apply_carvq_corrective_adaptor(w_quant: torch.Tensor, a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    """Applies the CARVQ corrective adaptor: `W_quant + A @ B`."""
+    return (w_quant.float() + a.float() @ b.float()).to(w_quant.dtype)
+
+
 def compress_payload_block(raw_bytes: bytes) -> tuple[bytes, str]:
     """Point 37: Compresses payload bytes with zstd when available, falling back to zlib."""
     try:

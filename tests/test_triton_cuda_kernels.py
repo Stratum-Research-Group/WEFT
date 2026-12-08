@@ -614,3 +614,15 @@ def test_stage1_carvq_corrective_adaptor():
     w_corr = apply_carvq_corrective_adaptor(w_quant, a, b)
     err_after = float(torch.norm(w_orig - w_corr))
     assert err_after < err_before
+
+
+def test_stage2_nanoquant_admm_solver():
+    from weft.converter import factorize_linear_admm
+
+    torch.manual_seed(0)
+    w = torch.randn(64, 128)
+    layer = factorize_linear_admm(w, rank=32, admm_iters=10)
+    y = layer(torch.randn(2, 128))
+    assert y.shape == (2, 64)
+    w_hat = layer.reconstruct_weight()
+    assert float(torch.norm(w_hat)) > 0.0

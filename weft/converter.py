@@ -894,3 +894,68 @@ def allocate_moe_expert_modes(
             is_hot = any(f".experts.{idx}." in low for idx in hot)
             plan[lname] = "leech24_ldlq" if is_hot else "e8_1bpw_ldlq"
     return plan
+
+
+@torch.no_grad()
+def factorize_linear_admm(
+    W: torch.Tensor,
+    bias: Optional[torch.Tensor] = None,
+    rank: int = 64,
+    admm_iters: int = 12,
+    rho: float = 0.5,
+) -> "WeftSubBitLinear":
+    """
+    Stage 2 (NanoQuant, arXiv:2602.06694): ADMM solver for low-rank binary factorization
+    W ≈ diag(h) @ (U_b @ diag(l) @ V_b^T) @ diag(g), replacing single-shot SVD+ITQ.
+    """
+    m, n = W.shape
+    device = W.device
+    wf = W.float()
+    r = min(rank, min(m, n))
+
+    g = torch.norm(wf, dim=0, keepdim=True).clamp_min(1e-5)
+    h = torch.norm(wf / g, dim=1, keepdim=True).clamp_min(1e-5)
+    target = (wf / g) / h
+
+    u_svd, s_svd, vh_svd = torch.linalg.svd(target, full_matrices=False)
+    u = u_svd[:, :r] * torch.sqrt(s_svd[:r].unsqueeze(0))
+    v = vh_svd[:r, :].t() * torch.sqrt(s_svd[:r].unsqueeze(0))
+    zu = torch.zeros_like(u)
+    zv = torch.zeros_like(v)
+    eye_r = torch.eye(r, device=device, dtype=torch.float32)
+
+    for _ in range(admm_iters):
+        bu = torch.where(u + zu >= 0, torch.ones_like(u), -torch.ones_like(u))
+        bv = torch.where(v + zv >= 0, torch.ones_like(v), -torch.ones_like(v))
+        u = torch.linalg.solve(v.t() @ v + rho * eye_r, (target @ v + rho * (bu - zu)).t()).t()
+        v = torch.linalg.solve(u.t() @ u + rho * eye_r, (target.t() @ u + rho * (bv - zv)).t()).t()
+        zu = zu + (u - bu)
+        zv = zv + (v - bv)
+
+    bu = torch.where(u + zu >= 0, torch.ones_like(u), -torch.ones_like(u))
+    bv = torch.where(v + zv >= 0, torch.ones_like(v), -torch.ones_like(v))
+
+    layer = WeftSubBitLinear(in_features=n, out_features=m, rank=r, num_paths=1, bias=bias is not None).to(device)
+    words_per_rank = (r + 31) // 32
+    u_bits = (bu > 0).to(torch.int32)
+    v_bits = (bv > 0).to(torch.int32)
+    u_packed = torch.zeros(m, words_per_rank, dtype=torch.int32, device=device)
+    v_packed = torch.zeros(n, words_per_rank, dtype=torch.int32, device=device)
+    for w_idx in range(words_per_rank):
+        for b_idx in range(32):
+            col = w_idx * 32 + b_idx
+            if col < r:
+                u_packed[:, w_idx] |= (u_bits[:, col] << b_idx)
+                v_packed[:, w_idx] |= (v_bits[:, col] << b_idx)
+
+    layer.u_packed[0].data.copy_(u_packed)
+    layer.v_packed[0].data.copy_(v_packed)
+    g_mat = (bu.t() @ bu) * (bv.t() @ bv)
+    rhs = torch.diag(bu.t() @ target @ bv)
+    l_scale = torch.linalg.lstsq(g_mat + 1e-3 * eye_r, rhs.unsqueeze(1)).solution.squeeze(1)
+    layer.scale_h[0].data.copy_(h.squeeze(1).to(torch.float16))
+    layer.scale_l[0].data.copy_(l_scale.to(torch.float16))
+    layer.scale_g[0].data.copy_(g.squeeze(0).to(torch.float16))
+    if bias is not None and layer.bias is not None:
+        layer.bias.data.copy_(bias.to(torch.float16))
+    return layer

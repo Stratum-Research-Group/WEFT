@@ -380,7 +380,28 @@ def evaluate_weft_roundtrip(
             except torch.OutOfMemoryError:
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
-                distill_stats = {"skipped_oom": True}
+                from weft.distill import distill_block_scales_cpu_offload
+
+                hf_dev.cpu()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                layers = getattr(getattr(hf_dev, "model", hf_dev), "layers", None)
+                if layers is None and hasattr(hf_dev, "model") and hasattr(hf_dev.model, "language_model"):
+                    layers = getattr(hf_dev.model.language_model, "layers", None)
+                if layers is not None:
+                    # Capture hidden states on CPU and distill the final 4 blocks one at a time on GPU
+                    with torch.no_grad():
+                        embed = hf_dev.get_input_embeddings()
+                        h_list = [embed(ids_cpu).float() for ids_cpu in s_ids[:2]]
+                    for blk in list(layers)[-min(4, len(layers)):]:
+                        blk.to(weft_run_device)
+                        targets = [h.to(weft_run_device) for h in h_list]
+                        distill_block_scales_cpu_offload(blk, h_list, targets, steps=max(2, distill_steps // 2), lr=distill_lr)
+                        blk.cpu()
+                        if torch.cuda.is_available():
+                            torch.cuda.empty_cache()
+                hf_dev.to(weft_run_device)
+                distill_stats = {"blockwise_fallback": True}
 
         rows = []
         with torch.inference_mode():

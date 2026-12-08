@@ -94,7 +94,7 @@ def distill_weft_scales_kl(
     best_kl = init_kl
     best_state = [p.detach().clone() for p in scale_params]
 
-    opt = torch.optim.AdamW(scale_params, lr=lr, weight_decay=weight_decay)
+    opt = torch.optim.AdamW(scale_params, lr=lr, eps=1e-4, weight_decay=weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, steps), eta_min=lr * 0.1)
 
     used_gc = False
@@ -119,6 +119,8 @@ def distill_weft_scales_kl(
                 opt.step()
                 sched.step()
                 cur_kl = float(total_loss.item())
+                if not torch.isfinite(total_loss):
+                    break
                 if cur_kl < best_kl:
                     best_kl = cur_kl
                     best_state = [p.detach().clone() for p in scale_params]

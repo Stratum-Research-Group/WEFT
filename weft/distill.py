@@ -275,3 +275,41 @@ def select_proof_guided_cuts(
     """
     ranked = sorted(layer_errors.items(), key=lambda kv: kv[1], reverse=True)
     return [name for name, _ in ranked[:max(0, int(max_cuts))]]
+
+
+def distill_blocks_proof_guided(
+    blocks: Sequence[tuple],
+    block_inputs: Sequence[Sequence[torch.Tensor]],
+    teacher_outputs: Sequence[Sequence[torch.Tensor]],
+    layer_errors: Dict[str, float],
+    max_cuts: int = 4,
+    steps: int = 10,
+    lr: float = 1e-3,
+) -> Dict[str, Any]:
+    """
+    Stage 3: Proof-guided block-wise distillation with CPU-offloaded AdamW.
+    Selects the highest-error blocks via `select_proof_guided_cuts` and tunes
+    one block at a time using `distill_block_scales_cpu_offload`.
+    """
+    selected_cuts = select_proof_guided_cuts(layer_errors, max_cuts=max_cuts) if layer_errors else []
+    selected_set = set(selected_cuts)
+    per_block: Dict[str, Dict[str, float]] = {}
+
+    for (name, block_module), inputs, targets in zip(blocks, block_inputs, teacher_outputs):
+        if selected_set and name not in selected_set:
+            continue
+        per_block[name] = distill_block_scales_cpu_offload(
+            block_module=block_module,
+            block_inputs=inputs,
+            teacher_outputs=targets,
+            steps=steps,
+            lr=lr,
+        )
+
+    best_mses = [m["best_mse"] for m in per_block.values()]
+    return {
+        "selected_cuts": selected_cuts,
+        "per_block": per_block,
+        "total_blocks_distilled": len(per_block),
+        "mean_best_mse": sum(best_mses) / len(best_mses) if best_mses else 0.0,
+    }

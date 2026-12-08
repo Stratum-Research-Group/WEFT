@@ -626,3 +626,27 @@ def test_stage2_nanoquant_admm_solver():
     assert y.shape == (2, 64)
     w_hat = layer.reconstruct_weight()
     assert float(torch.norm(w_hat)) > 0.0
+
+
+def test_stage3_proof_guided_block_distill():
+    from weft.distill import distill_blocks_proof_guided
+    from weft.format import WeftSubBitLinear
+
+    torch.manual_seed(0)
+    b0 = WeftSubBitLinear(32, 32, rank=16)
+    b1 = WeftSubBitLinear(32, 32, rank=16)
+    x = [torch.randn(2, 32)]
+    y0 = [torch.randn(2, 32)]
+    y1 = [torch.randn(2, 32)]
+    res = distill_blocks_proof_guided(
+        blocks=[("block0", b0), ("block1", b1)],
+        block_inputs=[x, x],
+        teacher_outputs=[y0, y1],
+        layer_errors={"block0": 0.1, "block1": 0.9},
+        max_cuts=1,
+        steps=4,
+        lr=1e-2,
+    )
+    assert res["selected_cuts"] == ["block1"]
+    assert res["total_blocks_distilled"] == 1
+    assert res["per_block"]["block1"]["best_mse"] <= res["per_block"]["block1"]["initial_mse"]

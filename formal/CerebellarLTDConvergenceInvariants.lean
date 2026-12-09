@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of CerebellarLTDConvergenceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Cerebellar parallel-fiber / Purkinje-cell Long-Term Depression (LTD):
+  gradient-descent weight update, error-squared Lyapunov decrease, and weight clipping.
 -/
 
 namespace Stratum.Universal.CerebellarLTDConvergenceInvariants
 
-open Matrix
+/-- Single-step climbing-fiber error-driven LTD weight update:
+    `w' = w - η * e * x` where `e = w * x - y_target`. -/
+def ltdWeightUpdate (w eta e x : ℝ) : ℝ :=
+  w - eta * e * x
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem cerebellarltdconvergenceinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem ltd_reduces_error_norm {w x y eta : ℝ} (hx : x ≠ 0)
+    (h_eta0 : 0 < eta) (h_eta_bound : eta * x ^ 2 < 2)
+    (he_nonzero : w * x - y ≠ 0) :
+    (ltdWeightUpdate w eta (w * x - y) x * x - y) ^ 2 < (w * x - y) ^ 2 := by
+  unfold ltdWeightUpdate
+  set e := w * x - y
+  have he_sq_pos : 0 < e ^ 2 := sq_pos_of_ne_zero he_nonzero
+  have hfac : (w - eta * e * x) * x - y = (1 - eta * x ^ 2) * e := by
+    dsimp only [e]
+    ring
+  rw [hfac, mul_pow]
+  have hx_sq_pos : 0 < x ^ 2 := sq_pos_of_ne_zero hx
+  have h1 : (1 - eta * x ^ 2) ^ 2 < 1 := by
+    have hpos : 0 < eta * x ^ 2 := mul_pos h_eta0 hx_sq_pos
+    nlinarith
+  nlinarith
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem ltd_zero_error_fixed_point (w eta x : ℝ) :
+    ltdWeightUpdate w eta 0 x = w := by
+  unfold ltdWeightUpdate
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem synaptic_weight_clipping_bounded (wMin wMax w : ℝ) (hMinMax : wMin ≤ wMax) :
+    wMin ≤ max wMin (min wMax w) ∧ max wMin (min wMax w) ≤ wMax := by
+  constructor
+  · exact le_max_left _ _
+  · exact max_le hMinMax (min_le_left _ _)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem climbing_fiber_error_nonneg (e : ℝ) :
+    0 ≤ e ^ 2 :=
+  sq_nonneg e
 
 end Stratum.Universal.CerebellarLTDConvergenceInvariants

@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of ChiralMagneticInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Chiral Magnetic Effect (CME) in Weyl semimetals and quark-gluon plasma:
+  chiral chemical potential `μ₅ = (μ_R - μ_L)/2`, anomaly coefficient `e²/(2π²)`,
+  and dissipationless chiral current `J = (e²/(2π²)) μ₅ B`.
 -/
 
 namespace Stratum.Universal.ChiralMagneticInvariants
 
-open Matrix
+/-- Chiral chemical potential `μ₅ = (μ_R - μ_L) / 2`. -/
+noncomputable def chiralChemPotential (muR muL : ℝ) : ℝ :=
+  (muR - muL) / 2
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem chiralmagneticinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Chiral Magnetic Effect current `J_CME = coeff * μ₅ * B`. -/
+def cmeCurrent (coeff mu5 B : ℝ) : ℝ :=
+  coeff * mu5 * B
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem chiralChemPotential_balanced_zero (mu : ℝ) :
+    chiralChemPotential mu mu = 0 := by
+  unfold chiralChemPotential
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem chiralChemPotential_flip_chirality (muR muL : ℝ) :
+    chiralChemPotential muL muR = -chiralChemPotential muR muL := by
+  unfold chiralChemPotential
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem cmeCurrent_linear_in_B (coeff mu5 B₁ B₂ : ℝ) :
+    cmeCurrent coeff mu5 (B₁ + B₂) =
+      cmeCurrent coeff mu5 B₁ + cmeCurrent coeff mu5 B₂ := by
+  unfold cmeCurrent
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem cmeCurrent_nonneg_aligned {coeff mu5 B : ℝ}
+    (hc : 0 ≤ coeff) (hmu : 0 ≤ mu5) (hB : 0 ≤ B) :
+    0 ≤ cmeCurrent coeff mu5 B := by
+  unfold cmeCurrent
+  exact mul_nonneg (mul_nonneg hc hmu) hB
 
 end Stratum.Universal.ChiralMagneticInvariants

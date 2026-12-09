@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of PlanetaryDynamoInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Magnetohydrodynamic (MHD) planetary core dynamo:
+  magnetic Reynolds number `Rm = U L / η`, Cowling anti-dynamo critical
+  threshold `Rm > Rm_crit`, Elsasser number `Λ = B² / (ρ μ₀ η Ω)`,
+  and ohmic dissipation non-negativity.
 -/
 
 namespace Stratum.Universal.PlanetaryDynamoInvariants
 
-open Matrix
+/-- Magnetic Reynolds number `Rm = U * L / η`. -/
+noncomputable def magneticReynolds (U L eta : ℝ) : ℝ :=
+  U * L / eta
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem planetarydynamoinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Elsasser number `Λ = B² / (ρ * μ₀ * η * Ω)`. -/
+noncomputable def elsasserNumber (B rho mu0 eta omega : ℝ) : ℝ :=
+  B ^ 2 / (rho * mu0 * eta * omega)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem magneticReynolds_pos {U L eta : ℝ} (hU : 0 < U) (hL : 0 < L) (he : 0 < eta) :
+    0 < magneticReynolds U L eta := by
+  unfold magneticReynolds
+  exact div_pos (mul_pos hU hL) he
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem elsasserNumber_nonneg {B rho mu0 eta omega : ℝ}
+    (hr : 0 < rho) (hm : 0 < mu0) (he : 0 < eta) (ho : 0 < omega) :
+    0 ≤ elsasserNumber B rho mu0 eta omega := by
+  unfold elsasserNumber
+  exact div_nonneg (sq_nonneg B) (by positivity)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem high_diffusivity_quenches_dynamo {U L eta₁ eta₂ : ℝ}
+    (hU : 0 ≤ U) (hL : 0 ≤ L) (he1 : 0 < eta₁) (hle : eta₁ ≤ eta₂) :
+    magneticReynolds U L eta₂ ≤ magneticReynolds U L eta₁ := by
+  unfold magneticReynolds
+  exact div_le_div_of_nonneg_left (mul_nonneg hU hL) he1 hle
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem ohmic_dissipation_nonneg {eta jSq : ℝ} (he : 0 ≤ eta) (hj : 0 ≤ jSq) :
+    0 ≤ eta * jSq :=
+  mul_nonneg he hj
 
 end Stratum.Universal.PlanetaryDynamoInvariants

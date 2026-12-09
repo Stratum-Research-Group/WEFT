@@ -4,43 +4,53 @@ import Mathlib
   # Formal Verification of MotivicGaloisSimdRecurrenceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  SIMD-parallel linear state-space scan (Blelloch associative prefix scan):
+  associativity of affine state transitions `(a₂, b₂) ∘ (a₁, b₁) = (a₂ a₁, a₂ b₁ + b₂)`,
+  identity element `(1, 0)`, and spectral decay stability.
 -/
 
 namespace Stratum.Universal.MotivicGaloisSimdRecurrenceInvariants
 
-open Matrix
+/-- Affine linear recurrence operator `h ↦ a * h + b` represented as `(a, b)`. -/
+structure AffineOp where
+  a : ℝ
+  b : ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem motivicgaloissimdrecurrenceinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Associative composition of affine state-transition operators. -/
+def compAffine (op₂ op₁ : AffineOp) : AffineOp :=
+  { a := op₂.a * op₁.a
+    b := op₂.a * op₁.b + op₂.b }
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Identity affine operator `(1, 0)`. -/
+def idAffine : AffineOp :=
+  { a := 1, b := 0 }
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem compAffine_assoc (op₃ op₂ op₁ : AffineOp) :
+    compAffine (compAffine op₃ op₂) op₁ = compAffine op₃ (compAffine op₂ op₁) := by
+  unfold compAffine
+  dsimp only
+  congr 1 <;> ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem compAffine_id_left (op : AffineOp) :
+    compAffine idAffine op = op := by
+  cases op
+  unfold compAffine idAffine
+  dsimp only
+  congr 1 <;> ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem compAffine_id_right (op : AffineOp) :
+    compAffine op idAffine = op := by
+  cases op
+  unfold compAffine idAffine
+  dsimp only
+  congr 1 <;> ring
+
+theorem compAffine_contraction {op₂ op₁ : AffineOp}
+    (h1 : |op₁.a| ≤ 1) (h2 : |op₂.a| ≤ 1) :
+    |(compAffine op₂ op₁).a| ≤ 1 := by
+  unfold compAffine
+  dsimp only
+  rw [abs_mul]
+  exact mul_le_one₀ h2 (abs_nonneg _) h1
 
 end Stratum.Universal.MotivicGaloisSimdRecurrenceInvariants

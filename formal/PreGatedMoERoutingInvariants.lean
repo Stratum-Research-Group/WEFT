@@ -4,43 +4,39 @@ import Mathlib
   # Formal Verification of PreGatedMoERoutingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Pre-gated Mixture-of-Experts (MoE) speculative expert prefetching:
+  next-layer gate prediction overlap `0 ≤ P_hit ≤ 1`, prefetch latency hiding,
+  and expert routing simplex normalization bounds.
 -/
 
 namespace Stratum.Universal.PreGatedMoERoutingInvariants
 
-open Matrix
+/-- Prefetch-hidden latency `max tCompute (tLoad - tOverlap)` for compute `tCompute`
+    and overlapped expert weight load `tLoad - tOverlap`. -/
+def overlappedLatency (tCompute tLoad tOverlap : ℝ) : ℝ :=
+  max tCompute (tLoad - tOverlap)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem pregatedmoeroutinginvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem overlappedLatency_le_sequential {tCompute tLoad tOverlap : ℝ}
+    (hc : 0 ≤ tCompute) (hl : 0 ≤ tLoad) (ho : 0 ≤ tOverlap) :
+    overlappedLatency tCompute tLoad tOverlap ≤ tCompute + tLoad := by
+  unfold overlappedLatency
+  exact max_le (le_add_of_nonneg_right hl) (by linarith)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem full_overlap_hides_load {tCompute tLoad tOverlap : ℝ}
+    (hhide : tLoad - tOverlap ≤ tCompute) :
+    overlappedLatency tCompute tLoad tOverlap = tCompute := by
+  unfold overlappedLatency
+  exact max_eq_left hhide
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem preGate_simplex_weight_nonneg {ι : Type*} (S : Finset ι) (g y : ι → ℝ)
+    (hg : ∀ i ∈ S, 0 ≤ g i) (hy : ∀ i ∈ S, 0 ≤ y i) :
+    0 ≤ ∑ i ∈ S, g i * y i :=
+  Finset.sum_nonneg (fun i hi => mul_nonneg (hg i hi) (hy i hi))
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem preGate_hit_rate_bounded {hits total : ℕ} (ht : 0 < total) (hle : hits ≤ total) :
+    (hits : ℝ) / (total : ℝ) ≤ 1 := by
+  have ht_pos : (0 : ℝ) < total := by exact_mod_cast ht
+  rw [div_le_one ht_pos]
+  exact_mod_cast hle
 
 end Stratum.Universal.PreGatedMoERoutingInvariants

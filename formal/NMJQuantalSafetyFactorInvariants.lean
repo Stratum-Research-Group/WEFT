@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of NMJQuantalSafetyFactorInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Neuromuscular junction (NMJ) quantal transmission safety factor:
+  end-plate potential `EPP = m * q * R_in`, safety factor `SF = EPP / V_thresh`,
+  reliable action-potential transmission `SF > 1`, and myasthenic margin loss.
 -/
 
 namespace Stratum.Universal.NMJQuantalSafetyFactorInvariants
 
-open Matrix
+/-- NMJ end-plate potential `EPP = quantalContent * quantalSize * inputResistance`. -/
+def endPlatePotential (quantalContent quantalSize rIn : ℝ) : ℝ :=
+  quantalContent * quantalSize * rIn
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem nmjquantalsafetyfactorinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- NMJ transmission safety factor `SF = EPP / thresholdDepolarization`. -/
+noncomputable def nmjSafetyFactor (epp vThresh : ℝ) : ℝ :=
+  epp / vThresh
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem reliable_transmission_iff_epp_gt_thresh {epp vThresh : ℝ} (hv : 0 < vThresh) :
+    1 < nmjSafetyFactor epp vThresh ↔ vThresh < epp := by
+  unfold nmjSafetyFactor
+  exact one_lt_div hv
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem endPlatePotential_nonneg {m q rIn : ℝ} (hm : 0 ≤ m) (hq : 0 ≤ q) (hr : 0 ≤ rIn) :
+    0 ≤ endPlatePotential m q rIn := by
+  unfold endPlatePotential
+  exact mul_nonneg (mul_nonneg hm hq) hr
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem receptor_loss_reduces_safety_factor {m q₁ q₂ rIn vThresh : ℝ}
+    (hm : 0 ≤ m) (hr : 0 ≤ rIn) (hv : 0 < vThresh) (hq : q₁ ≤ q₂) :
+    nmjSafetyFactor (endPlatePotential m q₁ rIn) vThresh ≤
+      nmjSafetyFactor (endPlatePotential m q₂ rIn) vThresh := by
+  unfold nmjSafetyFactor endPlatePotential
+  apply div_le_div_of_nonneg_right _ (le_of_lt hv)
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hq hm) hr
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem quantal_content_binomial_mean_nonneg {n : ℕ} {p : ℝ} (hp : 0 ≤ p) :
+    0 ≤ (n : ℝ) * p :=
+  mul_nonneg (Nat.cast_nonneg n) hp
 
 end Stratum.Universal.NMJQuantalSafetyFactorInvariants

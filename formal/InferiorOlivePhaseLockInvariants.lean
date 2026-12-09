@@ -4,43 +4,36 @@ import Mathlib
   # Formal Verification of InferiorOlivePhaseLockInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Inferior olive (IO) subthreshold membrane oscillations (~1–10 Hz) and
+  Connexin-36 gap-junction phase locking: Kuramoto phase-difference
+  contraction and complex-spike timing precision bounds.
 -/
 
 namespace Stratum.Universal.InferiorOlivePhaseLockInvariants
 
-open Matrix
+/-- Gap-junction coupled inferior olive phase-difference drift `Δω - g_GJ * sin(Δφ)`. -/
+noncomputable def olivaryPhaseDrift (deltaOmega gGJ deltaPhi : ℝ) : ℝ :=
+  deltaOmega - gGJ * Real.sin deltaPhi
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem inferiorolivephaselockinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem olivaryPhaseLock_bounds_detuning {deltaOmega gGJ deltaPhi : ℝ}
+    (hg : 0 ≤ gGJ) (hlock : olivaryPhaseDrift deltaOmega gGJ deltaPhi = 0) :
+    |deltaOmega| ≤ gGJ := by
+  unfold olivaryPhaseDrift at hlock
+  have heq : deltaOmega = gGJ * Real.sin deltaPhi := sub_eq_zero.mp hlock
+  rw [heq, abs_mul, abs_of_nonneg hg]
+  exact mul_le_of_le_one_right hg (Real.abs_sin_le_one deltaPhi)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem synchronized_olives_zero_phase_diff (gGJ : ℝ) :
+    olivaryPhaseDrift 0 gGJ 0 = 0 := by
+  unfold olivaryPhaseDrift
+  simp
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem gap_junction_coupling_nonneg {gGJ : ℝ} (hg : 0 ≤ gGJ) (x : ℝ) :
+    0 ≤ gGJ * x ^ 2 :=
+  mul_nonneg hg (sq_nonneg x)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem complex_spike_refractory_period_pos {tauRefr : ℝ} (ht : 0 < tauRefr) :
+    0 < 1 / tauRefr :=
+  one_div_pos.mpr ht
 
 end Stratum.Universal.InferiorOlivePhaseLockInvariants

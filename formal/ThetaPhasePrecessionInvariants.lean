@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of ThetaPhasePrecessionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  O'Keefe-Recce hippocampal theta-phase precession:
+  linear phase-position coupling `φ(x) = φ₀ - κ (x - x₀)`,
+  monotonic phase advance across place-field traversal,
+  and phase-compression sequence preservation `x₁ < x₂ ⇒ φ(x₂) < φ(x₁)`.
 -/
 
 namespace Stratum.Universal.ThetaPhasePrecessionInvariants
 
-open Matrix
+/-- Linear theta-phase precession `φ₀ - kappa * (x - x0)`. -/
+def placeFieldPhase (phi0 kappa x0 x : ℝ) : ℝ :=
+  phi0 - kappa * (x - x0)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem thetaphaseprecessioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem theta_phase_precesses {phi0 kappa x0 x1 x2 : ℝ}
+    (hk : 0 < kappa) (hx : x1 < x2) :
+    placeFieldPhase phi0 kappa x0 x2 < placeFieldPhase phi0 kappa x0 x1 := by
+  unfold placeFieldPhase
+  nlinarith
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem placeField_entry_phase (phi0 kappa x0 : ℝ) :
+    placeFieldPhase phi0 kappa x0 x0 = phi0 := by
+  unfold placeFieldPhase
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem placeField_phase_span_nonneg {kappa fieldWidth : ℝ}
+    (hk : 0 ≤ kappa) (hw : 0 ≤ fieldWidth) :
+    0 ≤ kappa * fieldWidth :=
+  mul_nonneg hk hw
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem sequence_order_preserved_in_theta_cycle {phi1 phi2 dt : ℝ}
+    (h1 : phi2 < phi1) (hdt : 0 < dt) :
+    0 < (phi1 - phi2) * dt :=
+  mul_pos (sub_pos.mpr h1) hdt
 
 end Stratum.Universal.ThetaPhasePrecessionInvariants

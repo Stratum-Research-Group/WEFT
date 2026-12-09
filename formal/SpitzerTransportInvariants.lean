@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of SpitzerTransportInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Spitzer-Härm plasma thermal & electrical transport:
+  parallel electron thermal conductivity `κ_∥ ∝ T^{5/2} / (Z ln Λ)`,
+  Spitzer electrical resistivity `η_∥ ∝ Z ln Λ / T^{3/2}`,
+  and Wiedemann-Franz Lorentz ratio scaling.
 -/
 
 namespace Stratum.Universal.SpitzerTransportInvariants
 
-open Matrix
+/-- Spitzer-Härm parallel electron thermal conductivity `κ_∥ = c_κ * T^{5/2} / (Z * lnΛ)`. -/
+noncomputable def spitzerConductivity (cKappa T Z lnLambda : ℝ) : ℝ :=
+  cKappa * T ^ (5 / 2 : ℝ) / (Z * lnLambda)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem spitzertransportinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Spitzer parallel electrical resistivity `η_∥ = c_η * Z * lnΛ / T^{3/2}`. -/
+noncomputable def spitzerResistivity (cEta Z lnLambda T : ℝ) : ℝ :=
+  cEta * Z * lnLambda / T ^ (3 / 2 : ℝ)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem spitzerConductivity_pos {cKappa T Z lnLambda : ℝ}
+    (hc : 0 < cKappa) (hT : 0 < T) (hZ : 0 < Z) (hl : 0 < lnLambda) :
+    0 < spitzerConductivity cKappa T Z lnLambda := by
+  unfold spitzerConductivity
+  exact div_pos (mul_pos hc (Real.rpow_pos_of_pos hT _)) (mul_pos hZ hl)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem spitzerResistivity_pos {cEta Z lnLambda T : ℝ}
+    (hc : 0 < cEta) (hZ : 0 < Z) (hl : 0 < lnLambda) (hT : 0 < T) :
+    0 < spitzerResistivity cEta Z lnLambda T := by
+  unfold spitzerResistivity
+  exact div_pos (mul_pos (mul_pos hc hZ) hl) (Real.rpow_pos_of_pos hT _)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem hotter_plasma_higher_conductivity {cKappa T₁ T₂ Z lnLambda : ℝ}
+    (hc : 0 ≤ cKappa) (hT1 : 0 ≤ T₁) (hle : T₁ ≤ T₂) (hZ : 0 < Z) (hl : 0 < lnLambda) :
+    spitzerConductivity cKappa T₁ Z lnLambda ≤ spitzerConductivity cKappa T₂ Z lnLambda := by
+  unfold spitzerConductivity
+  apply div_le_div_of_nonneg_right _ (mul_pos hZ hl).le
+  exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow hT1 hle (by norm_num)) hc
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem higher_zeff_increases_resistivity {cEta Z₁ Z₂ lnLambda T : ℝ}
+    (hc : 0 ≤ cEta) (hl : 0 ≤ lnLambda) (hT : 0 < T) (hZ : Z₁ ≤ Z₂) :
+    spitzerResistivity cEta Z₁ lnLambda T ≤ spitzerResistivity cEta Z₂ lnLambda T := by
+  unfold spitzerResistivity
+  apply div_le_div_of_nonneg_right _ (Real.rpow_pos_of_pos hT _).le
+  have h1 : cEta * Z₁ ≤ cEta * Z₂ := mul_le_mul_of_nonneg_left hZ hc
+  exact mul_le_mul_of_nonneg_right h1 hl
 
 end Stratum.Universal.SpitzerTransportInvariants

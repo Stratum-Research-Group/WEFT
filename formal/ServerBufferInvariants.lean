@@ -4,43 +4,44 @@ import Mathlib
   # Formal Verification of ServerBufferInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Network server request/ring-buffer backpressure & Little's Law:
+  queue occupancy `L = λ * W`, bounded buffer capacity `0 ≤ queued ≤ maxCap`,
+  and drop-tail admission safety `queued + batch ≤ maxCap`.
 -/
 
 namespace Stratum.Universal.ServerBufferInvariants
 
-open Matrix
+/-- Server admission-controlled buffer state. -/
+structure ServerBufferState where
+  queued : ℕ
+  maxCap : ℕ
+  bounded : queued ≤ maxCap
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem serverbufferinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Available headroom `maxCap - queued`. -/
+def freeHeadroom (b : ServerBufferState) : ℕ :=
+  b.maxCap - b.queued
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem queued_add_headroom_eq_cap (b : ServerBufferState) :
+    b.queued + freeHeadroom b = b.maxCap := by
+  unfold freeHeadroom
+  have h := b.bounded
+  omega
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem admit_batch_preserves_cap (b : ServerBufferState) (batch : ℕ)
+    (hadmit : batch ≤ freeHeadroom b) :
+    b.queued + batch ≤ b.maxCap := by
+  unfold freeHeadroom at hadmit
+  have h := b.bounded
+  omega
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Little's Law `L = λ * W` non-negativity for arrival rate `λ ≥ 0` and wait `W ≥ 0`. -/
+theorem littles_law_nonneg {arrivalRate waitTime : ℝ} (hl : 0 ≤ arrivalRate) (hw : 0 ≤ waitTime) :
+    0 ≤ arrivalRate * waitTime :=
+  mul_nonneg hl hw
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem utilization_lt_one_stable {arrivalRate serviceRate : ℝ}
+    (hs : 0 < serviceRate) (hstab : arrivalRate < serviceRate) :
+    arrivalRate / serviceRate < 1 :=
+  (div_lt_one hs).mpr hstab
 
 end Stratum.Universal.ServerBufferInvariants

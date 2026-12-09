@@ -4,43 +4,46 @@ import Mathlib
   # Formal Verification of ParoxysmalDyskinesiaInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Paroxysmal kinesigenic/non-kinesigenic dyskinesia (PKD/PNKD) striatal
+  excitability model: PRRT2 / KCNMA1 synaptic hyperexcitability gain,
+  depolarization threshold margin, and carbamazepine Na⁺-channel stabilization.
 -/
 
 namespace Stratum.Universal.ParoxysmalDyskinesiaInvariants
 
-open Matrix
+/-- Striatal burst threshold margin `V_thresh - (V_rest + g_exc * input)`. -/
+def burstThresholdMargin (vThresh vRest gExc input : ℝ) : ℝ :=
+  vThresh - (vRest + gExc * input)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem paroxysmaldyskinesiainvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Sodium-channel blocker attenuation `g_eff = (1 - β_drug) * g_exc` for `β_drug ∈ [0, 1]`. -/
+def attenuatedExcitability (betaDrug gExc : ℝ) : ℝ :=
+  (1 - betaDrug) * gExc
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem drug_attenuation_increases_margin {vThresh vRest gExc input beta : ℝ}
+    (hb0 : 0 ≤ beta) (hb1 : beta ≤ 1) (hg : 0 ≤ gExc) (hi : 0 ≤ input) :
+    burstThresholdMargin vThresh vRest gExc input ≤
+      burstThresholdMargin vThresh vRest (attenuatedExcitability beta gExc) input := by
+  unfold burstThresholdMargin attenuatedExcitability
+  have h1 : (1 - beta) * gExc ≤ gExc := by nlinarith
+  have h2 : (1 - beta) * gExc * input ≤ gExc * input := mul_le_mul_of_nonneg_right h1 hi
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem subthreshold_input_no_paroxysm {vThresh vRest gExc input : ℝ}
+    (h : vRest + gExc * input < vThresh) :
+    0 < burstThresholdMargin vThresh vRest gExc input := by
+  unfold burstThresholdMargin
   linarith
+
+theorem attenuatedExcitability_nonneg {beta gExc : ℝ} (hb1 : beta ≤ 1) (hg : 0 ≤ gExc) :
+    0 ≤ attenuatedExcitability beta gExc := by
+  unfold attenuatedExcitability
+  exact mul_nonneg (sub_nonneg.mpr hb1) hg
+
+theorem kinesigenic_trigger_monotone (vThresh vRest gExc : ℝ) (hg : 0 ≤ gExc)
+    {i₁ i₂ : ℝ} (hi : i₁ ≤ i₂) :
+    burstThresholdMargin vThresh vRest gExc i₂ ≤
+      burstThresholdMargin vThresh vRest gExc i₁ := by
+  unfold burstThresholdMargin
+  nlinarith
 
 end Stratum.Universal.ParoxysmalDyskinesiaInvariants

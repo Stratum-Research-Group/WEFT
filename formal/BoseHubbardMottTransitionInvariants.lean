@@ -4,43 +4,43 @@ import Mathlib
   # Formal Verification of BoseHubbardMottTransitionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Bose-Hubbard atomic-limit Mott insulator ground-state energies,
+  particle/hole excitation gaps `Δ_+ + Δ_- = U`, and Mott lobe stability.
 -/
 
 namespace Stratum.Universal.BoseHubbardMottTransitionInvariants
 
-open Matrix
+/-- On-site Bose-Hubbard energy `E(n) = (U / 2) * n * (n - 1) - μ * n`. -/
+noncomputable def atomicEnergy (U mu : ℝ) (n : ℕ) : ℝ :=
+  (U / 2) * (n : ℝ) * ((n : ℝ) - 1) - mu * (n : ℝ)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem bosehubbardmotttransitioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Particle addition gap `Δ_+(n) = E(n+1) - E(n) = U * n - μ`. -/
+def particleGap (U mu : ℝ) (n : ℕ) : ℝ :=
+  U * (n : ℝ) - mu
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Hole removal gap `Δ_-(n) = E(n-1) - E(n) = μ - U * (n - 1)` for `n ≥ 1`. -/
+def holeGap (U mu : ℝ) (n : ℕ) : ℝ :=
+  mu - U * ((n : ℝ) - 1)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem particleGap_eq_energy_diff (U mu : ℝ) (n : ℕ) :
+    atomicEnergy U mu (n + 1) - atomicEnergy U mu n = particleGap U mu n := by
+  unfold atomicEnergy particleGap
+  push_cast
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem mott_gap_sum_eq_U (U mu : ℝ) (n : ℕ) :
+    particleGap U mu n + holeGap U mu n = U := by
+  unfold particleGap holeGap
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem mott_lobe_stability {U mu : ℝ} {n : ℕ}
+    (h_lower : U * ((n : ℝ) - 1) < mu) (h_upper : mu < U * (n : ℝ)) :
+    0 < particleGap U mu n ∧ 0 < holeGap U mu n := by
+  unfold particleGap holeGap
+  exact ⟨sub_pos.mpr h_upper, sub_pos.mpr h_lower⟩
+
+theorem superfluid_hopping_reduces_gap {U t z : ℝ} (ht : 0 ≤ t) (hz : 0 ≤ z) :
+    U - 2 * z * t ≤ U := by
+  nlinarith
 
 end Stratum.Universal.BoseHubbardMottTransitionInvariants

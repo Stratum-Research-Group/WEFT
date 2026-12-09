@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of TropicalHyperplaneArrangementsInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Tropical hyperplane arrangements & ReLU neural network linear regions:
+  Zaslavsky's chamber count upper bound `∑_{k=0}^d C(m, k) ≤ 2^m`,
+  tropical hyperplane bend locus `max_{i ≠ j} (a_i + x_i)`,
+  and piecewise-linear convexity.
 -/
 
 namespace Stratum.Universal.TropicalHyperplaneArrangementsInvariants
 
-open Matrix
+/-- Zaslavsky's upper bound on regions of `m` hyperplanes in `ℝ^d`:
+    `∑_{k=0}^d C(m, k) ≤ 2^m`. -/
+theorem zaslavsky_regions_le_two_pow (m d : ℕ) :
+    ∑ k ∈ Finset.range (min d m + 1), Nat.choose m k ≤ 2 ^ m := by
+  calc ∑ k ∈ Finset.range (min d m + 1), Nat.choose m k
+      ≤ ∑ k ∈ Finset.range (m + 1), Nat.choose m k :=
+        Finset.sum_le_sum_of_subset (Finset.range_mono (Nat.succ_le_succ (min_le_right d m)))
+    _ = 2 ^ m := Nat.sum_range_choose m
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem tropicalhyperplanearrangementsinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Tropical linear form `sup'_{i ∈ S} (a_i + x_i)` is convex (subadditive in `λ`-mixtures). -/
+theorem tropical_hyperplane_convex {ι : Type*} (S : Finset ι) (hS : S.Nonempty)
+    (a x y : ι → ℝ) {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ 1) :
+    S.sup' hS (fun i => a i + (t * x i + (1 - t) * y i)) ≤
+      t * S.sup' hS (fun i => a i + x i) + (1 - t) * S.sup' hS (fun i => a i + y i) := by
+  apply Finset.sup'_le
+  intro i hi
+  have hx := Finset.le_sup' (fun j => a j + x j) hi
+  have hy := Finset.le_sup' (fun j => a j + y j) hi
+  have h1t : 0 ≤ 1 - t := sub_nonneg.mpr ht1
+  nlinarith
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem relu_arrangement_max_nonneg (x : ℝ) :
+    0 ≤ max 0 x :=
+  le_max_left 0 x
 
 end Stratum.Universal.TropicalHyperplaneArrangementsInvariants

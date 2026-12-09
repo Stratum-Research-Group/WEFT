@@ -4,43 +4,45 @@ import Mathlib
   # Formal Verification of InnerCoreAnisotropyInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Earth inner-core seismic velocity anisotropy (hcp-Fe crystal alignment):
+  polar vs. equatorial P-wave travel-time residual `δt / t = -δv / v`,
+  anisotropy parameter `ε = (v_polar - v_eq) / v_eq`, and travel-time positivity.
 -/
 
 namespace Stratum.Universal.InnerCoreAnisotropyInvariants
 
-open Matrix
+/-- Hexagonal-close-packed iron (hcp-Fe) seismic anisotropy parameters. -/
+structure InnerCoreAnisotropy where
+  vEquatorial : ℝ
+  vPolar : ℝ
+  eq_pos : 0 < vEquatorial
+  polar_ge_eq : vEquatorial ≤ vPolar
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem innercoreanisotropyinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Fractional seismic velocity anisotropy `(v_polar - v_eq) / v_eq`. -/
+noncomputable def fractionalAnisotropy (ic : InnerCoreAnisotropy) : ℝ :=
+  (ic.vPolar - ic.vEquatorial) / ic.vEquatorial
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- P-wave travel time `t = L / v` across chord length `L`. -/
+noncomputable def pWaveTravelTime (chordLen vel : ℝ) : ℝ :=
+  chordLen / vel
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem fractionalAnisotropy_nonneg (ic : InnerCoreAnisotropy) :
+    0 ≤ fractionalAnisotropy ic := by
+  unfold fractionalAnisotropy
+  exact div_nonneg (sub_nonneg.mpr ic.polar_ge_eq) (le_of_lt ic.eq_pos)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem polar_paths_arrive_faster (ic : InnerCoreAnisotropy) {L : ℝ} (hL : 0 ≤ L) :
+    pWaveTravelTime L ic.vPolar ≤ pWaveTravelTime L ic.vEquatorial := by
+  unfold pWaveTravelTime
+  exact div_le_div_of_nonneg_left hL ic.eq_pos ic.polar_ge_eq
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem isotropic_core_zero_anisotropy (v : ℝ) (hv : 0 < v) :
+    fractionalAnisotropy ⟨v, v, hv, le_rfl⟩ = 0 := by
+  unfold fractionalAnisotropy
+  simp
+
+theorem pWaveTravelTime_pos {L v : ℝ} (hL : 0 < L) (hv : 0 < v) :
+    0 < pWaveTravelTime L v :=
+  div_pos hL hv
 
 end Stratum.Universal.InnerCoreAnisotropyInvariants

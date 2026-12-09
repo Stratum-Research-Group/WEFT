@@ -4,43 +4,46 @@ import Mathlib
   # Formal Verification of HippocampalSwrInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Hippocampal sharp-wave ripple (SWR, 150–250 Hz) memory consolidation:
+  time-compressed replay speedup factor `v_replay / v_behav`,
+  synaptic tagging & capture consolidation gain, and ripple-band energy bounds.
 -/
 
 namespace Stratum.Universal.HippocampalSwrInvariants
 
-open Matrix
+/-- Time-compressed replay speedup ratio `speed_replay / speed_behavior`. -/
+noncomputable def replayCompressionFactor (vReplay vBehavior : ℝ) : ℝ :=
+  vReplay / vBehavior
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem hippocampalswrinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Synaptic consolidation weight update `w_{t+1} = (1 - γ) w_t + γ w_tag` during SWR. -/
+def swrConsolidationStep (w wTag gamma : ℝ) : ℝ :=
+  (1 - gamma) * w + gamma * wTag
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem replayCompression_gt_one {vReplay vBehavior : ℝ}
+    (hb : 0 < vBehavior) (hfast : vBehavior < vReplay) :
+    1 < replayCompressionFactor vReplay vBehavior := by
+  unfold replayCompressionFactor
+  exact (one_lt_div hb).mpr hfast
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem swrConsolidationStep_bounded {w wTag gamma lo hi : ℝ}
+    (hg0 : 0 ≤ gamma) (hg1 : gamma ≤ 1)
+    (hw : lo ≤ w ∧ w ≤ hi) (ht : lo ≤ wTag ∧ wTag ≤ hi) :
+    lo ≤ swrConsolidationStep w wTag gamma ∧ swrConsolidationStep w wTag gamma ≤ hi := by
+  unfold swrConsolidationStep
+  have h1g : 0 ≤ 1 - gamma := sub_nonneg.mpr hg1
+  constructor
+  · nlinarith [hw.1, ht.1]
+  · nlinarith [hw.2, ht.2]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem swr_ripple_band_positive {f : ℝ} (hf : 150 ≤ f ∧ f ≤ 250) :
+    0 < f := by
+  linarith [hf.1]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem swr_error_contraction {w wTag gamma : ℝ} (hg0 : 0 ≤ gamma) (hg1 : gamma ≤ 1) :
+    |swrConsolidationStep w wTag gamma - wTag| ≤ |w - wTag| := by
+  unfold swrConsolidationStep
+  have heq : (1 - gamma) * w + gamma * wTag - wTag = (1 - gamma) * (w - wTag) := by ring
+  rw [heq, abs_mul, abs_of_nonneg (sub_nonneg.mpr hg1)]
+  exact mul_le_of_le_one_left (abs_nonneg _) (by linarith)
 
 end Stratum.Universal.HippocampalSwrInvariants

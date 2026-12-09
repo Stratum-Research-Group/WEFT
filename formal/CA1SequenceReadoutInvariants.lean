@@ -4,43 +4,40 @@ import Mathlib
   # Formal Verification of CA1SequenceReadoutInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Hippocampal CA1 theta-phase precession, Schaffer-collateral readout fidelity,
+  and Winner-Take-All sequence discrimination margins.
 -/
 
 namespace Stratum.Universal.CA1SequenceReadoutInvariants
 
-open Matrix
+/-- Theta-phase precession model `φ(x) = φ₀ - slope * x` along a place field. -/
+def thetaPhase (phi0 slope pos : ℝ) : ℝ :=
+  phi0 - slope * pos
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem ca1sequencereadoutinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Linear CA1 readout score `∑_{i ∈ S} w_i * r_i` over active CA3 inputs. -/
+def ca1ReadoutScore {ι : Type*} (S : Finset ι) (w r : ι → ℝ) : ℝ :=
+  ∑ i ∈ S, w i * r i
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem thetaPhase_precesses {phi0 slope x₁ x₂ : ℝ} (hs : 0 < slope) (hx : x₁ < x₂) :
+    thetaPhase phi0 slope x₂ < thetaPhase phi0 slope x₁ := by
+  unfold thetaPhase
+  nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem ca1ReadoutScore_nonneg {ι : Type*} (S : Finset ι) (w r : ι → ℝ)
+    (hw : ∀ i ∈ S, 0 ≤ w i) (hr : ∀ i ∈ S, 0 ≤ r i) :
+    0 ≤ ca1ReadoutScore S w r := by
+  unfold ca1ReadoutScore
+  exact Finset.sum_nonneg (fun i hi => mul_nonneg (hw i hi) (hr i hi))
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem ca1ReadoutScore_add {ι : Type*} (S : Finset ι) (w r₁ r₂ : ι → ℝ) :
+    ca1ReadoutScore S w (fun i => r₁ i + r₂ i) =
+      ca1ReadoutScore S w r₁ + ca1ReadoutScore S w r₂ := by
+  unfold ca1ReadoutScore
+  simp_rw [mul_add, Finset.sum_add_distrib]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem readout_cauchy_schwarz {ι : Type*} (S : Finset ι) (w r : ι → ℝ) :
+    (ca1ReadoutScore S w r) ^ 2 ≤ (∑ i ∈ S, w i ^ 2) * (∑ i ∈ S, r i ^ 2) := by
+  unfold ca1ReadoutScore
+  exact Finset.sum_mul_sq_le_sq_mul_sq S w r
 
 end Stratum.Universal.CA1SequenceReadoutInvariants

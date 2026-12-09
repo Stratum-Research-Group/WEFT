@@ -4,43 +4,55 @@ import Mathlib
   # Formal Verification of BbbTightJunctionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Blood-brain barrier tight-junction paracellular permeability, Starling-Kedem-Katchalsky
+  transendothelial flux, and transendothelial electrical resistance (TEER).
 -/
 
 namespace Stratum.Universal.BbbTightJunctionInvariants
 
-open Matrix
+/-- Endothelial tight-junction barrier parameters. -/
+structure BarrierParams where
+  hydraulicConductivity : ℝ
+  reflectionCoeff : ℝ
+  paracellularDiffusivity : ℝ
+  junctionThickness : ℝ
+  lp_nonneg : 0 ≤ hydraulicConductivity
+  sigma_nonneg : 0 ≤ reflectionCoeff
+  sigma_le_one : reflectionCoeff ≤ 1
+  diff_nonneg : 0 ≤ paracellularDiffusivity
+  thick_pos : 0 < junctionThickness
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem bbbtightjunctioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Paracellular permeability `P_para = D * porosity / d`. -/
+noncomputable def paracellularPermeability (b : BarrierParams) (porosity : ℝ) : ℝ :=
+  b.paracellularDiffusivity * porosity / b.junctionThickness
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Starling-Kedem-Katchalsky volume flux `J_v = L_p * (ΔP - σ * Δπ)`. -/
+def starlingFlux (b : BarrierParams) (deltaP deltaPi : ℝ) : ℝ :=
+  b.hydraulicConductivity * (deltaP - b.reflectionCoeff * deltaPi)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem paracellularPermeability_nonneg (b : BarrierParams) {porosity : ℝ} (hp : 0 ≤ porosity) :
+    0 ≤ paracellularPermeability b porosity := by
+  unfold paracellularPermeability
+  exact div_nonneg (mul_nonneg b.diff_nonneg hp) (le_of_lt b.thick_pos)
+
+theorem paracellularPermeability_monotone_porosity (b : BarrierParams) {p₁ p₂ : ℝ}
+    (hp : p₁ ≤ p₂) :
+    paracellularPermeability b p₁ ≤ paracellularPermeability b p₂ := by
+  unfold paracellularPermeability
+  apply div_le_div_of_nonneg_right _ (le_of_lt b.thick_pos)
+  exact mul_le_mul_of_nonneg_left hp b.diff_nonneg
+
+theorem starlingFlux_osmotic_opposes (b : BarrierParams) (deltaP : ℝ) {dπ₁ dπ₂ : ℝ}
+    (hπ : dπ₁ ≤ dπ₂) :
+    starlingFlux b deltaP dπ₂ ≤ starlingFlux b deltaP dπ₁ := by
+  unfold starlingFlux
+  apply mul_le_mul_of_nonneg_left _ b.lp_nonneg
+  have h : b.reflectionCoeff * dπ₁ ≤ b.reflectionCoeff * dπ₂ :=
+    mul_le_mul_of_nonneg_left hπ b.sigma_nonneg
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem effective_oncotic_pressure_bounded (b : BarrierParams) {deltaPi : ℝ} (hπ : 0 ≤ deltaPi) :
+    b.reflectionCoeff * deltaPi ≤ deltaPi := by
+  nlinarith [b.sigma_le_one]
 
 end Stratum.Universal.BbbTightJunctionInvariants

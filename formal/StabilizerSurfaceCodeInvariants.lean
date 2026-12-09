@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of StabilizerSurfaceCodeInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Rotated planar surface code `[[d², 1, d]]`:
+  physical qubit count `d²`, stabilizer generator count `d² - 1`
+  encoding `1` logical qubit, and logical error suppression `(p / p_th)^{(d+1)/2}`.
 -/
 
 namespace Stratum.Universal.StabilizerSurfaceCodeInvariants
 
-open Matrix
+/-- Rotated planar surface code physical data qubits `d^2` for odd distance `d ≥ 3`. -/
+def surfaceCodeDataQubits (d : ℕ) : ℕ :=
+  d ^ 2
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem stabilizersurfacecodeinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Independent stabilizer generators `d^2 - 1` leaving `k = 1` logical qubit. -/
+def stabilizerGenerators (d : ℕ) : ℕ :=
+  d ^ 2 - 1
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Below-threshold logical error scaling `(p / p_th) ^ ((d + 1) / 2)`. -/
+noncomputable def logicalErrorRate (p pThresh : ℝ) (d : ℕ) : ℝ :=
+  (p / pThresh) ^ ((d + 1) / 2)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem rotated_surface_code_encodes_one_logical {d : ℕ} (hd : 1 ≤ d) :
+    surfaceCodeDataQubits d - stabilizerGenerators d = 1 := by
+  unfold surfaceCodeDataQubits stabilizerGenerators
+  have h1 : 1 ≤ d ^ 2 := Nat.one_le_pow 2 d hd
+  omega
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem logicalErrorRate_nonneg {p pThresh : ℝ} (hp : 0 ≤ p) (ht : 0 < pThresh) (d : ℕ) :
+    0 ≤ logicalErrorRate p pThresh d := by
+  unfold logicalErrorRate
+  exact pow_nonneg (div_nonneg hp (le_of_lt ht)) _
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem below_threshold_distance_suppresses_error {p pThresh : ℝ}
+    (hp : 0 ≤ p) (ht : 0 < pThresh) (hsub : p ≤ pThresh) {d₁ d₂ : ℕ} (hd : d₁ ≤ d₂) :
+    logicalErrorRate p pThresh d₂ ≤ logicalErrorRate p pThresh d₁ := by
+  unfold logicalErrorRate
+  have h0 : 0 ≤ p / pThresh := div_nonneg hp (le_of_lt ht)
+  have h1 : p / pThresh ≤ 1 := (div_le_one ht).mpr hsub
+  exact pow_le_pow_of_le_one h0 h1 (Nat.div_le_div_right (by omega))
+
+theorem distance_three_nine_qubits :
+    surfaceCodeDataQubits 3 = 9 := by
+  unfold surfaceCodeDataQubits
+  norm_num
 
 end Stratum.Universal.StabilizerSurfaceCodeInvariants

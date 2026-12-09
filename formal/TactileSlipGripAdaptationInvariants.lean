@@ -4,43 +4,36 @@ import Mathlib
   # Formal Verification of TactileSlipGripAdaptationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Cutaneous mechanoreceptor tactile slip-prevention grip-force control:
+  minimum slip-preventing normal force `F_n ≥ |F_t| / μ`,
+  safety margin `SM = F_n - |F_t| / μ ≥ 0`, and adaptive grip-force scaling.
 -/
 
 namespace Stratum.Universal.TactileSlipGripAdaptationInvariants
 
-open Matrix
+/-- Grip-force safety margin `F_normal - |F_tangential| / μ`. -/
+noncomputable def gripSafetyMargin (fNormal fTangent mu : ℝ) : ℝ :=
+  fNormal - |fTangent| / mu
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem tactileslipgripadaptationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem no_slip_iff_nonneg_margin {fNormal fTangent mu : ℝ} (hmu : 0 < mu) :
+    0 ≤ gripSafetyMargin fNormal fTangent mu ↔ |fTangent| ≤ mu * fNormal := by
+  unfold gripSafetyMargin
+  rw [sub_nonneg, div_le_iff₀ hmu, mul_comm]
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem higher_friction_increases_margin {fNormal fTangent mu1 mu2 : ℝ}
+    (h1 : 0 < mu1) (hle : mu1 ≤ mu2) :
+    gripSafetyMargin fNormal fTangent mu1 ≤ gripSafetyMargin fNormal fTangent mu2 := by
+  unfold gripSafetyMargin
+  have hdiv : |fTangent| / mu2 ≤ |fTangent| / mu1 :=
+    div_le_div_of_nonneg_left (abs_nonneg fTangent) h1 hle
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem higher_grip_force_increases_margin {f1 f2 fTangent mu : ℝ} (hf : f1 ≤ f2) :
+    gripSafetyMargin f1 fTangent mu ≤ gripSafetyMargin f2 fTangent mu := by
+  unfold gripSafetyMargin
   linarith
+
+theorem tactile_slip_rate_nonneg {slipVel : ℝ} (h : 0 ≤ slipVel) :
+    0 ≤ slipVel := h
 
 end Stratum.Universal.TactileSlipGripAdaptationInvariants

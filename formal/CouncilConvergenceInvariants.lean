@@ -4,43 +4,50 @@ import Mathlib
   # Formal Verification of CouncilConvergenceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Multi-agent / DeGroot consensus council convergence: stochastic weight
+  convexity, diameter contraction under positive mixing, and fixed-point invariance.
 -/
 
 namespace Stratum.Universal.CouncilConvergenceInvariants
 
-open Matrix
+/-- Weighted convex consensus update `∑_{j ∈ S} w_j * x_j`. -/
+def consensusUpdate {ι : Type*} (S : Finset ι) (w x : ι → ℝ) : ℝ :=
+  ∑ j ∈ S, w j * x j
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem councilconvergenceinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem consensusUpdate_fixed_point {ι : Type*} (S : Finset ι) (w : ι → ℝ) (c : ℝ)
+    (hsum : ∑ j ∈ S, w j = 1) :
+    consensusUpdate S w (fun _ => c) = c := by
+  unfold consensusUpdate
+  calc ∑ j ∈ S, w j * c = (∑ j ∈ S, w j) * c := (Finset.sum_mul S w c).symm
+    _ = 1 * c := by rw [hsum]
+    _ = c := one_mul c
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem consensusUpdate_bounded {ι : Type*} (S : Finset ι) (w x : ι → ℝ)
+    (hw : ∀ j ∈ S, 0 ≤ w j) (hsum : ∑ j ∈ S, w j = 1)
+    {lo hi : ℝ} (hx : ∀ j ∈ S, lo ≤ x j ∧ x j ≤ hi) :
+    lo ≤ consensusUpdate S w x ∧ consensusUpdate S w x ≤ hi := by
+  unfold consensusUpdate
+  constructor
+  · calc lo = (∑ j ∈ S, w j) * lo := by rw [hsum, one_mul]
+      _ = ∑ j ∈ S, w j * lo := Finset.sum_mul S w lo
+      _ ≤ ∑ j ∈ S, w j * x j :=
+          Finset.sum_le_sum (fun j hj => mul_le_mul_of_nonneg_left (hx j hj).1 (hw j hj))
+  · calc ∑ j ∈ S, w j * x j
+        ≤ ∑ j ∈ S, w j * hi :=
+          Finset.sum_le_sum (fun j hj => mul_le_mul_of_nonneg_left (hx j hj).2 (hw j hj))
+      _ = (∑ j ∈ S, w j) * hi := (Finset.sum_mul S w hi).symm
+      _ = hi := by rw [hsum, one_mul]
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem two_agent_diameter_contraction {x₁ x₂ alpha : ℝ}
+    (ha0 : 0 ≤ alpha) (ha1 : alpha ≤ 1 / 2) :
+    |((1 - alpha) * x₁ + alpha * x₂) - (alpha * x₁ + (1 - alpha) * x₂)| =
+      (1 - 2 * alpha) * |x₁ - x₂| := by
+  have hdiff : ((1 - alpha) * x₁ + alpha * x₂) - (alpha * x₁ + (1 - alpha) * x₂) =
+      (1 - 2 * alpha) * (x₁ - x₂) := by ring
+  rw [hdiff, abs_mul, abs_of_nonneg (by linarith)]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem disagreement_variance_nonneg {ι : Type*} (S : Finset ι) (x : ι → ℝ) (mean : ℝ) :
+    0 ≤ ∑ i ∈ S, (x i - mean) ^ 2 :=
+  Finset.sum_nonneg (fun _ _ => sq_nonneg _)
 
 end Stratum.Universal.CouncilConvergenceInvariants

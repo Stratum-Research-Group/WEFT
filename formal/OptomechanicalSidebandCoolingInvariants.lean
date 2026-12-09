@@ -4,43 +4,40 @@ import Mathlib
   # Formal Verification of OptomechanicalSidebandCoolingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Cavity optomechanical resolved-sideband cooling:
+  sideband resolution `κ < ω_m`, red-sideband cooling rate `Γ_opt = 4 g² / κ`,
+  and quantum ground-state occupancy `n_min ≈ (κ / (4 ω_m))² < 1`.
 -/
 
 namespace Stratum.Universal.OptomechanicalSidebandCoolingInvariants
 
-open Matrix
+/-- Resolved-sideband minimum phonon occupancy `n_min = (κ / (4 * ω_m))²`. -/
+noncomputable def sidebandMinPhonons (kappa omegaM : ℝ) : ℝ :=
+  (kappa / (4 * omegaM)) ^ 2
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem optomechanicalsidebandcoolinginvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Optomechanical cooling rate `Γ_opt = 4 * g² / κ` on the red sideband. -/
+noncomputable def optomechanicalCoolingRate (g kappa : ℝ) : ℝ :=
+  4 * g ^ 2 / kappa
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem sidebandMinPhonons_nonneg (kappa omegaM : ℝ) :
+    0 ≤ sidebandMinPhonons kappa omegaM :=
+  sq_nonneg _
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem resolved_sideband_sub_one_phonon {kappa omegaM : ℝ}
+    (hk : 0 ≤ kappa) (hw : 0 < omegaM) (hres : kappa < 4 * omegaM) :
+    sidebandMinPhonons kappa omegaM < 1 := by
+  unfold sidebandMinPhonons
+  have hrat0 : 0 ≤ kappa / (4 * omegaM) := div_nonneg hk (by linarith)
+  have hrat1 : kappa / (4 * omegaM) < 1 := (div_lt_one (by linarith)).mpr hres
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem optomechanicalCoolingRate_pos {g kappa : ℝ} (hg : g ≠ 0) (hk : 0 < kappa) :
+    0 < optomechanicalCoolingRate g kappa := by
+  unfold optomechanicalCoolingRate
+  exact div_pos (mul_pos (by norm_num) (sq_pos_of_ne_zero hg)) hk
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem cooperativity_pos {g kappa gammaM : ℝ} (hg : g ≠ 0) (hk : 0 < kappa) (hm : 0 < gammaM) :
+    0 < 4 * g ^ 2 / (kappa * gammaM) := by
+  exact div_pos (mul_pos (by norm_num) (sq_pos_of_ne_zero hg)) (mul_pos hk hm)
 
 end Stratum.Universal.OptomechanicalSidebandCoolingInvariants

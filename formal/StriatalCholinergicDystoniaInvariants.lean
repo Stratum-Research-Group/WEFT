@@ -4,43 +4,38 @@ import Mathlib
   # Formal Verification of StriatalCholinergicDystoniaInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Striatal cholinergic interneuron (ChI) M1/M4 muscarinic imbalance in dystonia:
+  excess ACh-driven D2-MSN excitability loss vs. anticholinergic (trihexyphenidyl)
+  M1 blockade restoration of striatal burst-pause gating.
 -/
 
 namespace Stratum.Universal.StriatalCholinergicDystoniaInvariants
 
-open Matrix
+/-- Effective muscarinic M1 drive `(1 - m1Block) * achLevel * m1Sens`. -/
+def effectiveM1Drive (m1Block achLevel m1Sens : ℝ) : ℝ :=
+  (1 - m1Block) * achLevel * m1Sens
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem striatalcholinergicdystoniainvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem effectiveM1Drive_nonneg {m1Block achLevel m1Sens : ℝ}
+    (hb : m1Block ≤ 1) (ha : 0 ≤ achLevel) (hs : 0 ≤ m1Sens) :
+    0 ≤ effectiveM1Drive m1Block achLevel m1Sens := by
+  unfold effectiveM1Drive
+  exact mul_nonneg (mul_nonneg (sub_nonneg.mpr hb) ha) hs
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem anticholinergic_reduces_hyperexcitability {m1Block achLevel m1Sens : ℝ}
+    (hb0 : 0 ≤ m1Block) (hb1 : m1Block ≤ 1) (ha : 0 ≤ achLevel) (hs : 0 ≤ m1Sens) :
+    effectiveM1Drive m1Block achLevel m1Sens ≤ effectiveM1Drive 0 achLevel m1Sens := by
+  unfold effectiveM1Drive
+  have h1 : (1 - m1Block) * achLevel ≤ (1 - 0) * achLevel := by nlinarith
+  exact mul_le_mul_of_nonneg_right h1 hs
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem ach_dopamine_opposition {dopa ach wD wA : ℝ}
+    (hwD : 0 ≤ wD) (hwA : 0 ≤ wA) {a1 a2 : ℝ} (ha : a1 ≤ a2) :
+    wD * dopa - wA * a2 ≤ wD * dopa - wA * a1 := by
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem full_m1_block_silences_drive (achLevel m1Sens : ℝ) :
+    effectiveM1Drive 1 achLevel m1Sens = 0 := by
+  unfold effectiveM1Drive
+  ring
 
 end Stratum.Universal.StriatalCholinergicDystoniaInvariants

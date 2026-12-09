@@ -4,43 +4,42 @@ import Mathlib
   # Formal Verification of SpinIceMonopoleCoulombInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Pyrochlore spin-ice emergent magnetic monopoles ("2-in, 2-out" ice rule):
+  vertex monopole charge `Q_m = ∑_{i=1}^4 σ_i ∈ {-4, -2, 0, +2, +4}`,
+  zero-charge Pauling ground-state manifold, and 3D Coulomb interaction
+  `V(r) = -(μ₀ q_m²) / (4 π r)`.
 -/
 
 namespace Stratum.Universal.SpinIceMonopoleCoulombInvariants
 
-open Matrix
+/-- Spin-ice tetrahedron vertex charge `s1 + s2 + s3 + s4` for `s_i ∈ {±1}`. -/
+def vertexMonopoleCharge (s1 s2 s3 s4 : ℤ) : ℤ :=
+  s1 + s2 + s3 + s4
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem spinicemonopolecoulombinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Attractive opposite-pole magnetic Coulomb potential `-(k * q^2) / r`. -/
+noncomputable def monopoleCoulombPotential (k q r : ℝ) : ℝ :=
+  -(k * q ^ 2) / r
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem two_in_two_out_zero_charge :
+    vertexMonopoleCharge 1 1 (-1) (-1) = 0 := by
+  unfold vertexMonopoleCharge
+  norm_num
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem vertexMonopoleCharge_even {s1 s2 s3 s4 : ℤ}
+    (h1 : s1 = 1 ∨ s1 = -1) (h2 : s2 = 1 ∨ s2 = -1)
+    (h3 : s3 = 1 ∨ s3 = -1) (h4 : s4 = 1 ∨ s4 = -1) :
+    2 ∣ vertexMonopoleCharge s1 s2 s3 s4 := by
+  unfold vertexMonopoleCharge
+  rcases h1 with rfl | rfl <;> rcases h2 with rfl | rfl <;>
+    rcases h3 with rfl | rfl <;> rcases h4 with rfl | rfl <;> norm_num
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem monopoleCoulombPotential_nonpos {k q r : ℝ} (hk : 0 ≤ k) (hr : 0 < r) :
+    monopoleCoulombPotential k q r ≤ 0 := by
+  unfold monopoleCoulombPotential
+  exact div_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (mul_nonneg hk (sq_nonneg q))) (le_of_lt hr)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem dirac_string_tension_nonneg {sigma len : ℝ} (hs : 0 ≤ sigma) (hl : 0 ≤ len) :
+    0 ≤ sigma * len :=
+  mul_nonneg hs hl
 
 end Stratum.Universal.SpinIceMonopoleCoulombInvariants

@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of NigrothalamicGateInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Substantia nigra pars reticulata (SNr) nigrothalamic tonic-inhibition gate:
+  baseline SNr firing suppresses ventromedial thalamus; striatal D1-MSN
+  inhibition of SNr disinhibits thalamocortical motor/action initiation.
 -/
 
 namespace Stratum.Universal.NigrothalamicGateInvariants
 
-open Matrix
+/-- SNr output firing rate `r_SNr = max 0 (r_tonic - w_D1 * r_D1)`. -/
+def snrRate (rTonic wD1 rD1 : ℝ) : ℝ :=
+  max 0 (rTonic - wD1 * rD1)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem nigrothalamicgateinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Thalamic relay rate under SNr inhibition `r_Thal = max 0 (drive - w_SNr * r_SNr)`. -/
+def thalamicGateOutput (drive wSNr rSNr : ℝ) : ℝ :=
+  max 0 (drive - wSNr * rSNr)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem snrRate_nonneg (rTonic wD1 rD1 : ℝ) :
+    0 ≤ snrRate rTonic wD1 rD1 :=
+  le_max_left 0 _
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem thalamicGateOutput_nonneg (drive wSNr rSNr : ℝ) :
+    0 ≤ thalamicGateOutput drive wSNr rSNr :=
+  le_max_left 0 _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem d1_burst_disinhibits_thalamus (drive wSNr rTonic wD1 : ℝ)
+    (hws : 0 ≤ wSNr) (hwd : 0 ≤ wD1) {rD1_low rD1_high : ℝ} (h : rD1_low ≤ rD1_high) :
+    thalamicGateOutput drive wSNr (snrRate rTonic wD1 rD1_low) ≤
+      thalamicGateOutput drive wSNr (snrRate rTonic wD1 rD1_high) := by
+  unfold thalamicGateOutput snrRate
+  have hsnr : max 0 (rTonic - wD1 * rD1_high) ≤ max 0 (rTonic - wD1 * rD1_low) :=
+    max_le_max_left 0 (by nlinarith)
+  exact max_le_max_left 0 (by nlinarith)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem strong_tonic_snr_closes_gate {drive wSNr rSNr : ℝ} (h : drive ≤ wSNr * rSNr) :
+    thalamicGateOutput drive wSNr rSNr = 0 := by
+  unfold thalamicGateOutput
+  exact max_eq_left (sub_nonpos.mpr h)
 
 end Stratum.Universal.NigrothalamicGateInvariants

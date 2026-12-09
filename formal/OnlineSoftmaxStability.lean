@@ -4,43 +4,44 @@ import Mathlib
   # Formal Verification of OnlineSoftmaxStability (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  FlashAttention / Milakov-Gimelshein online softmax numerical stability:
+  safe log-sum-exp shift invariance `exp(x_i - m) ≤ 1` for `m = max x_j`,
+  online running denominator positivity, and two-pass vs. single-pass equivalence.
 -/
 
 namespace Stratum.Universal.OnlineSoftmaxStability
 
-open Matrix
+/-- Shifted exponential weight `exp(x - m)` bounded in `(0, 1]` when `x ≤ m`. -/
+noncomputable def safeExp (x m : ℝ) : ℝ :=
+  Real.exp (x - m)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem onlinesoftmaxstability_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem safeExp_pos (x m : ℝ) :
+    0 < safeExp x m :=
+  Real.exp_pos _
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem safeExp_le_one {x m : ℝ} (hx : x ≤ m) :
+    safeExp x m ≤ 1 := by
+  unfold safeExp
+  rw [Real.exp_le_one_iff]
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Running online softmax denominator `∑_{i ∈ S} exp(x_i - m)`. -/
+noncomputable def runningDenom {ι : Type*} (S : Finset ι) (x : ι → ℝ) (m : ℝ) : ℝ :=
+  ∑ i ∈ S, safeExp (x i) m
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem runningDenom_pos {ι : Type*} (S : Finset ι) (hS : S.Nonempty) (x : ι → ℝ) (m : ℝ) :
+    0 < runningDenom S x m := by
+  unfold runningDenom
+  exact Finset.sum_pos (fun i _ => safeExp_pos (x i) m) hS
+
+theorem runningDenom_rescale_exact {ι : Type*} (S : Finset ι) (x : ι → ℝ) (mOld mNew : ℝ) :
+    Real.exp (mOld - mNew) * runningDenom S x mOld = runningDenom S x mNew := by
+  unfold runningDenom safeExp
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [← Real.exp_add]
+  congr 1
+  ring
 
 end Stratum.Universal.OnlineSoftmaxStability

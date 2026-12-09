@@ -4,43 +4,44 @@ import Mathlib
   # Formal Verification of RubrospinalVelocityInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Magnocellular red nucleus / rubrospinal tract limb velocity & reach control:
+  bell-shaped minimum-jerk velocity profile `v(τ) = 30 τ² (1 - τ)²`,
+  peak velocity at midpoint `τ = 1/2`, and non-negativity across `τ ∈ [0, 1]`.
 -/
 
 namespace Stratum.Universal.RubrospinalVelocityInvariants
 
-open Matrix
+/-- Normalized minimum-jerk reach velocity profile `30 * τ² * (1 - τ)²` for `τ ∈ [0, 1]`. -/
+def minJerkVelocity (tau : ℝ) : ℝ :=
+  30 * tau ^ 2 * (1 - tau) ^ 2
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem rubrospinalvelocityinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem minJerkVelocity_nonneg (tau : ℝ) :
+    0 ≤ minJerkVelocity tau := by
+  unfold minJerkVelocity
+  positivity
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem minJerkVelocity_endpoints :
+    minJerkVelocity 0 = 0 ∧ minJerkVelocity 1 = 0 := by
+  unfold minJerkVelocity
+  constructor <;> norm_num
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem minJerkVelocity_symmetric (tau : ℝ) :
+    minJerkVelocity (1 - tau) = minJerkVelocity tau := by
+  unfold minJerkVelocity
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem minJerkVelocity_peak_midpoint {tau : ℝ} (ht0 : 0 ≤ tau) (ht1 : tau ≤ 1) :
+    minJerkVelocity tau ≤ minJerkVelocity (1 / 2) := by
+  unfold minJerkVelocity
+  have h1 : tau * (1 - tau) ≤ 1 / 4 := by
+    have hsq : 0 ≤ (tau - 1 / 2) ^ 2 := sq_nonneg _
+    nlinarith
+  have h0 : 0 ≤ tau * (1 - tau) := mul_nonneg ht0 (sub_nonneg.mpr ht1)
+  have hsq_bound : tau ^ 2 * (1 - tau) ^ 2 ≤ (1 / 4 : ℝ) ^ 2 := by
+    have heq : tau ^ 2 * (1 - tau) ^ 2 = (tau * (1 - tau)) ^ 2 := by ring
+    rw [heq]
+    nlinarith
+  norm_num
   linarith
 
 end Stratum.Universal.RubrospinalVelocityInvariants

@@ -4,43 +4,38 @@ import Mathlib
   # Formal Verification of CerebellarGranuleOrthogonalizationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Marr-Albus cerebellar granule cell expansion recoding: sparse coding
+  overlap reduction, Golgi inhibition thresholding, and dimension expansion.
 -/
 
 namespace Stratum.Universal.CerebellarGranuleOrthogonalizationInvariants
 
-open Matrix
+/-- Sparse granule activity vector thresholded by Golgi inhibition `θ`. -/
+def granuleActivation (drive theta : ℝ) : ℝ :=
+  max 0 (drive - theta)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem cerebellargranuleorthogonalizationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem granuleActivation_nonneg (drive theta : ℝ) :
+    0 ≤ granuleActivation drive theta :=
+  le_max_left 0 _
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem golgi_inhibition_sparsifies (drive : ℝ) {theta₁ theta₂ : ℝ} (ht : theta₁ ≤ theta₂) :
+    granuleActivation drive theta₂ ≤ granuleActivation drive theta₁ := by
+  unfold granuleActivation
+  exact max_le_max_left 0 (by linarith)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem orthogonal_patterns_zero_dot {ι : Type*} (S : Finset ι) (x y : ι → ℝ)
+    (hdisj : ∀ i ∈ S, x i = 0 ∨ y i = 0) :
+    ∑ i ∈ S, x i * y i = 0 := by
+  apply Finset.sum_eq_zero
+  intro i hi
+  rcases hdisj i hi with hx | hy
+  · simp [hx]
+  · simp [hy]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem expansion_ratio_gt_one {nMossy nGranule : ℕ} (hM : 0 < nMossy) (hG : nMossy < nGranule) :
+    (1 : ℝ) < (nGranule : ℝ) / (nMossy : ℝ) := by
+  have hM_pos : (0 : ℝ) < nMossy := by exact_mod_cast hM
+  rw [one_lt_div hM_pos]
+  exact_mod_cast hG
 
 end Stratum.Universal.CerebellarGranuleOrthogonalizationInvariants

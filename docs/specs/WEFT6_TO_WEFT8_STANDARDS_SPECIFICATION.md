@@ -119,4 +119,12 @@ On `/run/media/akarta/AI/weft/models/`:
 ├── GenerationBeta_WEFT7/    --> Transcoded WEFT-7 Fleet (Fused MLA & Sparse MoE, 69 Models)
 └── GenerationGamma_WEFT8/   --> Transcoded WEFT-8 Fleet (Direct DMA & Robotics VLA, 69 Models)
 ```
+
+---
+
+## 6. Complexity & Tensor-Cost References (`0.LeanMathlibs_proofed @ f17225e`)
+
+- **Factorization & Kernel Cost (`openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_`):** Grounds WEFT-6/7/8 structured tensor-factorization and GEMM/GEMV cost claims in Lean 4-verified Euclidean tensor-price machinery, Valiant hierarchy separations ($\mathrm{VF} \subsetneq \mathrm{VBP} \subsetneq \mathrm{VP} \subsetneq \mathrm{VNP}$), matrix-multiplication exponent $\omega = 9/4$ (`MatrixExponent.square_exponent`), and logarithmic FFT/integer-multiplication exponents (`UniformFourier.lean`).
+- **Singlet/Uncrossing & ETH Disambiguation (`openai-math/378_The_Exponential_Time_Hypothesis_is_False`):** Provides the verified subexponential-time, polynomial-space exact $k$-SAT counting backdrop (`SubexponentialSAT.exact_count_and_sat`) for WEFT's singlet/uncrossing complexity framing, while disambiguating WEFT's quantum **Eigenstate Thermalization Hypothesis (`Weft.ETH`)** from the falsified complexity-theoretic Exponential Time Hypothesis.
+
 Each generation directory contains the full 69-model fleet, accompanied by 64-byte aligned `.weft` binary shards, companion GGUFs, manifests, and cryptographic Lean 4 invariance certificates.

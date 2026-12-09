@@ -4,43 +4,39 @@ import Mathlib
   # Formal Verification of GolgiTendonOrganForceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Golgi tendon organ (GTO) Ib autogenic inhibition: muscle tension sensing,
+  force-feedback saturation, and spinal motoneuron protective unloading.
 -/
 
 namespace Stratum.Universal.GolgiTendonOrganForceInvariants
 
-open Matrix
+/-- GTO Ib afferent firing rate `r_Ib = gain * max 0 (F - F_thresh)`. -/
+def gtoAfferentRate (gain force fThresh : ℝ) : ℝ :=
+  gain * max 0 (force - fThresh)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem golgitendonorganforceinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Autogenic-inhibited alpha motoneuron drive `max 0 (drive - w_Ib * r_Ib)`. -/
+def inhibitedMotoneuronDrive (drive wIb rIb : ℝ) : ℝ :=
+  max 0 (drive - wIb * rIb)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem gtoAfferentRate_nonneg {gain : ℝ} (hg : 0 ≤ gain) (force fThresh : ℝ) :
+    0 ≤ gtoAfferentRate gain force fThresh := by
+  unfold gtoAfferentRate
+  exact mul_nonneg hg (le_max_left 0 _)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem gto_silent_below_threshold (gain force fThresh : ℝ) (h : force ≤ fThresh) :
+    gtoAfferentRate gain force fThresh = 0 := by
+  unfold gtoAfferentRate
+  rw [max_eq_left (sub_nonpos.mpr h), mul_zero]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem autogenic_inhibition_reduces_drive (drive wIb : ℝ) (hw : 0 ≤ wIb)
+    {r₁ r₂ : ℝ} (hr : r₁ ≤ r₂) :
+    inhibitedMotoneuronDrive drive wIb r₂ ≤ inhibitedMotoneuronDrive drive wIb r₁ := by
+  unfold inhibitedMotoneuronDrive
+  exact max_le_max_left 0 (by nlinarith)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem gto_excess_force_monotone {gain f₁ f₂ fThresh : ℝ} (hg : 0 ≤ gain) (hf : f₁ ≤ f₂) :
+    gtoAfferentRate gain f₁ fThresh ≤ gtoAfferentRate gain f₂ fThresh := by
+  unfold gtoAfferentRate
+  exact mul_le_mul_of_nonneg_left (max_le_max_left 0 (by linarith)) hg
 
 end Stratum.Universal.GolgiTendonOrganForceInvariants

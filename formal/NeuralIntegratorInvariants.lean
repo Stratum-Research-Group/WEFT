@@ -4,43 +4,48 @@ import Mathlib
   # Formal Verification of NeuralIntegratorInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Oculomotor / prefrontal leaky neural integrator:
+  `x_{t+1} = (1 - dt / τ) x_t + dt * I_t`,
+  perfect integrator limit `τ → ∞` (`1 - dt/τ → 1`),
+  and leaky drift decay bounds.
 -/
 
 namespace Stratum.Universal.NeuralIntegratorInvariants
 
-open Matrix
+/-- Discrete-time leaky neural integrator step `(1 - dt / tau) * x + dt * input`. -/
+noncomputable def integratorStep (x dt tau input : ℝ) : ℝ :=
+  (1 - dt / tau) * x + dt * input
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem neuralintegratorinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem zero_input_leaky_decay {x dt tau : ℝ}
+    (hx : 0 ≤ x) (hdt : 0 ≤ dt) (htau : 0 < tau) (hle : dt ≤ tau) :
+    0 ≤ integratorStep x dt tau 0 ∧ integratorStep x dt tau 0 ≤ x := by
+  unfold integratorStep
+  rw [mul_zero, add_zero]
+  have hrat0 : 0 ≤ dt / tau := div_nonneg hdt (le_of_lt htau)
+  have hrat1 : dt / tau ≤ 1 := (div_le_one htau).mpr hle
+  exact ⟨mul_nonneg (sub_nonneg.mpr hrat1) hx, by nlinarith⟩
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem integrator_fixed_point {x dt tau : ℝ} (hdt : 0 < dt) (htau : 0 < tau) :
+    integratorStep x dt tau (x / tau) = x := by
+  unfold integratorStep
+  have ht_ne : tau ≠ 0 := ne_of_gt htau
+  field_simp
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem integrator_lipschitz_in_state {x₁ x₂ dt tau input : ℝ}
+    (hdt : 0 ≤ dt) (htau : 0 < tau) (hle : dt ≤ tau) :
+    |integratorStep x₁ dt tau input - integratorStep x₂ dt tau input| ≤ |x₁ - x₂| := by
+  unfold integratorStep
+  have heq : ((1 - dt / tau) * x₁ + dt * input) - ((1 - dt / tau) * x₂ + dt * input) =
+      (1 - dt / tau) * (x₁ - x₂) := by ring
+  rw [heq, abs_mul]
+  have hrat0 : 0 ≤ dt / tau := div_nonneg hdt (le_of_lt htau)
+  have hrat1 : dt / tau ≤ 1 := (div_le_one htau).mpr hle
+  rw [abs_of_nonneg (sub_nonneg.mpr hrat1)]
+  exact mul_le_of_le_one_left (abs_nonneg _) (by linarith)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem time_constant_pos {tau : ℝ} (ht : 0 < tau) :
+    0 < 1 / tau :=
+  one_div_pos.mpr ht
 
 end Stratum.Universal.NeuralIntegratorInvariants

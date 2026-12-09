@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of SubiculumReplayGatingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Hippocampal subiculum output gating of CA1 sharp-wave ripple replay:
+  bursting vs. regular-spiking subicular relay, GABAergic inhibitory gate
+  thresholding, and entorhinal-cortical output gain bounds.
 -/
 
 namespace Stratum.Universal.SubiculumReplayGatingInvariants
 
-open Matrix
+/-- Subicular replay gate output `max 0 (ca1ReplayDrive - inhibGate)`. -/
+def subiculumReplayOutput (ca1Drive inhibGate : ℝ) : ℝ :=
+  max 0 (ca1Drive - inhibGate)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem subiculumreplaygatinginvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem subiculumReplayOutput_nonneg (ca1Drive inhibGate : ℝ) :
+    0 ≤ subiculumReplayOutput ca1Drive inhibGate :=
+  le_max_left 0 _
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem high_inhibition_gates_off_replay {ca1Drive inhibGate : ℝ} (h : ca1Drive ≤ inhibGate) :
+    subiculumReplayOutput ca1Drive inhibGate = 0 := by
+  unfold subiculumReplayOutput
+  exact max_eq_left (sub_nonpos.mpr h)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem bursting_amplifies_above_threshold {ca1Drive inhibGate gain : ℝ}
+    (hdrive : inhibGate < ca1Drive) (hg : 1 ≤ gain) :
+    subiculumReplayOutput ca1Drive inhibGate ≤
+      gain * subiculumReplayOutput ca1Drive inhibGate := by
+  have hpos : 0 ≤ subiculumReplayOutput ca1Drive inhibGate :=
+    subiculumReplayOutput_nonneg ca1Drive inhibGate
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem subiculum_gate_monotone_drive (inhibGate : ℝ) {d1 d2 : ℝ} (hd : d1 ≤ d2) :
+    subiculumReplayOutput d1 inhibGate ≤ subiculumReplayOutput d2 inhibGate := by
+  unfold subiculumReplayOutput
+  exact max_le_max_left 0 (by linarith)
 
 end Stratum.Universal.SubiculumReplayGatingInvariants

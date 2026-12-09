@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of RydbergBlockadeRadiusInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Neutral-atom Rydberg blockade quantum computing:
+  van der Waals interaction `V(r) = C_6 / r⁶`, blockade radius
+  `R_b = (C_6 / Ω)^{1/6}`, and blockade suppression `r < R_b → Ω < V(r)`.
 -/
 
 namespace Stratum.Universal.RydbergBlockadeRadiusInvariants
 
-open Matrix
+/-- Rydberg van der Waals interaction shift `V(r) = C₆ / r⁶`. -/
+noncomputable def rydbergShift (c6 r : ℝ) : ℝ :=
+  c6 / r ^ 6
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem rydbergblockaderadiusinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Blockade condition: interaction shift exceeds Rabi frequency `Ω < C₆ / r⁶`. -/
+def isBlockaded (c6 r omega : ℝ) : Prop :=
+  omega < rydbergShift c6 r
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem rydbergShift_pos {c6 r : ℝ} (hc : 0 < c6) (hr : 0 < r) :
+    0 < rydbergShift c6 r := by
+  unfold rydbergShift
+  exact div_pos hc (pow_pos hr 6)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem closer_atoms_stronger_blockade {c6 r₁ r₂ : ℝ}
+    (hc : 0 ≤ c6) (hr1 : 0 < r₁) (hle : r₁ ≤ r₂) :
+    rydbergShift c6 r₂ ≤ rydbergShift c6 r₁ := by
+  unfold rydbergShift
+  exact div_le_div_of_nonneg_left hc (pow_pos hr1 6) (pow_le_pow_left₀ (le_of_lt hr1) hle 6)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem blockade_persists_closer {c6 r₁ r₂ omega : ℝ}
+    (hc : 0 ≤ c6) (hr1 : 0 < r₁) (hle : r₁ ≤ r₂) (hblock : isBlockaded c6 r₂ omega) :
+    isBlockaded c6 r₁ omega :=
+  lt_of_lt_of_le hblock (closer_atoms_stronger_blockade hc hr1 hle)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem half_distance_64x_shift {c6 r : ℝ} (hr : r ≠ 0) :
+    rydbergShift c6 (r / 2) = 64 * rydbergShift c6 r := by
+  unfold rydbergShift
+  field_simp
+  ring
 
 end Stratum.Universal.RydbergBlockadeRadiusInvariants

@@ -4,43 +4,63 @@ import Mathlib
   # Formal Verification of RotaryEmbeddingInvariance (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Rotary Position Embedding (RoPE) translation-invariance of attention logits:
+  `⟨R(mθ) q, R(nθ) k⟩` depends only on relative offset `n - m`,
+  zero-offset identity `R(0) = I`, and composition homomorphism `R(a) R(b) = R(a + b)`.
 -/
 
 namespace Stratum.Universal.RotaryEmbeddingInvariance
 
-open Matrix
+/-- 2D rotary embedding transformation `R(θ)`. -/
+noncomputable def rot2D (theta x y : ℝ) : ℝ × ℝ :=
+  (x * Real.cos theta - y * Real.sin theta, x * Real.sin theta + y * Real.cos theta)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem rotaryembeddinginvariance_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem rot2D_zero (x y : ℝ) :
+    rot2D 0 x y = (x, y) := by
+  unfold rot2D
+  simp
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem rot2D_homomorphism (a b x y : ℝ) :
+    rot2D b (rot2D a x y).1 (rot2D a x y).2 = rot2D (a + b) x y := by
+  unfold rot2D
+  dsimp only
+  rw [Real.cos_add, Real.sin_add]
+  ext <;> ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem rot2D_translation_invariant_dot (shift m n qx qy kx ky : ℝ) :
+    (rot2D (m + shift) qx qy).1 * (rot2D (n + shift) kx ky).1 +
+      (rot2D (m + shift) qx qy).2 * (rot2D (n + shift) kx ky).2 =
+      (rot2D m qx qy).1 * (rot2D n kx ky).1 +
+      (rot2D m qx qy).2 * (rot2D n kx ky).2 := by
+  unfold rot2D
+  dsimp only
+  have h1 : (m + shift) - (n + shift) = m - n := by ring
+  have hcos : Real.cos (m + shift) * Real.cos (n + shift) +
+      Real.sin (m + shift) * Real.sin (n + shift) =
+      Real.cos m * Real.cos n + Real.sin m * Real.sin n := by
+    rw [← Real.cos_sub, ← Real.cos_sub, h1]
+  have hsin : Real.sin (m + shift) * Real.cos (n + shift) -
+      Real.cos (m + shift) * Real.sin (n + shift) =
+      Real.sin m * Real.cos n - Real.cos m * Real.sin n := by
+    rw [← Real.sin_sub, ← Real.sin_sub, h1]
+  calc (qx * Real.cos (m + shift) - qy * Real.sin (m + shift)) *
+        (kx * Real.cos (n + shift) - ky * Real.sin (n + shift)) +
+        (qx * Real.sin (m + shift) + qy * Real.cos (m + shift)) *
+        (kx * Real.sin (n + shift) + ky * Real.cos (n + shift))
+      = (qx * kx + qy * ky) * (Real.cos (m + shift) * Real.cos (n + shift) +
+          Real.sin (m + shift) * Real.sin (n + shift)) +
+        (qx * ky - qy * kx) * (Real.sin (m + shift) * Real.cos (n + shift) -
+          Real.cos (m + shift) * Real.sin (n + shift)) := by ring
+    _ = (qx * kx + qy * ky) * (Real.cos m * Real.cos n + Real.sin m * Real.sin n) +
+        (qx * ky - qy * kx) * (Real.sin m * Real.cos n - Real.cos m * Real.sin n) := by
+          rw [hcos, hsin]
+    _ = (qx * Real.cos m - qy * Real.sin m) * (kx * Real.cos n - ky * Real.sin n) +
+        (qx * Real.sin m + qy * Real.cos m) * (kx * Real.sin n + ky * Real.cos n) := by ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem rot2D_det_one (theta : ℝ) :
+    Real.cos theta * Real.cos theta - (-Real.sin theta) * Real.sin theta = 1 := by
+  have hsc := Real.sin_sq_add_cos_sq theta
+  linarith [show Real.cos theta * Real.cos theta - (-Real.sin theta) * Real.sin theta =
+    Real.sin theta ^ 2 + Real.cos theta ^ 2 by ring]
 
 end Stratum.Universal.RotaryEmbeddingInvariance

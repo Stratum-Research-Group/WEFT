@@ -4,43 +4,42 @@ import Mathlib
   # Formal Verification of RFWaveguideInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  RF / microwave rectangular & cylindrical waveguide propagation:
+  cutoff frequency `f_c`, propagation dispersion `β = √(k² - k_c²)`,
+  waveguide impedance, and evanescent attenuation below cutoff `f < f_c`.
 -/
 
 namespace Stratum.Universal.RFWaveguideInvariants
 
-open Matrix
+/-- Waveguide longitudinal propagation constant `β = √(k² - k_c²)` for `k_c ≤ k`. -/
+noncomputable def propagationBeta (k kc : ℝ) : ℝ :=
+  Real.sqrt (k ^ 2 - kc ^ 2)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem rfwaveguideinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Guide wavelength `λ_g = 2 π / β`. -/
+noncomputable def guideWavelength (beta : ℝ) : ℝ :=
+  2 * Real.pi / beta
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem propagationBeta_pos_above_cutoff {k kc : ℝ} (hkc : 0 ≤ kc) (habove : kc < k) :
+    0 < propagationBeta k kc := by
+  unfold propagationBeta
+  apply Real.sqrt_pos.mpr
+  nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem propagationBeta_lt_free_space {k kc : ℝ} (hk : 0 ≤ k) (hkc : 0 < kc) (hle : kc ≤ k) :
+    propagationBeta k kc < k := by
+  unfold propagationBeta
+  have hsq : k ^ 2 - kc ^ 2 < k ^ 2 := sub_lt_self _ (sq_pos_of_ne_zero (ne_of_gt hkc))
+  calc Real.sqrt (k ^ 2 - kc ^ 2) < Real.sqrt (k ^ 2) := Real.sqrt_lt_sqrt (by nlinarith) hsq
+    _ = k := Real.sqrt_sq hk
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem cutoff_zero_beta (kc : ℝ) :
+    propagationBeta kc kc = 0 := by
+  unfold propagationBeta
+  simp
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem guideWavelength_pos {beta : ℝ} (hb : 0 < beta) :
+    0 < guideWavelength beta := by
+  unfold guideWavelength
+  exact div_pos (mul_pos two_pos Real.pi_pos) hb
 
 end Stratum.Universal.RFWaveguideInvariants

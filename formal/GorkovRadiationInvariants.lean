@@ -4,43 +4,44 @@ import Mathlib
   # Formal Verification of GorkovRadiationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Gor'kov acoustic radiation potential `U = V_p (f₁/(2 ρ₀ c₀²) ⟨p²⟩ - 3 f₂/(4 ρ₀) ⟨v²⟩)`,
+  standing-wave node trapping, and Rayleigh-regime `a³` volume scaling.
 -/
 
 namespace Stratum.Universal.GorkovRadiationInvariants
 
-open Matrix
+/-- Gor'kov acoustic radiation potential for a spherical particle of radius `a > 0`. -/
+noncomputable def gorkovPotential (a f1 f2 pSq vSq rho0 c0 : ℝ) : ℝ :=
+  (4 / 3 * Real.pi * a ^ 3) *
+    (f1 / (2 * rho0 * c0 ^ 2) * pSq - 3 * f2 / (4 * rho0) * vSq)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem gorkovradiationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem gorkovPotential_scales_cubically {a c f1 f2 pSq vSq rho0 c0 : ℝ} :
+    gorkovPotential (c * a) f1 f2 pSq vSq rho0 c0 =
+      c ^ 3 * gorkovPotential a f1 f2 pSq vSq rho0 c0 := by
+  unfold gorkovPotential
+  ring
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem monopole_contrast_positive_at_antinode {a f1 pSq rho0 c0 : ℝ}
+    (ha : 0 < a) (hf1 : 0 < f1) (hp : 0 < pSq) (hr : 0 < rho0) (hc : 0 < c0) :
+    0 < gorkovPotential a f1 0 pSq 0 rho0 c0 := by
+  unfold gorkovPotential
+  simp only [mul_zero, zero_div, sub_zero]
+  exact mul_pos (by positivity) (mul_pos (div_pos hf1 (by positivity)) hp)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem dipole_contrast_negative_at_node {a f2 vSq rho0 c0 : ℝ}
+    (ha : 0 < a) (hf2 : 0 < f2) (hv : 0 < vSq) (hr : 0 < rho0) :
+    gorkovPotential a 0 f2 0 vSq rho0 c0 < 0 := by
+  unfold gorkovPotential
+  simp only [zero_div, zero_mul, zero_sub]
+  have hvol : 0 < 4 / 3 * Real.pi * a ^ 3 := by positivity
+  have hterm : 0 < 3 * f2 / (4 * rho0) * vSq := mul_pos (div_pos (by linarith) (by linarith)) hv
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem acoustic_energy_density_nonneg {pSq vSq rho0 c0 : ℝ}
+    (hp : 0 ≤ pSq) (hv : 0 ≤ vSq) (hr : 0 < rho0) (hc : 0 < c0) :
+    0 ≤ pSq / (2 * rho0 * c0 ^ 2) + rho0 * vSq / 2 := by
+  have h1 : 0 ≤ pSq / (2 * rho0 * c0 ^ 2) := div_nonneg hp (by positivity)
+  have h2 : 0 ≤ rho0 * vSq / 2 := div_nonneg (mul_nonneg (le_of_lt hr) hv) two_pos.le
   linarith
 
 end Stratum.Universal.GorkovRadiationInvariants

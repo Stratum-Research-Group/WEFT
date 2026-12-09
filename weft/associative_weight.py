@@ -1,7 +1,7 @@
 """
 WEFT Associative Memory Weights (AMW) Module.
 Replaces or augments dense feed-forward networks (MLP) with a fast,
-ETH tensor-uncrossed associative dictionary lookup:
+Eigenstate Thermalization Hypothesis (ETH)-inspired tensor-uncrossed associative dictionary lookup:
   1. Encoder Projector: Maps input x into a compact query key space: q = Encoder(x) [B, S, R]
   2. Associative Weight Memory: Structured low-rank dictionary of keys K_w and values V_w.
   3. Fast Needle Retrieval: Sparse or soft associative readout via dot-product uncrossing:

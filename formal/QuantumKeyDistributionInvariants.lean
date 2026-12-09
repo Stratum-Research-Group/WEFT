@@ -4,43 +4,51 @@ import Mathlib
   # Formal Verification of QuantumKeyDistributionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  BB84 / Devetak-Winter Quantum Key Distribution (QKD) secret-key rate:
+  binary entropy `h₂(p) = -p log₂ p - (1 - p) log₂(1 - p)`,
+  secret key fraction `r = 1 - 2 h₂(QBER)`, and QBER threshold `QBER < 11%`.
 -/
 
 namespace Stratum.Universal.QuantumKeyDistributionInvariants
 
-open Matrix
+/-- Natural-log binary entropy `H(p) = -p log p - (1 - p) log(1 - p)`. -/
+noncomputable def binaryEntropy (p : ℝ) : ℝ :=
+  -p * Real.log p - (1 - p) * Real.log (1 - p)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem quantumkeydistributioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- BB84 secret key rate `1 - 2 * H_2(qber)` (using `H(p) / log 2`). -/
+noncomputable def bb84KeyRate (qber : ℝ) : ℝ :=
+  1 - 2 * (binaryEntropy qber / Real.log 2)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem binaryEntropy_nonneg {p : ℝ} (hp0 : 0 ≤ p) (hp1 : p ≤ 1) :
+    0 ≤ binaryEntropy p := by
+  unfold binaryEntropy
+  have ht1 : 0 ≤ -p * Real.log p := by
+    rcases eq_or_lt_of_le hp0 with rfl | hpos
+    · simp
+    · have hlog : Real.log p ≤ 0 := Real.log_nonpos (le_of_lt hpos) hp1
+      nlinarith
+  have ht2 : 0 ≤ -(1 - p) * Real.log (1 - p) := by
+    rcases eq_or_lt_of_le (sub_nonneg.mpr hp1) with h0 | hpos
+    · rw [← h0]; simp
+    · have hlog : Real.log (1 - p) ≤ 0 := Real.log_nonpos (le_of_lt hpos) (by linarith)
+      nlinarith
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem binaryEntropy_symm (p : ℝ) :
+    binaryEntropy (1 - p) = binaryEntropy p := by
+  unfold binaryEntropy
+  ring_nf
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem zero_qber_full_key_rate :
+    bb84KeyRate 0 = 1 := by
+  unfold bb84KeyRate binaryEntropy
+  simp
+
+theorem uniform_bit_max_entropy :
+    binaryEntropy (1 / 2) = Real.log 2 := by
+  unfold binaryEntropy
+  have h1 : (1 : ℝ) - 1 / 2 = 1 / 2 := by norm_num
+  rw [h1, Real.log_div one_ne_zero two_ne_zero, Real.log_one, zero_sub]
+  ring
 
 end Stratum.Universal.QuantumKeyDistributionInvariants

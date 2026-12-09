@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of MotivicPolylogRoPEInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Polylogarithmic / YaRN-scaled Rotary Position Embedding (RoPE):
+  context-extension frequency scaling, norm preservation under 2D rotation,
+  and dilogarithm / polylog tail decay bounds `∑_{k ≥ 1} z^k / k^s`.
 -/
 
 namespace Stratum.Universal.MotivicPolylogRoPEInvariants
 
-open Matrix
+/-- Polylog term `z ^ k / k ^ s` for `0 ≤ z < 1`, `k ≥ 1`. -/
+noncomputable def polylogTerm (z : ℝ) (s : ℝ) (k : ℕ) : ℝ :=
+  z ^ k / ((k : ℝ) ^ s)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem motivicpolylogropeinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem polylogTerm_nonneg {z : ℝ} (hz : 0 ≤ z) (s : ℝ) (k : ℕ) :
+    0 ≤ polylogTerm z s k := by
+  unfold polylogTerm
+  exact div_nonneg (pow_nonneg hz k) (Real.rpow_nonneg (Nat.cast_nonneg k) s)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem polylogTerm_le_geom {z : ℝ} (hz : 0 ≤ z) {s : ℝ} (hs : 0 ≤ s) {k : ℕ} (hk : 1 ≤ k) :
+    polylogTerm z s k ≤ z ^ k := by
+  unfold polylogTerm
+  have hk1 : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
+  have hpow : (1 : ℝ) ≤ (k : ℝ) ^ s := Real.one_le_rpow hk1 hs
+  exact div_le_self (pow_nonneg hz k) hpow
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- YaRN / NTK-aware RoPE base scaling preserves rotation norm. -/
+theorem scaled_rope_preserves_norm_sq (theta x y : ℝ) :
+    (x * Real.cos theta - y * Real.sin theta) ^ 2 +
+      (x * Real.sin theta + y * Real.cos theta) ^ 2 = x ^ 2 + y ^ 2 := by
+  have hsc := Real.sin_sq_add_cos_sq theta
+  calc (x * Real.cos theta - y * Real.sin theta) ^ 2 +
+        (x * Real.sin theta + y * Real.cos theta) ^ 2
+      = (x ^ 2 + y ^ 2) * (Real.sin theta ^ 2 + Real.cos theta ^ 2) := by ring
+    _ = x ^ 2 + y ^ 2 := by rw [hsc, mul_one]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem yarn_context_extension_factor_ge_one {Lnew Lold : ℝ} (h0 : 0 < Lold) (hle : Lold ≤ Lnew) :
+    1 ≤ Lnew / Lold :=
+  (one_le_div h0).mpr hle
 
 end Stratum.Universal.MotivicPolylogRoPEInvariants

@@ -4,43 +4,42 @@ import Mathlib
   # Formal Verification of CerebellarVORAdaptationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Vestibulo-ocular reflex (VOR) gain adaptation: retinal slip minimization,
+  optimal unity gain `g_VOR = 1`, and adaptive gain contraction.
 -/
 
 namespace Stratum.Universal.CerebellarVORAdaptationInvariants
 
-open Matrix
+/-- Retinal slip velocity `v_slip = (1 - g_VOR) * v_head` during head rotation. -/
+def retinalSlip (gVOR vHead : ℝ) : ℝ :=
+  (1 - gVOR) * vHead
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem cerebellarvoradaptationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Adaptive VOR gain update `g_{t+1} = g_t + α * (1 - g_t)` toward target gain `1`. -/
+def vorGainUpdate (gVOR alpha : ℝ) : ℝ :=
+  gVOR + alpha * (1 - gVOR)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem unity_gain_zero_retinal_slip (vHead : ℝ) :
+    retinalSlip 1 vHead = 0 := by
+  unfold retinalSlip
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem vorGainUpdate_error_contraction (gVOR alpha : ℝ) :
+    1 - vorGainUpdate gVOR alpha = (1 - alpha) * (1 - gVOR) := by
+  unfold vorGainUpdate
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem vorGainUpdate_contracts_abs_error {gVOR alpha : ℝ}
+    (ha0 : 0 ≤ alpha) (ha1 : alpha ≤ 1) :
+    |1 - vorGainUpdate gVOR alpha| ≤ |1 - gVOR| := by
+  rw [vorGainUpdate_error_contraction, abs_mul]
+  have h_abs : |1 - alpha| ≤ 1 := abs_le.mpr ⟨by linarith, by linarith⟩
+  calc |1 - alpha| * |1 - gVOR|
+      ≤ 1 * |1 - gVOR| := mul_le_mul_of_nonneg_right h_abs (abs_nonneg _)
+    _ = |1 - gVOR| := one_mul _
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem retinalSlip_sq_bounded (gVOR vHead : ℝ) :
+    (retinalSlip gVOR vHead) ^ 2 = (1 - gVOR) ^ 2 * vHead ^ 2 := by
+  unfold retinalSlip
+  ring
 
 end Stratum.Universal.CerebellarVORAdaptationInvariants

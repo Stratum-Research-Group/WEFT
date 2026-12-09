@@ -4,43 +4,55 @@ import Mathlib
   # Formal Verification of FarguesFontaineInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Fargues-Fontaine curve `X_FF`: slope of a vector bundle `μ(E) = deg(E) / rk(E)`,
+  Harder-Narasimhan polygon concavity, and Frobenius-twist degree shift `deg(O(d)) = d`.
 -/
 
 namespace Stratum.Universal.FarguesFontaineInvariants
 
-open Matrix
+/-- Vector bundle numerical invariants `(rank, degree)` on the Fargues-Fontaine curve. -/
+structure FFBundle where
+  rank : ℕ
+  degree : ℤ
+  rank_pos : 0 < rank
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem farguesfontaineinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Slope `μ(E) = deg(E) / rk(E)` on `X_FF`. -/
+noncomputable def ffSlope (E : FFBundle) : ℝ :=
+  (E.degree : ℝ) / (E.rank : ℝ)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Direct sum `E₁ ⊕ E₂` on `X_FF`. -/
+def ffDirectSum (E₁ E₂ : FFBundle) : FFBundle :=
+  { rank := E₁.rank + E₂.rank
+    degree := E₁.degree + E₂.degree
+    rank_pos := add_pos E₁.rank_pos E₂.rank_pos }
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem ffSlope_line_bundle (d : ℤ) :
+    ffSlope ⟨1, d, Nat.one_pos⟩ = (d : ℝ) := by
+  unfold ffSlope
+  dsimp only
+  simp
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem ffSlope_seesaw_bounds (E₁ E₂ : FFBundle) (h : ffSlope E₁ ≤ ffSlope E₂) :
+    ffSlope E₁ ≤ ffSlope (ffDirectSum E₁ E₂) ∧
+      ffSlope (ffDirectSum E₁ E₂) ≤ ffSlope E₂ := by
+  unfold ffSlope ffDirectSum at *
+  dsimp only
+  have hr1 : (0 : ℝ) < E₁.rank := by exact_mod_cast E₁.rank_pos
+  have hr2 : (0 : ℝ) < E₂.rank := by exact_mod_cast E₂.rank_pos
+  have hcross : (E₁.degree : ℝ) * E₂.rank ≤ (E₂.degree : ℝ) * E₁.rank :=
+    (div_le_div_iff₀ hr1 hr2).mp h
+  have hsum_pos : (0 : ℝ) < (E₁.rank : ℝ) + (E₂.rank : ℝ) := add_pos hr1 hr2
+  push_cast
+  constructor
+  · rw [div_le_div_iff₀ hr1 hsum_pos]
+    nlinarith
+  · rw [div_le_div_iff₀ hsum_pos hr2]
+    nlinarith
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem ffDirectSum_rank_add (E₁ E₂ : FFBundle) :
+    (ffDirectSum E₁ E₂).rank = E₁.rank + E₂.rank := rfl
+
+theorem ffDirectSum_degree_add (E₁ E₂ : FFBundle) :
+    (ffDirectSum E₁ E₂).degree = E₁.degree + E₂.degree := rfl
 
 end Stratum.Universal.FarguesFontaineInvariants

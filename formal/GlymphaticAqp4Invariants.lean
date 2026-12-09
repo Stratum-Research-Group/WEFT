@@ -4,43 +4,57 @@ import Mathlib
   # Formal Verification of GlymphaticAqp4Invariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Glymphatic perivascular clearance & astrocytic AQP4 water-channel polarization:
+  sleep-state interstitial expansion `α_sleep > α_wake`, convective Peclet number
+  `Pe = v * L / D`, and amyloid-β clearance rate monotonicity.
 -/
 
 namespace Stratum.Universal.GlymphaticAqp4Invariants
 
-open Matrix
+/-- Glymphatic convective-diffusive transport parameters. -/
+structure GlymphaticTransport where
+  aqp4Polarization : ℝ
+  interstitialPorosity : ℝ
+  flowVelocity : ℝ
+  diffusivity : ℝ
+  pol_nonneg : 0 ≤ aqp4Polarization
+  por_pos : 0 < interstitialPorosity
+  vel_nonneg : 0 ≤ flowVelocity
+  diff_pos : 0 < diffusivity
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem glymphaticaqp4invariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Glymphatic Péclet number `Pe = v * L / D` over characteristic perivascular length `L`. -/
+noncomputable def pecletNumber (g : GlymphaticTransport) (L : ℝ) : ℝ :=
+  g.flowVelocity * L / g.diffusivity
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- AQP4-mediated convective solute clearance rate `k_clear = pol * por * v`. -/
+def glymphaticClearanceRate (g : GlymphaticTransport) : ℝ :=
+  g.aqp4Polarization * g.interstitialPorosity * g.flowVelocity
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem pecletNumber_nonneg (g : GlymphaticTransport) {L : ℝ} (hL : 0 ≤ L) :
+    0 ≤ pecletNumber g L := by
+  unfold pecletNumber
+  exact div_nonneg (mul_nonneg g.vel_nonneg hL) (le_of_lt g.diff_pos)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem glymphaticClearanceRate_nonneg (g : GlymphaticTransport) :
+    0 ≤ glymphaticClearanceRate g := by
+  unfold glymphaticClearanceRate
+  exact mul_nonneg (mul_nonneg g.pol_nonneg (le_of_lt g.por_pos)) g.vel_nonneg
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem sleep_porosity_expansion_boosts_clearance {pol v porWake porSleep : ℝ}
+    (hpol : 0 ≤ pol) (hv : 0 ≤ v) (hpw : 0 < porWake) (hps : 0 < porSleep)
+    (hsleep : porWake ≤ porSleep) :
+    glymphaticClearanceRate ⟨pol, porWake, v, 1, hpol, hpw, hv, one_pos⟩ ≤
+      glymphaticClearanceRate ⟨pol, porSleep, v, 1, hpol, hps, hv, one_pos⟩ := by
+  unfold glymphaticClearanceRate
+  dsimp only
+  have h1 : pol * porWake ≤ pol * porSleep := mul_le_mul_of_nonneg_left hsleep hpol
+  exact mul_le_mul_of_nonneg_right h1 hv
+
+theorem amyloid_exponential_clearance_decay {c0 k t₁ t₂ : ℝ}
+    (hc : 0 ≤ c0) (hk : 0 ≤ k) (ht : t₁ ≤ t₂) :
+    c0 * Real.exp (-k * t₂) ≤ c0 * Real.exp (-k * t₁) := by
+  apply mul_le_mul_of_nonneg_left _ hc
+  apply Real.exp_le_exp.mpr
+  nlinarith
 
 end Stratum.Universal.GlymphaticAqp4Invariants

@@ -4,43 +4,48 @@ import Mathlib
   # Formal Verification of EfimovUniversalDiscreteScalingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Efimov three-body universal discrete scale invariance:
+  geometric binding-energy ladder `E_{n+1} / E_n = λ₀⁻²` (with `λ₀ ≈ 22.694`),
+  log-periodic scaling invariance, and threshold accumulation at `E = 0`.
 -/
 
 namespace Stratum.Universal.EfimovUniversalDiscreteScalingInvariants
 
-open Matrix
+/-- Efimov geometric energy ladder `E_n = E₀ * λ ^ (-2 * n)` with scaling factor `λ > 1`. -/
+noncomputable def efimovBindingEnergy (E0 lambda : ℝ) (n : ℕ) : ℝ :=
+  E0 * lambda ^ (-(2 * (n : ℤ)))
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem efimovuniversaldiscretescalinginvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem efimovBindingEnergy_pos {E0 lambda : ℝ} (hE : 0 < E0) (hl : 1 < lambda) (n : ℕ) :
+    0 < efimovBindingEnergy E0 lambda n := by
+  unfold efimovBindingEnergy
+  exact mul_pos hE (zpow_pos (lt_trans zero_lt_one hl) _)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem efimov_discrete_scaling_ratio {E0 lambda : ℝ} (hl : 1 < lambda) (n : ℕ) :
+    efimovBindingEnergy E0 lambda (n + 1) =
+      lambda ^ (-2 : ℤ) * efimovBindingEnergy E0 lambda n := by
+  unfold efimovBindingEnergy
+  have hl_ne : lambda ≠ 0 := ne_of_gt (lt_trans zero_lt_one hl)
+  have hexp : -(2 * ((n + 1 : ℕ) : ℤ)) = (-2 : ℤ) + -(2 * (n : ℤ)) := by
+    push_cast
+    ring
+  rw [hexp, zpow_add₀ hl_ne]
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem efimov_ladder_strictly_decreasing {E0 lambda : ℝ} (hE : 0 < E0) (hl : 1 < lambda)
+    (n : ℕ) :
+    efimovBindingEnergy E0 lambda (n + 1) < efimovBindingEnergy E0 lambda n := by
+  rw [efimov_discrete_scaling_ratio hl n]
+  have hfac : lambda ^ (-2 : ℤ) < 1 := by
+    have h1 : (1 : ℝ) < lambda ^ (2 : ℕ) := one_lt_pow₀ hl (by norm_num)
+    rw [show (-2 : ℤ) = -(2 : ℕ) by rfl, zpow_neg, zpow_natCast]
+    exact inv_lt_one_of_one_lt₀ h1
+  have hpos := efimovBindingEnergy_pos hE hl n
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem scattering_length_scaling {a0 lambda : ℝ} (hl : 0 < lambda) :
+    0 < lambda * |a0| ∨ a0 = 0 := by
+  by_cases h : a0 = 0
+  · right; exact h
+  · left; exact mul_pos hl (abs_pos.mpr h)
 
 end Stratum.Universal.EfimovUniversalDiscreteScalingInvariants

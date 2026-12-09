@@ -4,43 +4,50 @@ import Mathlib
   # Formal Verification of QuantumCarnotCurzonAhlbornInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Finite-time quantum thermodynamics: Carnot efficiency `η_C = 1 - T_c / T_h`,
+  Curzon-Ahlborn endoreversible efficiency at maximum power `η_CA = 1 - √(T_c / T_h)`,
+  and strict ordering `0 < η_CA < η_C < 1` for `0 < T_c < T_h`.
 -/
 
 namespace Stratum.Universal.QuantumCarnotCurzonAhlbornInvariants
 
-open Matrix
+/-- Carnot efficiency `η_C = 1 - T_c / T_h`. -/
+noncomputable def carnotEff (Tc Th : ℝ) : ℝ :=
+  1 - Tc / Th
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem quantumcarnotcurzonahlborninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Curzon-Ahlborn efficiency at maximum power `η_CA = 1 - √(T_c / T_h)`. -/
+noncomputable def curzonAhlbornEff (Tc Th : ℝ) : ℝ :=
+  1 - Real.sqrt (Tc / Th)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem curzonAhlbornEff_pos {Tc Th : ℝ} (hc : 0 < Tc) (hlt : Tc < Th) :
+    0 < curzonAhlbornEff Tc Th := by
+  unfold curzonAhlbornEff
+  have hrat : Tc / Th < 1 := (div_lt_one (lt_trans hc hlt)).mpr hlt
+  have hsqrt : Real.sqrt (Tc / Th) < 1 := by
+    calc Real.sqrt (Tc / Th) < Real.sqrt 1 :=
+        Real.sqrt_lt_sqrt (div_nonneg (le_of_lt hc) (le_of_lt (lt_trans hc hlt))) hrat
+      _ = 1 := Real.sqrt_one
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem curzonAhlborn_lt_carnot {Tc Th : ℝ} (hc : 0 < Tc) (hlt : Tc < Th) :
+    curzonAhlbornEff Tc Th < carnotEff Tc Th := by
+  unfold curzonAhlbornEff carnotEff
+  have hrat0 : 0 < Tc / Th := div_pos hc (lt_trans hc hlt)
+  have hrat1 : Tc / Th < 1 := (div_lt_one (lt_trans hc hlt)).mpr hlt
+  have hlt_sqrt : Tc / Th < Real.sqrt (Tc / Th) := by
+    have hsq : (Tc / Th) ^ 2 < Tc / Th := by nlinarith
+    calc Tc / Th = Real.sqrt ((Tc / Th) ^ 2) := (Real.sqrt_sq (le_of_lt hrat0)).symm
+      _ < Real.sqrt (Tc / Th) := Real.sqrt_lt_sqrt (sq_nonneg _) hsq
   linarith
+
+theorem carnotEff_lt_one {Tc Th : ℝ} (hc : 0 < Tc) (hh : 0 < Th) :
+    carnotEff Tc Th < 1 := by
+  unfold carnotEff
+  linarith [div_pos hc hh]
+
+theorem equal_temps_zero_curzon_ahlborn {T : ℝ} (hT : 0 < T) :
+    curzonAhlbornEff T T = 0 := by
+  unfold curzonAhlbornEff
+  rw [div_self (ne_of_gt hT), Real.sqrt_one, sub_self]
 
 end Stratum.Universal.QuantumCarnotCurzonAhlbornInvariants

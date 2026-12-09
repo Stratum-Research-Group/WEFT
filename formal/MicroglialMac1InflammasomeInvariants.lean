@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of MicroglialMac1InflammasomeInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Microglial Mac-1 (CR3/CD11b) / NOX2 / NLRP3 inflammasome neuroinflammation loop:
+  ROS-driven IL-1β amplification, thresholded inflammasome activation,
+  and anti-inflammatory damping contraction.
 -/
 
 namespace Stratum.Universal.MicroglialMac1InflammasomeInvariants
 
-open Matrix
+/-- Inflammasome activation drive `max 0 (rosLevel - threshold)` above redox threshold. -/
+def inflammasomeDrive (rosLevel threshold : ℝ) : ℝ :=
+  max 0 (rosLevel - threshold)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem microglialmac1inflammasomeinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Coupled Mac-1 → NOX2 → IL-1β positive feedback step with damping `γ ∈ [0, 1]`. -/
+def neuroinflammationStep (level gamma drive : ℝ) : ℝ :=
+  (1 - gamma) * level + drive
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem inflammasomeDrive_nonneg (rosLevel threshold : ℝ) :
+    0 ≤ inflammasomeDrive rosLevel threshold :=
+  le_max_left 0 _
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem below_redox_threshold_quiescent {rosLevel threshold : ℝ} (h : rosLevel ≤ threshold) :
+    inflammasomeDrive rosLevel threshold = 0 := by
+  unfold inflammasomeDrive
+  exact max_eq_left (sub_nonpos.mpr h)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem quiescent_damping_contracts {level gamma : ℝ}
+    (hl : 0 ≤ level) (hg0 : 0 ≤ gamma) (hg1 : gamma ≤ 1) :
+    0 ≤ neuroinflammationStep level gamma 0 ∧
+      neuroinflammationStep level gamma 0 ≤ level := by
+  unfold neuroinflammationStep
+  rw [add_zero]
+  exact ⟨mul_nonneg (sub_nonneg.mpr hg1) hl, by nlinarith⟩
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem ros_amplification_monotone (threshold : ℝ) {r₁ r₂ : ℝ} (h : r₁ ≤ r₂) :
+    inflammasomeDrive r₁ threshold ≤ inflammasomeDrive r₂ threshold := by
+  unfold inflammasomeDrive
+  exact max_le_max_left 0 (by linarith)
 
 end Stratum.Universal.MicroglialMac1InflammasomeInvariants

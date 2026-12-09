@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of DerivedKoszulWeightNormalizationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Koszul-weight spectral normalization: Frobenius / RMS weight normalization,
+  scale invariance under positive rescaling, and bounded operator gain.
 -/
 
 namespace Stratum.Universal.DerivedKoszulWeightNormalizationInvariants
 
-open Matrix
+/-- Normalized weight vector `w_i / √(∑_j w_j² + ε)` with stabilizer `ε > 0`. -/
+noncomputable def rmsNormDenom {ι : Type*} (S : Finset ι) (w : ι → ℝ) (eps : ℝ) : ℝ :=
+  Real.sqrt (∑ i ∈ S, w i ^ 2 + eps)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem derivedkoszulweightnormalizationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
-
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem rmsNormDenom_pos {ι : Type*} (S : Finset ι) (w : ι → ℝ) {eps : ℝ} (heps : 0 < eps) :
+    0 < rmsNormDenom S w eps := by
+  unfold rmsNormDenom
+  apply Real.sqrt_pos.mpr
+  have hsum : 0 ≤ ∑ i ∈ S, w i ^ 2 := Finset.sum_nonneg (fun _ _ => sq_nonneg _)
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem normalized_sq_sum_lt_one {ι : Type*} (S : Finset ι) (w : ι → ℝ)
+    {eps : ℝ} (heps : 0 < eps) :
+    (∑ i ∈ S, (w i / rmsNormDenom S w eps) ^ 2) < 1 := by
+  set D := rmsNormDenom S w eps
+  have hD_pos : 0 < D := rmsNormDenom_pos S w heps
+  have hD_sq : D ^ 2 = ∑ i ∈ S, w i ^ 2 + eps := by
+    dsimp only [D, rmsNormDenom]
+    have hnn : 0 ≤ ∑ i ∈ S, w i ^ 2 + eps := by
+      linarith [Finset.sum_nonneg (s := S) (fun i _ => sq_nonneg (w i))]
+    exact Real.sq_sqrt hnn
+  have hsum_eq : ∑ i ∈ S, (w i / D) ^ 2 = (∑ i ∈ S, w i ^ 2) / D ^ 2 := by
+    simp_rw [div_pow, ← Finset.sum_div]
+  rw [hsum_eq, div_lt_one (sq_pos_of_pos hD_pos), hD_sq]
   linarith
+
+theorem positive_rescaling_preserves_direction {c w D : ℝ} (hc : 0 < c) (hD : 0 < D) :
+    (c * w) / (c * D) = w / D := by
+  have hc_ne : c ≠ 0 := ne_of_gt hc
+  have hD_ne : D ≠ 0 := ne_of_gt hD
+  field_simp
+
+theorem weight_decay_contracts_norm {w lam : ℝ} (hl0 : 0 ≤ lam) (hl1 : lam ≤ 1) :
+    |(1 - lam) * w| ≤ |w| := by
+  rw [abs_mul, abs_of_nonneg (sub_nonneg.mpr hl1)]
+  exact mul_le_of_le_one_left (abs_nonneg w) (by linarith)
 
 end Stratum.Universal.DerivedKoszulWeightNormalizationInvariants

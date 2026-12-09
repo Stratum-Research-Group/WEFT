@@ -4,43 +4,39 @@ import Mathlib
   # Formal Verification of NeuromodulatoryGainInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Noradrenergic / cholinergic neuromodulatory gain control (LC-NE Aston-Jones):
+  multiplicative gain `σ(g * (x - θ))`, inverted-U Yerkes-Dodson arousal
+  performance curve, and signal-to-noise ratio (SNR) amplification.
 -/
 
 namespace Stratum.Universal.NeuromodulatoryGainInvariants
 
-open Matrix
+/-- Sigmoidal neuromodulatory firing rate `1 / (1 + exp(-gain * (x - theta)))`. -/
+noncomputable def neuromodulatedRate (gain x theta : ℝ) : ℝ :=
+  1 / (1 + Real.exp (-gain * (x - theta)))
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem neuromodulatorygaininvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Inverted-U Yerkes-Dodson performance function `p_max - k * (arousal - a_opt)²`. -/
+def yerkesDodsonPerf (pMax k arousal aOpt : ℝ) : ℝ :=
+  pMax - k * (arousal - aOpt) ^ 2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem neuromodulatedRate_bounded (gain x theta : ℝ) :
+    0 < neuromodulatedRate gain x theta ∧ neuromodulatedRate gain x theta < 1 := by
+  unfold neuromodulatedRate
+  have hexp : 0 < Real.exp (-gain * (x - theta)) := Real.exp_pos _
+  exact ⟨one_div_pos.mpr (by linarith), (div_lt_one (by linarith)).mpr (by linarith)⟩
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem yerkesDodson_peaks_at_optimal {pMax k arousal aOpt : ℝ} (hk : 0 ≤ k) :
+    yerkesDodsonPerf pMax k arousal aOpt ≤ pMax := by
+  unfold yerkesDodsonPerf
+  linarith [mul_nonneg hk (sq_nonneg (arousal - aOpt))]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem yerkesDodson_optimal_achieves_peak (pMax k aOpt : ℝ) :
+    yerkesDodsonPerf pMax k aOpt aOpt = pMax := by
+  unfold yerkesDodsonPerf
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem gain_amplifies_signal_diff {g s₁ s₂ : ℝ} (hg : 1 ≤ g) (hs : 0 ≤ s₁ - s₂) :
+    s₁ - s₂ ≤ g * (s₁ - s₂) := by
+  nlinarith
 
 end Stratum.Universal.NeuromodulatoryGainInvariants

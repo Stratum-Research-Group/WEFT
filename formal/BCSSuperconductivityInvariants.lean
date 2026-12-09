@@ -4,43 +4,55 @@ import Mathlib
   # Formal Verification of BCSSuperconductivityInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  BCS quasiparticle dispersion E_k = √(ξ_k² + Δ²), spectral gap lower bound,
+  and weak-coupling superconducting gap Δ = 2 ω_D exp(-1 / (N₀ V)).
 -/
 
 namespace Stratum.Universal.BCSSuperconductivityInvariants
 
-open Matrix
+/-- BCS superconductor parameters with Debye cutoff `ω_D > 0`, DOS `N₀ > 0`,
+    and attractive pairing potential `V > 0`. -/
+structure BCSParameters where
+  omegaD : ℝ
+  dosN0 : ℝ
+  couplingV : ℝ
+  omegaD_pos : 0 < omegaD
+  dosN0_pos : 0 < dosN0
+  couplingV_pos : 0 < couplingV
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem bcssuperconductivityinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Bogoliubov quasiparticle dispersion `E_k = √(ξ² + Δ²)`. -/
+noncomputable def quasiparticleEnergy (xi delta : ℝ) : ℝ :=
+  Real.sqrt (xi ^ 2 + delta ^ 2)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Weak-coupling BCS gap `Δ = 2 * ω_D * exp(-1 / (N₀ * V))`. -/
+noncomputable def weakCouplingGap (p : BCSParameters) : ℝ :=
+  2 * p.omegaD * Real.exp (-1 / (p.dosN0 * p.couplingV))
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem quasiparticleEnergy_ge_gap (xi : ℝ) {delta : ℝ} (hd : 0 ≤ delta) :
+    delta ≤ quasiparticleEnergy xi delta := by
+  unfold quasiparticleEnergy
+  have hsq : delta ^ 2 ≤ xi ^ 2 + delta ^ 2 := le_add_of_nonneg_left (sq_nonneg xi)
+  calc delta = Real.sqrt (delta ^ 2) := (Real.sqrt_sq hd).symm
+    _ ≤ Real.sqrt (xi ^ 2 + delta ^ 2) := Real.sqrt_le_sqrt hsq
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem quasiparticleEnergy_ge_abs_xi (xi delta : ℝ) :
+    |xi| ≤ quasiparticleEnergy xi delta := by
+  unfold quasiparticleEnergy
+  have hsq : xi ^ 2 ≤ xi ^ 2 + delta ^ 2 := le_add_of_nonneg_right (sq_nonneg delta)
+  calc |xi| = Real.sqrt (xi ^ 2) := (Real.sqrt_sq_eq_abs xi).symm
+    _ ≤ Real.sqrt (xi ^ 2 + delta ^ 2) := Real.sqrt_le_sqrt hsq
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem weakCouplingGap_pos (p : BCSParameters) :
+    0 < weakCouplingGap p := by
+  unfold weakCouplingGap
+  exact mul_pos (mul_pos two_pos p.omegaD_pos) (Real.exp_pos _)
+
+theorem weakCouplingGap_lt_cutoff (p : BCSParameters) :
+    weakCouplingGap p < 2 * p.omegaD := by
+  unfold weakCouplingGap
+  have hexp_lt : Real.exp (-1 / (p.dosN0 * p.couplingV)) < 1 := by
+    rw [Real.exp_lt_one_iff]
+    exact div_neg_of_neg_of_pos (by norm_num) (mul_pos p.dosN0_pos p.couplingV_pos)
+  nlinarith [p.omegaD_pos]
 
 end Stratum.Universal.BCSSuperconductivityInvariants

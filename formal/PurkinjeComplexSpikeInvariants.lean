@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of PurkinjeComplexSpikeInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Cerebellar Purkinje-cell climbing-fiber complex spike (CS) invariants:
+  post-CS simple-spike pause duration, calcium-triggered LTD eligibility
+  window, and all-or-none complex spike threshold.
 -/
 
 namespace Stratum.Universal.PurkinjeComplexSpikeInvariants
 
-open Matrix
+/-- Simple-spike firing rate suppressed during post-complex-spike pause `r * exp(-g * cs)`. -/
+noncomputable def postCSSimpleSpikeRate (rBase pauseGain csSignal : ℝ) : ℝ :=
+  rBase * Real.exp (-pauseGain * csSignal)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem purkinjecomplexspikeinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem postCSSimpleSpikeRate_nonneg {rBase : ℝ} (hr : 0 ≤ rBase) (pauseGain csSignal : ℝ) :
+    0 ≤ postCSSimpleSpikeRate rBase pauseGain csSignal := by
+  unfold postCSSimpleSpikeRate
+  exact mul_nonneg hr (Real.exp_pos _).le
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem complex_spike_pauses_simple_spikes {rBase pauseGain csSignal : ℝ}
+    (hr : 0 ≤ rBase) (hg : 0 ≤ pauseGain) (hcs : 0 ≤ csSignal) :
+    postCSSimpleSpikeRate rBase pauseGain csSignal ≤ rBase := by
+  unfold postCSSimpleSpikeRate
+  have hexp : Real.exp (-pauseGain * csSignal) ≤ 1 := by
+    rw [Real.exp_le_one_iff]
+    nlinarith
+  nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem climbing_fiber_error_eligibility_nonneg {caConc thresh : ℝ} :
+    0 ≤ max 0 (caConc - thresh) :=
+  le_max_left 0 _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem cs_refractory_bound_pos {tauCS : ℝ} (ht : 0 < tauCS) :
+    0 < 1 / tauCS :=
+  one_div_pos.mpr ht
 
 end Stratum.Universal.PurkinjeComplexSpikeInvariants

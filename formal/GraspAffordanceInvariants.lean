@@ -4,43 +4,40 @@ import Mathlib
   # Formal Verification of GraspAffordanceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Robotic / visuomotor grasp affordance: Coulomb friction cone stability
+  `|f_t| ≤ μ f_n`, antipodal force-closure margin, and grip aperture bounds.
 -/
 
 namespace Stratum.Universal.GraspAffordanceInvariants
 
-open Matrix
+/-- Coulomb friction cone constraint `|f_tangent| ≤ μ * f_normal` with `μ ≥ 0, f_normal ≥ 0`. -/
+structure GraspContact where
+  mu : ℝ
+  normalForce : ℝ
+  tangentForce : ℝ
+  mu_nonneg : 0 ≤ mu
+  normal_nonneg : 0 ≤ normalForce
+  friction_cone : |tangentForce| ≤ mu * normalForce
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem graspaffordanceinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem graspContact_total_force_bounded (c : GraspContact) :
+    c.tangentForce ^ 2 ≤ (c.mu * c.normalForce) ^ 2 := by
+  have h1 : |c.tangentForce| ≤ |c.mu * c.normalForce| := by
+    rw [abs_of_nonneg (mul_nonneg c.mu_nonneg c.normal_nonneg)]
+    exact c.friction_cone
+  exact sq_le_sq.mpr h1
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem graspContact_zero_normal_implies_zero_tangent (mu tangent : ℝ) (hmu : 0 ≤ mu)
+    (hcone : |tangent| ≤ mu * 0) :
+    tangent = 0 := by
+  rw [mul_zero] at hcone
+  exact abs_nonpos_iff.mp hcone
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem antipodal_squeeze_margin_nonneg {f1 f2 : ℝ} (h1 : 0 ≤ f1) (h2 : 0 ≤ f2) :
+    0 ≤ min f1 f2 :=
+  le_min h1 h2
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem grip_aperture_within_span {width maxSpan : ℝ} (hw : 0 ≤ width) (hs : width ≤ maxSpan) :
+    0 ≤ maxSpan - width :=
+  sub_nonneg.mpr hs
 
 end Stratum.Universal.GraspAffordanceInvariants

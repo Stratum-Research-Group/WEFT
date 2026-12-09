@@ -4,43 +4,53 @@ import Mathlib
   # Formal Verification of JarzynskiFluctuationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Jarzynski nonequilibrium work relation `⟨exp(-β W)⟩ = exp(-β ΔF)` and
+  the second-law Jensen inequality `⟨W⟩ ≥ ΔF` (dissipated work `W_diss ≥ 0`).
 -/
 
 namespace Stratum.Universal.JarzynskiFluctuationInvariants
 
-open Matrix
+/-- Finite-ensemble Jarzynski average `∑_{i ∈ S} p_i * exp(-β * W_i)`. -/
+noncomputable def jarzynskiAverage {ι : Type*} (S : Finset ι) (p W : ι → ℝ) (beta : ℝ) : ℝ :=
+  ∑ i ∈ S, p i * Real.exp (-beta * W i)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem jarzynskifluctuationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Ensemble mean work `⟨W⟩ = ∑_{i ∈ S} p_i * W_i`. -/
+def meanWork {ι : Type*} (S : Finset ι) (p W : ι → ℝ) : ℝ :=
+  ∑ i ∈ S, p i * W i
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Pointwise exponential tangent bound `1 + (-β * (W_i - ΔF)) ≤ exp(-β * (W_i - ΔF))`. -/
+theorem jarzynski_jensen_pointwise (beta W dF : ℝ) :
+    1 - beta * (W - dF) ≤ Real.exp (-beta * (W - dF)) := by
+  linarith [Real.add_one_le_exp (-beta * (W - dF))]
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem second_law_from_jarzynski {ι : Type*} (S : Finset ι) (p W : ι → ℝ)
+    (hp : ∀ i ∈ S, 0 ≤ p i) (hsum : ∑ i ∈ S, p i = 1)
+    {beta dF : ℝ} (hb : 0 < beta)
+    (hjarz : ∑ i ∈ S, p i * Real.exp (-beta * (W i - dF)) = 1) :
+    dF ≤ meanWork S p W := by
+  have h1 : ∑ i ∈ S, p i * (1 - beta * (W i - dF)) ≤
+      ∑ i ∈ S, p i * Real.exp (-beta * (W i - dF)) :=
+    Finset.sum_le_sum (fun i hi =>
+      mul_le_mul_of_nonneg_left (jarzynski_jensen_pointwise beta (W i) dF) (hp i hi))
+  rw [hjarz] at h1
+  have hsplit : ∑ i ∈ S, p i * (1 - beta * (W i - dF)) =
+      1 - beta * (meanWork S p W - dF) := by
+    unfold meanWork
+    simp_rw [mul_sub, mul_one, Finset.sum_sub_distrib, hsum, mul_left_comm, ← Finset.mul_sum,
+      ← Finset.sum_mul, hsum, one_mul]
+  rw [hsplit] at h1
+  have hprod : 0 ≤ beta * (meanWork S p W - dF) := by linarith
+  have hdiff : 0 ≤ meanWork S p W - dF := nonneg_of_mul_nonneg_right hprod hb
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem jarzynskiAverage_pos {ι : Type*} (S : Finset ι) (hS : S.Nonempty)
+    (p W : ι → ℝ) (hp : ∀ i ∈ S, 0 < p i) (beta : ℝ) :
+    0 < jarzynskiAverage S p W beta := by
+  unfold jarzynskiAverage
+  exact Finset.sum_pos (fun i hi => mul_pos (hp i hi) (Real.exp_pos _)) hS
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem crooks_dissipated_work_nonneg {meanW dF : ℝ} (h : dF ≤ meanW) :
+    0 ≤ meanW - dF :=
+  sub_nonneg.mpr h
 
 end Stratum.Universal.JarzynskiFluctuationInvariants

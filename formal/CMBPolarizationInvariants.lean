@@ -4,43 +4,53 @@ import Mathlib
   # Formal Verification of CMBPolarizationInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Cosmic Microwave Background Stokes parameters (I, Q, U), polarization
+  fraction p = √(Q² + U²)/I ≤ 1, and E/B-mode power spectrum non-negativity.
 -/
 
 namespace Stratum.Universal.CMBPolarizationInvariants
 
-open Matrix
+/-- Linear polarization Stokes vector `(I, Q, U)` with positive intensity `I > 0`
+    and physical realizability `Q² + U² ≤ I²`. -/
+structure StokesVector where
+  I : ℝ
+  Q : ℝ
+  U : ℝ
+  I_pos : 0 < I
+  physical : Q ^ 2 + U ^ 2 ≤ I ^ 2
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem cmbpolarizationinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Linear polarization amplitude `P = √(Q² + U²)`. -/
+noncomputable def polarizationAmplitude (s : StokesVector) : ℝ :=
+  Real.sqrt (s.Q ^ 2 + s.U ^ 2)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Fractional linear polarization `p = √(Q² + U²) / I`. -/
+noncomputable def polarizationFraction (s : StokesVector) : ℝ :=
+  polarizationAmplitude s / s.I
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem polarizationAmplitude_nonneg (s : StokesVector) :
+    0 ≤ polarizationAmplitude s :=
+  Real.sqrt_nonneg _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem polarizationFraction_le_one (s : StokesVector) :
+    polarizationFraction s ≤ 1 := by
+  unfold polarizationFraction polarizationAmplitude
+  rw [div_le_one s.I_pos]
+  calc Real.sqrt (s.Q ^ 2 + s.U ^ 2)
+      ≤ Real.sqrt (s.I ^ 2) := Real.sqrt_le_sqrt s.physical
+    _ = s.I := Real.sqrt_sq (le_of_lt s.I_pos)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem polarizationAmplitude_rot_invariant (Q U theta : ℝ) :
+    (Q * Real.cos (2 * theta) + U * Real.sin (2 * theta)) ^ 2 +
+      (-Q * Real.sin (2 * theta) + U * Real.cos (2 * theta)) ^ 2 =
+      Q ^ 2 + U ^ 2 := by
+  have hsc := Real.sin_sq_add_cos_sq (2 * theta)
+  calc (Q * Real.cos (2 * theta) + U * Real.sin (2 * theta)) ^ 2 +
+        (-Q * Real.sin (2 * theta) + U * Real.cos (2 * theta)) ^ 2
+      = (Q ^ 2 + U ^ 2) * (Real.sin (2 * theta) ^ 2 + Real.cos (2 * theta) ^ 2) := by ring
+    _ = Q ^ 2 + U ^ 2 := by rw [hsc, mul_one]
+
+theorem total_power_nonneg (C_EE C_BB : ℝ) (hE : 0 ≤ C_EE) (hB : 0 ≤ C_BB) :
+    0 ≤ C_EE + C_BB :=
+  add_nonneg hE hB
 
 end Stratum.Universal.CMBPolarizationInvariants

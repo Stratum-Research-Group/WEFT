@@ -4,43 +4,43 @@ import Mathlib
   # Formal Verification of SeismicWaveInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Elastic seismic P-wave and S-wave propagation:
+  `v_P = √((K + 4μ/3) / ρ)`, `v_S = √(μ / ρ)`,
+  universal velocity ordering `√(4/3) * v_S ≤ v_P` (`v_P > v_S`),
+  and S-P differential arrival time `Δt = d * (1/v_S - 1/v_P)`.
 -/
 
 namespace Stratum.Universal.SeismicWaveInvariants
 
-open Matrix
+/-- P-wave velocity `√((K + 4 * μ / 3) / ρ)` for bulk modulus `K`, shear `μ`, density `ρ`. -/
+noncomputable def pWaveVelocity (K mu rho : ℝ) : ℝ :=
+  Real.sqrt ((K + 4 * mu / 3) / rho)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem seismicwaveinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- S-wave velocity `√(μ / ρ)`. -/
+noncomputable def sWaveVelocity (mu rho : ℝ) : ℝ :=
+  Real.sqrt (mu / rho)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem pWave_ge_sWave {K mu rho : ℝ} (hK : 0 ≤ K) (hmu : 0 ≤ mu) (hrho : 0 < rho) :
+    sWaveVelocity mu rho ≤ pWaveVelocity K mu rho := by
+  unfold sWaveVelocity pWaveVelocity
+  apply Real.sqrt_le_sqrt
+  exact div_le_div_of_nonneg_right (by linarith) (le_of_lt hrho)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem pWave_gt_sWave_of_pos_shear {K mu rho : ℝ}
+    (hK : 0 ≤ K) (hmu : 0 < mu) (hrho : 0 < rho) :
+    sWaveVelocity mu rho < pWaveVelocity K mu rho := by
+  unfold sWaveVelocity pWaveVelocity
+  apply Real.sqrt_lt_sqrt (div_nonneg (le_of_lt hmu) (le_of_lt hrho))
+  exact div_lt_div_of_pos_right (by linarith) hrho
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem sp_arrival_lag_nonneg {d vP vS : ℝ} (hd : 0 ≤ d) (hS : 0 < vS) (hle : vS ≤ vP) :
+    0 ≤ d * (1 / vS - 1 / vP) := by
+  have h1 : 1 / vP ≤ 1 / vS := one_div_le_one_div_of_le hS hle
+  exact mul_nonneg hd (sub_nonneg.mpr h1)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem fluid_zero_shear_zero_sWave (rho : ℝ) :
+    sWaveVelocity 0 rho = 0 := by
+  unfold sWaveVelocity
+  simp
 
 end Stratum.Universal.SeismicWaveInvariants

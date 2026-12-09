@@ -4,43 +4,52 @@ import Mathlib
   # Formal Verification of EssentialTremorInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Olivo-cerebellar essential tremor oscillation model (4–12 Hz):
+  inferior olive gap-junction coupling gain, VIM-thalamus DBS attenuation,
+  and tremor amplitude suppression bounds.
 -/
 
 namespace Stratum.Universal.EssentialTremorInvariants
 
-open Matrix
+/-- Tremor oscillation loop with intrinsic olivary drive `A₀ ≥ 0`,
+    gap-junction synchrony `g ∈ [0, 1]`, and DBS attenuation `α ∈ [0, 1]`. -/
+structure TremorCircuit where
+  intrinsicDrive : ℝ
+  gapCoupling : ℝ
+  dbsAttenuation : ℝ
+  drive_nonneg : 0 ≤ intrinsicDrive
+  gap_nonneg : 0 ≤ gapCoupling
+  gap_le_one : gapCoupling ≤ 1
+  dbs_nonneg : 0 ≤ dbsAttenuation
+  dbs_le_one : dbsAttenuation ≤ 1
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem essentialtremorinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Residual tremor amplitude `(1 - α) * g * A₀`. -/
+def residualTremor (c : TremorCircuit) : ℝ :=
+  (1 - c.dbsAttenuation) * c.gapCoupling * c.intrinsicDrive
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem residualTremor_nonneg (c : TremorCircuit) :
+    0 ≤ residualTremor c := by
+  unfold residualTremor
+  exact mul_nonneg (mul_nonneg (sub_nonneg.mpr c.dbs_le_one) c.gap_nonneg) c.drive_nonneg
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem residualTremor_le_intrinsic (c : TremorCircuit) :
+    residualTremor c ≤ c.intrinsicDrive := by
+  unfold residualTremor
+  have h1 : (1 - c.dbsAttenuation) * c.gapCoupling ≤ 1 := by
+    have hsub : 1 - c.dbsAttenuation ≤ 1 := by linarith [c.dbs_nonneg]
+    exact mul_le_one₀ hsub c.gap_nonneg c.gap_le_one
+  calc (1 - c.dbsAttenuation) * c.gapCoupling * c.intrinsicDrive
+      ≤ 1 * c.intrinsicDrive := mul_le_mul_of_nonneg_right h1 c.drive_nonneg
+    _ = c.intrinsicDrive := one_mul _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem full_dbs_suppresses_tremor (drive gap : ℝ) (hd : 0 ≤ drive) (hg0 : 0 ≤ gap) (hg1 : gap ≤ 1) :
+    residualTremor ⟨drive, gap, 1, hd, hg0, hg1, zero_le_one, le_rfl⟩ = 0 := by
+  unfold residualTremor
+  dsimp only
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem tremor_frequency_band_positive {f : ℝ} (hf : 4 ≤ f ∧ f ≤ 12) :
+    0 < f := by
+  linarith [hf.1]
 
 end Stratum.Universal.EssentialTremorInvariants

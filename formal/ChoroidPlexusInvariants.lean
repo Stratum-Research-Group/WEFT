@@ -4,43 +4,57 @@ import Mathlib
   # Formal Verification of ChoroidPlexusInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Choroid plexus cerebrospinal fluid (CSF) secretion dynamics,
+  aquaporin-1 osmotic transport, and intracranial CSF volume balance.
 -/
 
 namespace Stratum.Universal.ChoroidPlexusInvariants
 
-open Matrix
+/-- Choroid plexus CSF secretion and arachnoid reabsorption state. -/
+structure CSFCompartment where
+  secretionRate : ℝ
+  reabsorptionConductance : ℝ
+  intracranialPressure : ℝ
+  venousSinusPressure : ℝ
+  sec_nonneg : 0 ≤ secretionRate
+  cond_pos : 0 < reabsorptionConductance
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem choroidplexusinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Net CSF volume rate `dV/dt = Q_sec - C_out * (P_icp - P_vs)`. -/
+def netCSFRate (c : CSFCompartment) : ℝ :=
+  c.secretionRate - c.reabsorptionConductance * (c.intracranialPressure - c.venousSinusPressure)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Davson steady-state intracranial pressure `P_eq = P_vs + Q_sec / C_out`. -/
+noncomputable def davsonEquilibriumPressure (c : CSFCompartment) : ℝ :=
+  c.venousSinusPressure + c.secretionRate / c.reabsorptionConductance
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem davsonEquilibrium_zero_net_rate (c : CSFCompartment) :
+    netCSFRate ⟨c.secretionRate, c.reabsorptionConductance,
+      davsonEquilibriumPressure c, c.venousSinusPressure, c.sec_nonneg, c.cond_pos⟩ = 0 := by
+  unfold netCSFRate davsonEquilibriumPressure
+  dsimp only
+  have hc : c.reabsorptionConductance ≠ 0 := ne_of_gt c.cond_pos
+  field_simp
+  ring
+
+theorem davsonEquilibrium_ge_venous (c : CSFCompartment) :
+    c.venousSinusPressure ≤ davsonEquilibriumPressure c := by
+  unfold davsonEquilibriumPressure
+  exact le_add_of_nonneg_right (div_nonneg c.sec_nonneg (le_of_lt c.cond_pos))
+
+theorem netCSFRate_monotone_secretion {q₁ q₂ cond pICP pVS : ℝ}
+    (hq : q₁ ≤ q₂) (h1 : 0 ≤ q₁) (h2 : 0 ≤ q₂) (hc : 0 < cond) :
+    netCSFRate ⟨q₁, cond, pICP, pVS, h1, hc⟩ ≤
+      netCSFRate ⟨q₂, cond, pICP, pVS, h2, hc⟩ := by
+  unfold netCSFRate
+  dsimp only
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem netCSFRate_antitone_icp (q cond p₁ p₂ pVS : ℝ)
+    (hq : 0 ≤ q) (hc : 0 < cond) (hp : p₁ ≤ p₂) :
+    netCSFRate ⟨q, cond, p₂, pVS, hq, hc⟩ ≤
+      netCSFRate ⟨q, cond, p₁, pVS, hq, hc⟩ := by
+  unfold netCSFRate
+  dsimp only
+  nlinarith
 
 end Stratum.Universal.ChoroidPlexusInvariants

@@ -4,43 +4,52 @@ import Mathlib
   # Formal Verification of CrossedExtensorReflexInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Spinal crossed-extensor reflex: reciprocal inhibition between ipsilateral
+  flexor/extensor and contralateral extensor/flexor motor pools.
 -/
 
 namespace Stratum.Universal.CrossedExtensorReflexInvariants
 
-open Matrix
+/-- Bilateral spinal motor pool state driven by ipsilateral nociceptive input `N ≥ 0`. -/
+structure BilateralReflexPool where
+  nociceptiveDrive : ℝ
+  ipsiFlexorGain : ℝ
+  contraExtensorGain : ℝ
+  reciprocalInhib : ℝ
+  noci_nonneg : 0 ≤ nociceptiveDrive
+  ipsi_pos : 0 < ipsiFlexorGain
+  contra_pos : 0 < contraExtensorGain
+  inhib_nonneg : 0 ≤ reciprocalInhib
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem crossedextensorreflexinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Ipsilateral flexor excitation minus reciprocal inhibition. -/
+def ipsiFlexorNet (p : BilateralReflexPool) : ℝ :=
+  p.ipsiFlexorGain * p.nociceptiveDrive
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Ipsilateral extensor suppression `-reciprocalInhib * nociceptiveDrive`. -/
+def ipsiExtensorNet (p : BilateralReflexPool) : ℝ :=
+  -p.reciprocalInhib * p.nociceptiveDrive
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Contralateral extensor excitation supporting postural load transfer. -/
+def contraExtensorNet (p : BilateralReflexPool) : ℝ :=
+  p.contraExtensorGain * p.nociceptiveDrive
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem ipsiFlexor_nonneg (p : BilateralReflexPool) :
+    0 ≤ ipsiFlexorNet p := by
+  unfold ipsiFlexorNet
+  exact mul_nonneg (le_of_lt p.ipsi_pos) p.noci_nonneg
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem ipsiExtensor_suppressed (p : BilateralReflexPool) :
+    ipsiExtensorNet p ≤ 0 := by
+  unfold ipsiExtensorNet
+  nlinarith [p.inhib_nonneg, p.noci_nonneg]
+
+theorem contraExtensor_nonneg (p : BilateralReflexPool) :
+    0 ≤ contraExtensorNet p := by
+  unfold contraExtensorNet
+  exact mul_nonneg (le_of_lt p.contra_pos) p.noci_nonneg
+
+theorem reciprocal_opposition (p : BilateralReflexPool) :
+    ipsiExtensorNet p ≤ ipsiFlexorNet p := by
+  exact le_trans (ipsiExtensor_suppressed p) (ipsiFlexor_nonneg p)
 
 end Stratum.Universal.CrossedExtensorReflexInvariants

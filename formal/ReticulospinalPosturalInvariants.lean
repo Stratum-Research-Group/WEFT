@@ -4,43 +4,40 @@ import Mathlib
   # Formal Verification of ReticulospinalPosturalInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Pontomedullary reticulospinal postural tone & bilateral axial stabilization:
+  extensor-bias postural stiffness `k_post > 0`, restoring torque
+  `-k_post * θ - c_damp * θ̇`, and Lyapunov energy dissipation.
 -/
 
 namespace Stratum.Universal.ReticulospinalPosturalInvariants
 
-open Matrix
+/-- Postural spring-damper restoring torque `-k * θ - c * ω`. -/
+def posturalRestoringTorque (kStiff cDamp theta omega : ℝ) : ℝ :=
+  -kStiff * theta - cDamp * omega
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem reticulospinalposturalinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Postural Lyapunov mechanical energy `(1/2) * k * θ² + (1/2) * m * ω²`. -/
+noncomputable def posturalEnergy (kStiff mass theta omega : ℝ) : ℝ :=
+  (1 / 2) * kStiff * theta ^ 2 + (1 / 2) * mass * omega ^ 2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem posturalEnergy_nonneg {kStiff mass : ℝ} (hk : 0 ≤ kStiff) (hm : 0 ≤ mass)
+    (theta omega : ℝ) :
+    0 ≤ posturalEnergy kStiff mass theta omega := by
+  unfold posturalEnergy
+  positivity
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem upright_equilibrium_zero_energy (kStiff mass : ℝ) :
+    posturalEnergy kStiff mass 0 0 = 0 := by
+  unfold posturalEnergy
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem positive_lean_produces_restoring_torque {kStiff theta : ℝ}
+    (hk : 0 < kStiff) (ht : 0 < theta) :
+    posturalRestoringTorque kStiff 0 theta 0 < 0 := by
+  unfold posturalRestoringTorque
+  nlinarith
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem damping_dissipates_energy {cDamp omega : ℝ} (hc : 0 ≤ cDamp) :
+    -cDamp * omega ^ 2 ≤ 0 := by
+  nlinarith [sq_nonneg omega]
 
 end Stratum.Universal.ReticulospinalPosturalInvariants

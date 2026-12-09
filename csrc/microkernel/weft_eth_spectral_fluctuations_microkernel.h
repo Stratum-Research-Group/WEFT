@@ -19,12 +19,17 @@ namespace weft {
 namespace microkernel {
 
 /**
- * AVX-512 Vectorized ETH Spectral Fluctuations Microkernel [58]
+ * AVX-512 Vectorized Eigenstate Thermalization Hypothesis (ETH) Spectral Fluctuations Microkernel [58]
+ *
+ * Note: "ETH" throughout this microkernel and `Weft.ETH` refers strictly to the
+ * quantum statistical mechanics Eigenstate Thermalization Hypothesis, not the
+ * complexity-theoretic Exponential Time Hypothesis (falsified in
+ * `0.LeanMathlibs_proofed/openai-math/378_The_Exponential_Time_Hypothesis_is_False`).
  *
  * Evaluates the microcanonical deviation and exponential variance bound:
  *   delta_A = |A_alpha - A_micro|
  *   bound   = C * exp(-S / 2)
- *   ratio   = delta_A / max(1e-9, bound) <= 1.0 (ETH satisfied)
+ *   ratio   = delta_A / max(1e-9, bound) <= 1.0 (Eigenstate Thermalization Hypothesis satisfied)
  *
  * @param eigen_arr    Array of eigenstate expectation values A_alpha
  * @param micro_arr    Array of microcanonical predictions A_micro

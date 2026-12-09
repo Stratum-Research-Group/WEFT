@@ -4,43 +4,40 @@ import Mathlib
   # Formal Verification of GrossPitaevskiiSolitonInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Gross-Pitaevskii Bose-Einstein condensate (BEC) solitons:
+  nonlinear interaction energy `(g / 2) * |ψ|⁴`, healing length `ξ = 1 / √(2 m g n)`,
+  and dark-soliton density notch `n(x) = n₀ * (v²/c² + (1 - v²/c²) tanh²(x/ξ))`.
 -/
 
 namespace Stratum.Universal.GrossPitaevskiiSolitonInvariants
 
-open Matrix
+/-- Healing length `ξ = 1 / √(8 * π * a_s * n)` (parameterized by `k = 2 m g n > 0`). -/
+noncomputable def healingLength (k : ℝ) : ℝ :=
+  1 / Real.sqrt k
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem grosspitaevskiisolitoninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Dark soliton density profile `n₀ * (r + (1 - r) * tanh(x) ^ 2)` where `r = (v/c)² ∈ [0, 1]`. -/
+noncomputable def darkSolitonDensity (n0 r x : ℝ) : ℝ :=
+  n0 * (r + (1 - r) * (Real.tanh x) ^ 2)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem healingLength_pos {k : ℝ} (hk : 0 < k) :
+    0 < healingLength k := by
+  unfold healingLength
+  exact one_div_pos.mpr (Real.sqrt_pos.mpr hk)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem darkSolitonDensity_nonneg {n0 r : ℝ} (hn : 0 ≤ n0) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) (x : ℝ) :
+    0 ≤ darkSolitonDensity n0 r x := by
+  unfold darkSolitonDensity
+  have h1r : 0 ≤ 1 - r := sub_nonneg.mpr hr1
+  have ht : 0 ≤ (Real.tanh x) ^ 2 := sq_nonneg _
+  exact mul_nonneg hn (by nlinarith)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem black_soliton_zero_center_density (n0 : ℝ) :
+    darkSolitonDensity n0 0 0 = 0 := by
+  unfold darkSolitonDensity
+  simp
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem gp_interaction_energy_nonneg {g psiSq : ℝ} (hg : 0 ≤ g) :
+    0 ≤ (g / 2) * psiSq ^ 2 := by
+  positivity
 
 end Stratum.Universal.GrossPitaevskiiSolitonInvariants

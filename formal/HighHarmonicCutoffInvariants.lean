@@ -4,43 +4,38 @@ import Mathlib
   # Formal Verification of HighHarmonicCutoffInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  High-harmonic generation (HHG) three-step model:
+  ponderomotive energy `U_p = E₀² / (4 ω²)`, Lewenstein cutoff law
+  `ℏ ω_max = I_p + 3.17 * U_p`, and quadratic laser-intensity scaling.
 -/
 
 namespace Stratum.Universal.HighHarmonicCutoffInvariants
 
-open Matrix
+/-- Ponderomotive quiver energy `U_p = E₀² / (4 * ω²)`. -/
+noncomputable def ponderomotiveEnergy (E0 omega : ℝ) : ℝ :=
+  E0 ^ 2 / (4 * omega ^ 2)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem highharmoniccutoffinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- High-harmonic cutoff photon energy `E_max = I_p + (317 / 100) * U_p`. -/
+noncomputable def hhgCutoffEnergy (Ip Up : ℝ) : ℝ :=
+  Ip + (317 / 100 : ℝ) * Up
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem ponderomotiveEnergy_nonneg (E0 omega : ℝ) :
+    0 ≤ ponderomotiveEnergy E0 omega := by
+  unfold ponderomotiveEnergy
+  positivity
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem hhgCutoffEnergy_gt_ionization {Ip Up : ℝ} (hIp : 0 < Ip) (hUp : 0 < Up) :
+    Ip < hhgCutoffEnergy Ip Up := by
+  unfold hhgCutoffEnergy
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem ponderomotiveEnergy_quad_field {c E0 omega : ℝ} :
+    ponderomotiveEnergy (c * E0) omega = c ^ 2 * ponderomotiveEnergy E0 omega := by
+  unfold ponderomotiveEnergy
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem cutoff_harmonic_order_pos {Emax omega : ℝ} (hE : 0 < Emax) (ho : 0 < omega) :
+    0 < Emax / omega :=
+  div_pos hE ho
 
 end Stratum.Universal.HighHarmonicCutoffInvariants

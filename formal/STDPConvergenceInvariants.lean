@@ -4,43 +4,41 @@ import Mathlib
   # Formal Verification of STDPConvergenceInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Spike-Timing-Dependent Plasticity (STDP) asymmetric exponential window:
+  LTP (`Δt > 0`: `A_+ exp(-Δt / τ_+)`), LTD (`Δt < 0`: `-A_- exp(Δt / τ_-)`),
+  and soft-bounded synaptic weight homeostasis `w ∈ [0, w_max]`.
 -/
 
 namespace Stratum.Universal.STDPConvergenceInvariants
 
-open Matrix
+/-- Asymmetric STDP exponential plasticity kernel `Δw(Δt)`. -/
+noncomputable def stdpWindow (aPlus aMinus tauPlus tauMinus dt : ℝ) : ℝ :=
+  if 0 < dt then aPlus * Real.exp (-dt / tauPlus)
+  else if dt < 0 then -aMinus * Real.exp (dt / tauMinus)
+  else 0
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem stdpconvergenceinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem stdp_causal_ltp_pos {aPlus aMinus tauPlus tauMinus dt : ℝ}
+    (ha : 0 < aPlus) (hdt : 0 < dt) :
+    0 < stdpWindow aPlus aMinus tauPlus tauMinus dt := by
+  unfold stdpWindow
+  rw [if_pos hdt]
+  exact mul_pos ha (Real.exp_pos _)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem stdp_anticausal_ltd_neg {aPlus aMinus tauPlus tauMinus dt : ℝ}
+    (ha : 0 < aMinus) (hdt : dt < 0) :
+    stdpWindow aPlus aMinus tauPlus tauMinus dt < 0 := by
+  unfold stdpWindow
+  rw [if_neg (not_lt.mpr (le_of_lt hdt)), if_pos hdt]
+  have hexp : 0 < Real.exp (dt / tauMinus) := Real.exp_pos _
+  nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem stdp_simultaneous_zero (aPlus aMinus tauPlus tauMinus : ℝ) :
+    stdpWindow aPlus aMinus tauPlus tauMinus 0 = 0 := by
+  unfold stdpWindow
+  simp
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem soft_bound_weight_clipped (w wMax : ℝ) (hmax : 0 ≤ wMax) :
+    0 ≤ max 0 (min wMax w) ∧ max 0 (min wMax w) ≤ wMax :=
+  ⟨le_max_left 0 _, max_le hmax (min_le_left _ _)⟩
 
 end Stratum.Universal.STDPConvergenceInvariants

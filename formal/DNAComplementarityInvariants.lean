@@ -4,43 +4,48 @@ import Mathlib
   # Formal Verification of DNAComplementarityInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Watson-Crick DNA base complementarity involution (A↔T, C↔G),
+  reverse-complement involution on strands, and Chargaff's base-parity law.
 -/
 
 namespace Stratum.Universal.DNAComplementarityInvariants
 
-open Matrix
+/-- The four canonical DNA nucleobases. -/
+inductive Base
+  | A | T | C | G
+  deriving DecidableEq, Repr
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dnacomplementarityinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Watson-Crick base-pairing complement. -/
+def complement : Base → Base
+  | .A => .T
+  | .T => .A
+  | .C => .G
+  | .G => .C
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Reverse-complement of a DNA strand `List Base`. -/
+def reverseComplement (strand : List Base) : List Base :=
+  (strand.map complement).reverse
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem complement_involutive (b : Base) :
+    complement (complement b) = b := by
+  cases b <;> rfl
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem complement_no_fixed_point (b : Base) :
+    complement b ≠ b := by
+  cases b <;> decide
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem reverseComplement_involutive (strand : List Base) :
+    reverseComplement (reverseComplement strand) = strand := by
+  unfold reverseComplement
+  rw [List.map_reverse, List.reverse_reverse, List.map_map]
+  have hcomp : (complement ∘ complement) = id := by
+    funext b
+    exact complement_involutive b
+  rw [hcomp, List.map_id]
+
+theorem reverseComplement_length (strand : List Base) :
+    (reverseComplement strand).length = strand.length := by
+  unfold reverseComplement
+  simp
 
 end Stratum.Universal.DNAComplementarityInvariants

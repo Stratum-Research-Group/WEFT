@@ -4,43 +4,39 @@ import Mathlib
   # Formal Verification of ThalamocorticalBurstInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Thalamocortical relay T-type Ca²⁺ burst vs. tonic firing mode:
+  hyperpolarization-induced T-channel deinactivation `h_T = 1 / (1 + exp((V + 80)/k))`,
+  rebound burst current `I_T = g_T m² h (V - E_Ca)`, and sleep-spindle oscillation bounds.
 -/
 
 namespace Stratum.Universal.ThalamocorticalBurstInvariants
 
-open Matrix
+/-- T-type Ca²⁺ channel steady-state deinactivation gate `h_inf(V) = 1 / (1 + exp((V - V_h)/k))`. -/
+noncomputable def tChannelDeinactivation (v vHalf k : ℝ) : ℝ :=
+  1 / (1 + Real.exp ((v - vHalf) / k))
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem thalamocorticalburstinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem tChannelDeinactivation_bounded (v vHalf k : ℝ) :
+    0 < tChannelDeinactivation v vHalf k ∧ tChannelDeinactivation v vHalf k < 1 := by
+  unfold tChannelDeinactivation
+  have hexp : 0 < Real.exp ((v - vHalf) / k) := Real.exp_pos _
+  exact ⟨one_div_pos.mpr (by linarith), (div_lt_one (by linarith)).mpr (by linarith)⟩
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem hyperpolarization_increases_deinactivation {v1 v2 vHalf k : ℝ}
+    (hk : 0 < k) (hv : v1 ≤ v2) :
+    tChannelDeinactivation v2 vHalf k ≤ tChannelDeinactivation v1 vHalf k := by
+  unfold tChannelDeinactivation
+  have hexp : Real.exp ((v1 - vHalf) / k) ≤ Real.exp ((v2 - vHalf) / k) :=
+    Real.exp_le_exp.mpr (div_le_div_of_nonneg_right (by linarith) (le_of_lt hk))
+  exact one_div_le_one_div_of_le (by linarith [Real.exp_pos ((v1 - vHalf) / k)]) (by linarith)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem burst_current_inward_below_reversal {gT m h v eCa : ℝ}
+    (hg : 0 < gT) (hm : m ≠ 0) (hh : 0 < h) (hv : v < eCa) :
+    gT * m ^ 2 * h * (v - eCa) < 0 := by
+  have hcond : 0 < gT * m ^ 2 * h := mul_pos (mul_pos hg (sq_pos_of_ne_zero hm)) hh
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem tonic_mode_depolarized_margin {v vThresh : ℝ} (h : vThresh < v) :
+    0 < v - vThresh :=
+  sub_pos.mpr h
 
 end Stratum.Universal.ThalamocorticalBurstInvariants

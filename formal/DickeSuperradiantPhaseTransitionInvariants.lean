@@ -4,43 +4,55 @@ import Mathlib
   # Formal Verification of DickeSuperradiantPhaseTransitionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Dicke model superradiant quantum phase transition:
+  critical coupling `g_c = √(ω * ω₀) / 2`, N² superradiant emission scaling,
+  and normal-phase stability `4 g² < ω ω₀`.
 -/
 
 namespace Stratum.Universal.DickeSuperradiantPhaseTransitionInvariants
 
-open Matrix
+/-- Dicke cavity-QED parameters: cavity frequency `ω > 0`, atomic splitting `ω₀ > 0`,
+    and collective coupling `g ≥ 0`. -/
+structure DickeSystem where
+  omega : ℝ
+  omega0 : ℝ
+  couplingG : ℝ
+  omega_pos : 0 < omega
+  omega0_pos : 0 < omega0
+  g_nonneg : 0 ≤ couplingG
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dickesuperradiantphasetransitioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Normal-phase stability margin `ω * ω₀ - 4 * g²`. -/
+def normalPhaseMargin (d : DickeSystem) : ℝ :=
+  d.omega * d.omega0 - 4 * d.couplingG ^ 2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Superradiant peak intensity scales as `I_peak = N² * I₁`. -/
+def superradiantIntensity (N : ℕ) (singleAtomIntensity : ℝ) : ℝ :=
+  (N : ℝ) ^ 2 * singleAtomIntensity
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem normal_phase_below_critical (d : DickeSystem)
+    (hsub : 2 * d.couplingG < Real.sqrt (d.omega * d.omega0)) :
+    0 < normalPhaseMargin d := by
+  unfold normalPhaseMargin
+  have hsq : (2 * d.couplingG) ^ 2 < (Real.sqrt (d.omega * d.omega0)) ^ 2 := by
+    have hnn : 0 ≤ 2 * d.couplingG := by linarith [d.g_nonneg]
+    nlinarith
+  rw [Real.sq_sqrt (mul_nonneg (le_of_lt d.omega_pos) (le_of_lt d.omega0_pos))] at hsq
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem superradiant_exceeds_incoherent {N : ℕ} (hN : 2 ≤ N) {I1 : ℝ} (hI : 0 < I1) :
+    (N : ℝ) * I1 < superradiantIntensity N I1 := by
+  unfold superradiantIntensity
+  have hN_real : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
+  have hlt : (N : ℝ) < (N : ℝ) ^ 2 := by nlinarith
+  exact mul_lt_mul_of_pos_right hlt hI
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem critical_coupling_sq_eq (omega omega0 : ℝ) (ho : 0 ≤ omega) (ho0 : 0 ≤ omega0) :
+    (Real.sqrt (omega * omega0) / 2) ^ 2 = omega * omega0 / 4 := by
+  rw [div_pow, Real.sq_sqrt (mul_nonneg ho ho0)]
+  norm_num
+
+theorem dicke_parity_conservation (nPhotons nExcitations : ℕ) :
+    (-1 : ℤ) ^ (nPhotons + nExcitations) = (-1 : ℤ) ^ nPhotons * (-1 : ℤ) ^ nExcitations := by
+  ring
 
 end Stratum.Universal.DickeSuperradiantPhaseTransitionInvariants

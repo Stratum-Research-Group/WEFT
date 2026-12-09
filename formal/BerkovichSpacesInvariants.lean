@@ -4,43 +4,53 @@ import Mathlib
   # Formal Verification of BerkovichSpacesInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Non-archimedean multiplicative seminorms on Banach rings, the strong
+  triangle (ultrametric) inequality, and Gauss norm bounds on Tate algebras.
 -/
 
 namespace Stratum.Universal.BerkovichSpacesInvariants
 
-open Matrix
+/-- A non-archimedean multiplicative seminorm on a ring `A` (a point in `M(A)`). -/
+structure BerkovichPoint (A : Type*) [Ring A] where
+  val : A → ℝ
+  nonneg : ∀ x, 0 ≤ val x
+  map_zero : val 0 = 0
+  map_one : val 1 = 1
+  ultrametric : ∀ x y, val (x + y) ≤ max (val x) (val y)
+  submultiplicative : ∀ x y, val (x * y) ≤ val x * val y
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem berkovichspacesinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem berkovich_triangle {A : Type*} [Ring A] (pt : BerkovichPoint A) (x y : A) :
+    pt.val (x + y) ≤ pt.val x + pt.val y := by
+  have hx := pt.nonneg x
+  have hy := pt.nonneg y
+  have hu := pt.ultrametric x y
+  exact le_trans hu (max_le (le_add_of_nonneg_right hy) (le_add_of_nonneg_left hx))
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem berkovich_pow_le {A : Type*} [Ring A] (pt : BerkovichPoint A) (x : A) :
+    ∀ n : ℕ, pt.val (x ^ n) ≤ (pt.val x) ^ n
+  | 0 => by simp [pt.map_one]
+  | n + 1 => by
+    rw [pow_succ, pow_succ]
+    calc pt.val (x ^ n * x)
+        ≤ pt.val (x ^ n) * pt.val x := pt.submultiplicative (x ^ n) x
+      _ ≤ (pt.val x) ^ n * pt.val x :=
+          mul_le_mul_of_nonneg_right (berkovich_pow_le pt x n) (pt.nonneg x)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Gauss seminorm of a truncated Tate polynomial `∑_{i ≤ N} a_i T^i` at radius `r ≥ 0`. -/
+noncomputable def gaussNormTrunc (N : ℕ) (a : ℕ → ℝ) (r : ℝ) : ℝ :=
+  (Finset.range (N + 1)).sup' (Finset.nonempty_range_iff.mpr (Nat.succ_ne_zero N))
+    (fun i => |a i| * r ^ i)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem gaussNormTrunc_nonneg (N : ℕ) (a : ℕ → ℝ) {r : ℝ} (hr : 0 ≤ r) :
+    0 ≤ gaussNormTrunc N a r := by
+  unfold gaussNormTrunc
+  have h0 : 0 ∈ Finset.range (N + 1) := Finset.mem_range.mpr (Nat.zero_lt_succ N)
+  have hle := Finset.le_sup' (fun i => |a i| * r ^ i) h0
+  exact le_trans (mul_nonneg (abs_nonneg (a 0)) (pow_nonneg hr 0)) hle
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem gaussNormTrunc_ge_term (N : ℕ) (a : ℕ → ℝ) (r : ℝ) {i : ℕ} (hi : i < N + 1) :
+    |a i| * r ^ i ≤ gaussNormTrunc N a r := by
+  unfold gaussNormTrunc
+  exact Finset.le_sup' (fun j => |a j| * r ^ j) (Finset.mem_range.mpr hi)
 
 end Stratum.Universal.BerkovichSpacesInvariants

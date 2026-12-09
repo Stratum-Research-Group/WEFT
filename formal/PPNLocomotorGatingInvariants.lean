@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of PPNLocomotorGatingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  PPN locomotor gating under SNr/GPi basal-ganglia inhibition:
+  gait initiation threshold `MLR_drive > w_SNr * r_SNr`,
+  Parkinsonian freezing-of-gait under excessive pallidal inhibition,
+  and cholinergic PPN arousal gain.
 -/
 
 namespace Stratum.Universal.PPNLocomotorGatingInvariants
 
-open Matrix
+/-- PPN locomotor gate output `max 0 (mlrDrive - wSNr * rSNr)`. -/
+def ppnGateOutput (mlrDrive wSNr rSNr : ℝ) : ℝ :=
+  max 0 (mlrDrive - wSNr * rSNr)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem ppnlocomotorgatinginvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem ppnGateOutput_nonneg (mlrDrive wSNr rSNr : ℝ) :
+    0 ≤ ppnGateOutput mlrDrive wSNr rSNr :=
+  le_max_left 0 _
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem excessive_snr_causes_freezing {mlrDrive wSNr rSNr : ℝ}
+    (hfreeze : mlrDrive ≤ wSNr * rSNr) :
+    ppnGateOutput mlrDrive wSNr rSNr = 0 := by
+  unfold ppnGateOutput
+  exact max_eq_left (sub_nonpos.mpr hfreeze)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem d1_disinhibition_restores_gait {mlrDrive wSNr rSNr : ℝ}
+    (hgo : wSNr * rSNr < mlrDrive) :
+    0 < ppnGateOutput mlrDrive wSNr rSNr := by
+  unfold ppnGateOutput
+  exact lt_max_of_lt_right (sub_pos.mpr hgo)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem ppn_cholinergic_gain_monotone (wSNr rSNr : ℝ) {d₁ d₂ : ℝ} (hd : d₁ ≤ d₂) :
+    ppnGateOutput d₁ wSNr rSNr ≤ ppnGateOutput d₂ wSNr rSNr := by
+  unfold ppnGateOutput
+  exact max_le_max_left 0 (by linarith)
 
 end Stratum.Universal.PPNLocomotorGatingInvariants

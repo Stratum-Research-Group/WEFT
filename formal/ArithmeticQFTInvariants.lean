@@ -4,43 +4,52 @@ import Mathlib
   # Formal Verification of ArithmeticQFTInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Bost-Connes / arithmetic quantum field theory partition functions,
+  local Euler factors, free energy, and Euclidean decay bounds.
 -/
 
 namespace Stratum.Universal.ArithmeticQFTInvariants
 
-open Matrix
+/-- Arithmetic partition function over a finite index set of modes `S`
+    with energy spectrum `E : ι → ℝ` and inverse temperature `β`. -/
+noncomputable def partitionFunction {ι : Type*} (S : Finset ι) (E : ι → ℝ) (β : ℝ) : ℝ :=
+  ∑ i ∈ S, Real.exp (-β * E i)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem arithmeticqftinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Helmholtz free energy `F(β) = -(1 / β) * log Z(β)`. -/
+noncomputable def freeEnergy (Z β : ℝ) : ℝ :=
+  -(1 / β) * Real.log Z
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Local Euler factor `(1 - p ^ (-s))⁻¹` at prime `p` and inverse temperature `s`. -/
+noncomputable def localEulerFactor (p s : ℝ) : ℝ :=
+  (1 - p ^ (-s))⁻¹
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem partitionFunction_pos {ι : Type*} (S : Finset ι) (hS : S.Nonempty)
+    (E : ι → ℝ) (β : ℝ) :
+    0 < partitionFunction S E β := by
+  unfold partitionFunction
+  exact Finset.sum_pos (fun i _ => Real.exp_pos _) hS
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem localEulerFactor_gt_one {p s : ℝ} (hp : 1 < p) (hs : 0 < s) :
+    1 < localEulerFactor p s := by
+  unfold localEulerFactor
+  have hpow_lt : p ^ (-s) < 1 := Real.rpow_lt_one_of_one_lt_of_neg hp (neg_lt_zero.mpr hs)
+  have hpow_pos : 0 < p ^ (-s) := Real.rpow_pos_of_pos (lt_trans zero_lt_one hp) (-s)
+  have hsub_pos : 0 < 1 - p ^ (-s) := sub_pos.mpr hpow_lt
+  have hsub_lt : 1 - p ^ (-s) < 1 := sub_lt_self 1 hpow_pos
+  exact one_lt_inv₀ hsub_pos |>.mpr hsub_lt
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem euclidean_propagator_le_one {t E : ℝ} (ht : 0 ≤ t) (hE : 0 ≤ E) :
+    Real.exp (-t * E) ≤ 1 := by
+  rw [Real.exp_le_one_iff]
+  nlinarith
+
+theorem partitionFunction_monotone_in_spectrum {ι : Type*} (S : Finset ι)
+    (E₁ E₂ : ι → ℝ) {β : ℝ} (hβ : 0 ≤ β) (hE : ∀ i ∈ S, E₁ i ≤ E₂ i) :
+    partitionFunction S E₂ β ≤ partitionFunction S E₁ β := by
+  unfold partitionFunction
+  apply Finset.sum_le_sum
+  intro i hi
+  apply Real.exp_le_exp.mpr
+  nlinarith [hE i hi]
 
 end Stratum.Universal.ArithmeticQFTInvariants

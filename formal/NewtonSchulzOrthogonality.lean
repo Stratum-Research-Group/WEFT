@@ -4,43 +4,45 @@ import Mathlib
   # Formal Verification of NewtonSchulzOrthogonality (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Newton-Schulz matrix orthogonalization iteration `X_{k+1} = 1/2 X_k (3I - X_k^T X_k)`:
+  scalar singular-value polynomial `p(σ) = σ (3 - σ²) / 2`,
+  quadratic error convergence `1 - p(σ)² = (1 - σ²)² (1 + σ²/2) ...`
+  actually `1 - p(σ) = (1 - σ)² (1 + σ/2)`? No: `1 - σ(3-σ²)/2 = (σ - 1)² (σ + 2) / 2`!
 -/
 
 namespace Stratum.Universal.NewtonSchulzOrthogonality
 
-open Matrix
+/-- Scalar singular-value Newton-Schulz map `p(σ) = σ * (3 - σ²) / 2`. -/
+noncomputable def newtonSchulzStep (sigma : ℝ) : ℝ :=
+  sigma * (3 - sigma ^ 2) / 2
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem newtonschulzorthogonality_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem newtonSchulz_residual_identity (sigma : ℝ) :
+    1 - newtonSchulzStep sigma = (1 - sigma) ^ 2 * (sigma + 2) / 2 := by
+  unfold newtonSchulzStep
+  ring
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem newtonSchulz_fixed_point_one :
+    newtonSchulzStep 1 = 1 := by
+  unfold newtonSchulzStep
+  norm_num
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem newtonSchulz_preserves_unit_interval {sigma : ℝ} (hs0 : 0 ≤ sigma) (hs1 : sigma ≤ 1) :
+    0 ≤ newtonSchulzStep sigma ∧ newtonSchulzStep sigma ≤ 1 := by
+  unfold newtonSchulzStep
+  constructor
+  · have h3 : 0 ≤ 3 - sigma ^ 2 := by nlinarith
+    positivity
+  · have hres : 0 ≤ (1 - sigma) ^ 2 * (sigma + 2) / 2 := by positivity
+    have hid : 1 - sigma * (3 - sigma ^ 2) / 2 = (1 - sigma) ^ 2 * (sigma + 2) / 2 := by ring
+    linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+theorem newtonSchulz_strictly_improves {sigma : ℝ} (hs0 : 0 < sigma) (hs1 : sigma < 1) :
+    sigma < newtonSchulzStep sigma := by
+  unfold newtonSchulzStep
+  have hdiff : sigma * (3 - sigma ^ 2) / 2 - sigma = sigma * (1 - sigma ^ 2) / 2 := by ring
+  have hpos : 0 < sigma * (1 - sigma ^ 2) / 2 := by
+    have h1 : 0 < 1 - sigma ^ 2 := by nlinarith
+    positivity
   linarith
 
 end Stratum.Universal.NewtonSchulzOrthogonality

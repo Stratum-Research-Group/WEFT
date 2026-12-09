@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of PPNLocomotorCPGInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Pedunculopontine nucleus (PPN) mesencephalic locomotor region (MLR)
+  central pattern generator (CPG) drive:
+  half-center flexor-extensor phase opposition, cadence-frequency monotonicity,
+  and stride-speed product `v = f_step * L_stride`.
 -/
 
 namespace Stratum.Universal.PPNLocomotorCPGInvariants
 
-open Matrix
+/-- Locomotor speed `v = cadence * strideLength` driven by PPN/MLR tonic excitation. -/
+def locomotorSpeed (cadence strideLength : ℝ) : ℝ :=
+  cadence * strideLength
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem ppnlocomotorcpginvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Half-center CPG phase-opposition residual `cos(φ₁) + cos(φ₁ + π) = 0`. -/
+theorem halfCenter_antiphase_cancellation (phi : ℝ) :
+    Real.cos phi + Real.cos (phi + Real.pi) = 0 := by
+  rw [Real.cos_add_pi]
+  ring
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem locomotorSpeed_nonneg {cadence strideLength : ℝ}
+    (hc : 0 ≤ cadence) (hs : 0 ≤ strideLength) :
+    0 ≤ locomotorSpeed cadence strideLength :=
+  mul_nonneg hc hs
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem ppn_drive_increases_speed {c₁ c₂ strideLength : ℝ}
+    (hs : 0 ≤ strideLength) (hc : c₁ ≤ c₂) :
+    locomotorSpeed c₁ strideLength ≤ locomotorSpeed c₂ strideLength := by
+  unfold locomotorSpeed
+  exact mul_le_mul_of_nonneg_right hc hs
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem cpg_cycle_period_pos {freq : ℝ} (hf : 0 < freq) :
+    0 < 1 / freq :=
+  one_div_pos.mpr hf
 
 end Stratum.Universal.PPNLocomotorCPGInvariants

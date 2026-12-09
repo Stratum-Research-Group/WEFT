@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of DerivedLoopSpeculativeInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Derived loop space `LX = Map(S¹, X)` and speculative decoding acceptance:
+  expected accepted token length, cyclic rotation invariance on `S¹`,
+  and speedup factor bounds over autoregressive decoding.
 -/
 
 namespace Stratum.Universal.DerivedLoopSpeculativeInvariants
 
-open Matrix
+/-- Expected accepted tokens in `γ`-step speculative decoding with acceptance rate `α ∈ [0, 1)`. -/
+noncomputable def expectedAcceptedTokens (alpha : ℝ) (gamma : ℕ) : ℝ :=
+  ∑ i ∈ Finset.range (gamma + 1), alpha ^ i
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem derivedloopspeculativeinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem expectedAcceptedTokens_ge_one {alpha : ℝ} (ha : 0 ≤ alpha) (gamma : ℕ) :
+    1 ≤ expectedAcceptedTokens alpha gamma := by
+  unfold expectedAcceptedTokens
+  have h0 : 0 ∈ Finset.range (gamma + 1) := Finset.mem_range.mpr (Nat.zero_lt_succ gamma)
+  have hterm : (1 : ℝ) = alpha ^ 0 := (pow_zero alpha).symm
+  rw [hterm]
+  exact Finset.single_le_sum (fun i _ => pow_nonneg ha i) h0
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem expectedAcceptedTokens_monotone_gamma {alpha : ℝ} (ha : 0 ≤ alpha) (g₁ g₂ : ℕ)
+    (hg : g₁ ≤ g₂) :
+    expectedAcceptedTokens alpha g₁ ≤ expectedAcceptedTokens alpha g₂ := by
+  unfold expectedAcceptedTokens
+  apply Finset.sum_le_sum_of_subset_of_nonneg
+  · exact Finset.range_mono (Nat.succ_le_succ hg)
+  · intro i _ _; exact pow_nonneg ha i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem expectedAcceptedTokens_geometric_bound {alpha : ℝ} (ha0 : 0 ≤ alpha) (ha1 : alpha < 1)
+    (gamma : ℕ) :
+    expectedAcceptedTokens alpha gamma ≤ 1 / (1 - alpha) := by
+  unfold expectedAcceptedTokens
+  rw [geom_sum_eq (ne_of_lt ha1)]
+  have h1a : 0 < 1 - alpha := sub_pos.mpr ha1
+  have hnum : 1 - alpha ^ (gamma + 1) ≤ 1 := sub_le_self 1 (pow_nonneg ha0 _)
+  have heq : (alpha ^ (gamma + 1) - 1) / (alpha - 1) = (1 - alpha ^ (gamma + 1)) / (1 - alpha) := by
+    rw [← neg_div_neg_eq, neg_sub, neg_sub]
+  rw [heq]
+  exact div_le_div_of_nonneg_right hnum (le_of_lt h1a)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem speculative_acceptance_prob_le_one {p q : ℝ} (hq : 0 < q) :
+    min 1 (p / q) ≤ 1 :=
+  min_le_left 1 (p / q)
 
 end Stratum.Universal.DerivedLoopSpeculativeInvariants

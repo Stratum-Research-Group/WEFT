@@ -4,43 +4,46 @@ import Mathlib
   # Formal Verification of SpeculativeAcceptanceEquivalence (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Exact distributional equivalence of speculative rejection sampling:
+  target probability `p(x)` equals accepted draft mass `q(x) min(1, p(x)/q(x))`
+  plus residual resampling mass `(1 - α) * p_res(x) = max(0, p(x) - q(x))`.
 -/
 
 namespace Stratum.Universal.SpeculativeAcceptanceEquivalence
 
-open Matrix
+/-- Accepted probability `q * min(1, p / q)` for `q > 0`. -/
+noncomputable def acceptedProb (p q : ℝ) : ℝ :=
+  q * min 1 (p / q)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem speculativeacceptanceequivalence_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Residual unnormalized mass `max 0 (p - q)`. -/
+def residualMass (p q : ℝ) : ℝ :=
+  max 0 (p - q)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem acceptedProb_eq_min {p q : ℝ} (hq : 0 < q) :
+    acceptedProb p q = min p q := by
+  unfold acceptedProb
+  rcases le_total p q with h | h
+  · have hdiv : p / q ≤ 1 := (div_le_one hq).mpr h
+    rw [min_eq_right hdiv, min_eq_left h, mul_div_cancel₀ p (ne_of_gt hq)]
+  · have hdiv : 1 ≤ p / q := (one_le_div hq).mpr h
+    rw [min_eq_left hdiv, min_eq_right h, mul_one]
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem exact_speculative_sampling_equivalence {p q : ℝ} (hq : 0 < q) :
+    acceptedProb p q + residualMass p q = p := by
+  rw [acceptedProb_eq_min hq]
+  unfold residualMass
+  rcases le_total p q with h | h
+  · rw [min_eq_left h, max_eq_left (sub_nonpos.mpr h), add_zero]
+  · rw [min_eq_right h, max_eq_right (sub_nonneg.mpr h)]
+    ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem residualMass_nonneg (p q : ℝ) :
+    0 ≤ residualMass p q :=
+  le_max_left 0 _
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem identical_distributions_zero_residual (p : ℝ) :
+    residualMass p p = 0 := by
+  unfold residualMass
+  simp
 
 end Stratum.Universal.SpeculativeAcceptanceEquivalence

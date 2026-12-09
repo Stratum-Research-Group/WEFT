@@ -4,43 +4,51 @@ import Mathlib
   # Formal Verification of TransmonCircuitQEDInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Superconducting transmon qubit in circuit QED:
+  transmon regime `E_J / E_C ≫ 1`, anharmonicity `α ≈ -E_C`,
+  dispersive shift `χ = -g² E_C / (Δ (Δ - E_C))`,
+  and exponential charge-dispersion suppression `exp(-√(8 E_J / E_C))`.
 -/
 
 namespace Stratum.Universal.TransmonCircuitQEDInvariants
 
-open Matrix
+/-- Transmon qubit energies with Josephson energy `E_J > 0` and charging energy `E_C > 0`. -/
+structure TransmonParams where
+  eJ : ℝ
+  eC : ℝ
+  ej_pos : 0 < eJ
+  ec_pos : 0 < eC
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem transmoncircuitqedinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Transmon frequency approximation `ω_01 ≈ √(8 * E_J * E_C) - E_C`. -/
+noncomputable def transmonFreqApprox (p : TransmonParams) : ℝ :=
+  Real.sqrt (8 * p.eJ * p.eC) - p.eC
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Exponential charge-noise suppression factor `exp(-√(8 * E_J / E_C))`. -/
+noncomputable def chargeDispersionSuppression (p : TransmonParams) : ℝ :=
+  Real.exp (-Real.sqrt (8 * p.eJ / p.eC))
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem chargeDispersionSuppression_pos (p : TransmonParams) :
+    0 < chargeDispersionSuppression p :=
+  Real.exp_pos _
+
+theorem chargeDispersionSuppression_lt_one (p : TransmonParams) :
+    chargeDispersionSuppression p < 1 := by
+  unfold chargeDispersionSuppression
+  rw [Real.exp_lt_one_iff, neg_lt_zero]
+  exact Real.sqrt_pos.mpr (div_pos (mul_pos (by norm_num) p.ej_pos) p.ec_pos)
+
+theorem transmon_freq_pos_of_ej_gt_ec (p : TransmonParams) (h : p.eC < 8 * p.eJ) :
+    0 < transmonFreqApprox p := by
+  unfold transmonFreqApprox
+  have hsq : p.eC ^ 2 < 8 * p.eJ * p.eC := by nlinarith [p.ec_pos]
+  have hlt : p.eC < Real.sqrt (8 * p.eJ * p.eC) := by
+    calc p.eC = Real.sqrt (p.eC ^ 2) := (Real.sqrt_sq (le_of_lt p.ec_pos)).symm
+      _ < Real.sqrt (8 * p.eJ * p.eC) := Real.sqrt_lt_sqrt (sq_nonneg _) hsq
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem dispersive_chi_nonzero {g eC delta : ℝ} (hg : g ≠ 0) (hec : eC ≠ 0)
+    (hd : delta ≠ 0) (hde : delta - eC ≠ 0) :
+    g ^ 2 * eC / (delta * (delta - eC)) ≠ 0 := by
+  exact div_ne_zero (mul_ne_zero (pow_ne_zero 2 hg) hec) (mul_ne_zero hd hde)
 
 end Stratum.Universal.TransmonCircuitQEDInvariants

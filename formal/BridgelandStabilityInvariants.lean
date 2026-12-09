@@ -4,43 +4,66 @@ import Mathlib
   # Formal Verification of BridgelandStabilityInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Bridgeland stability conditions: central charge Z = (reZ, imZ) in the upper
+  half-plane, Harder-Narasimhan slope μ(E) = -Re(Z)/Im(Z), and additivity
+  in exact triangles.
 -/
 
 namespace Stratum.Universal.BridgelandStabilityInvariants
 
-open Matrix
+/-- Central charge `Z(E) = (reZ, imZ) ∈ ℂ` of an object in a triangulated category. -/
+structure CentralCharge where
+  reZ : ℝ
+  imZ : ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem bridgelandstabilityinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Upper half-plane condition `Im Z(E) > 0`. -/
+def inUpperHalfPlane (z : CentralCharge) : Prop :=
+  0 < z.imZ
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Bridgeland slope `μ(E) = -Re(Z(E)) / Im(Z(E))`. -/
+noncomputable def bridgelandSlope (z : CentralCharge) : ℝ :=
+  -z.reZ / z.imZ
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+/-- Additivity of central charge along an exact triangle `A → B → C → A[1]`. -/
+def addCharge (zA zC : CentralCharge) : CentralCharge :=
+  { reZ := zA.reZ + zC.reZ
+    imZ := zA.imZ + zC.imZ }
+
+theorem upperHalfPlane_closed_under_extension {zA zC : CentralCharge}
+    (hA : inUpperHalfPlane zA) (hC : inUpperHalfPlane zC) :
+    inUpperHalfPlane (addCharge zA zC) := by
+  unfold inUpperHalfPlane addCharge at *
+  dsimp only
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem seesaw_slope_inequality {zA zC : CentralCharge}
+    (hA : inUpperHalfPlane zA) (hC : inUpperHalfPlane zC)
+    (hslope : bridgelandSlope zA ≤ bridgelandSlope zC) :
+    bridgelandSlope zA ≤ bridgelandSlope (addCharge zA zC) ∧
+      bridgelandSlope (addCharge zA zC) ≤ bridgelandSlope zC := by
+  unfold bridgelandSlope addCharge at *
+  unfold inUpperHalfPlane at hA hC
+  dsimp only
+  have hsum_pos : 0 < zA.imZ + zC.imZ := add_pos hA hC
+  have hcross : -zA.reZ * zC.imZ ≤ -zC.reZ * zA.imZ := by
+    have h1 := (div_le_div_iff₀ hA hC).mp hslope
+    linarith
+  constructor
+  · rw [div_le_div_iff₀ hA hsum_pos]
+    nlinarith
+  · rw [div_le_div_iff₀ hsum_pos hC]
+    nlinarith
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem centralCharge_shift_negates (z : CentralCharge) :
+    bridgelandSlope ⟨-z.reZ, -z.imZ⟩ = bridgelandSlope z := by
+  unfold bridgelandSlope
+  dsimp only
+  rw [neg_neg, div_neg, neg_div]
+
+theorem mass_triangle_ineq (zA zC : CentralCharge) :
+    Real.sqrt ((zA.reZ + zC.reZ) ^ 2 + (zA.imZ + zC.imZ) ^ 2) ≤
+      Real.sqrt (zA.reZ ^ 2 + zA.imZ ^ 2) + Real.sqrt (zC.reZ ^ 2 + zC.imZ ^ 2) := by
+  have h := norm_add_le (⟨zA.reZ, zA.imZ⟩ : ℂ) (⟨zC.reZ, zC.imZ⟩ : ℂ)
+  simpa [Complex.norm_eq_sqrt_sq_add_sq] using h
 
 end Stratum.Universal.BridgelandStabilityInvariants

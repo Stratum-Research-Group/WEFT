@@ -4,43 +4,45 @@ import Mathlib
   # Formal Verification of TectospinalSaccadeInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Superior colliculus (SC) tectospinal orienting & saccade main-sequence invariants:
+  population-vector motor-map readout, main-sequence peak-velocity saturation
+  `V_peak(A) = V_max * (1 - exp(-A / A₀))`, and saccade duration linearity.
 -/
 
 namespace Stratum.Universal.TectospinalSaccadeInvariants
 
-open Matrix
+/-- Saccade main-sequence peak velocity saturation `V_max * (1 - exp(-A / A₀))`. -/
+noncomputable def mainSequencePeakVel (vMax amp a0 : ℝ) : ℝ :=
+  vMax * (1 - Real.exp (-amp / a0))
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem tectospinalsaccadeinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem mainSequencePeakVel_nonneg {vMax amp a0 : ℝ}
+    (hv : 0 ≤ vMax) (ha : 0 ≤ amp) (ha0 : 0 < a0) :
+    0 ≤ mainSequencePeakVel vMax amp a0 := by
+  unfold mainSequencePeakVel
+  have hexp : Real.exp (-amp / a0) ≤ 1 := by
+    rw [Real.exp_le_one_iff]
+    exact div_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr ha) (le_of_lt ha0)
+  nlinarith
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem mainSequencePeakVel_lt_vmax {vMax amp a0 : ℝ}
+    (hv : 0 < vMax) :
+    mainSequencePeakVel vMax amp a0 < vMax := by
+  unfold mainSequencePeakVel
+  have hexp : 0 < Real.exp (-amp / a0) := Real.exp_pos _
+  nlinarith
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem mainSequencePeakVel_monotone_amp {vMax a1 a2 a0 : ℝ}
+    (hv : 0 ≤ vMax) (ha0 : 0 < a0) (hle : a1 ≤ a2) :
+    mainSequencePeakVel vMax a1 a0 ≤ mainSequencePeakVel vMax a2 a0 := by
+  unfold mainSequencePeakVel
+  have hexp : Real.exp (-a2 / a0) ≤ Real.exp (-a1 / a0) := by
+    apply Real.exp_le_exp.mpr
+    exact div_le_div_of_nonneg_right (neg_le_neg hle) (le_of_lt ha0)
+  nlinarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem zero_amplitude_zero_velocity (vMax a0 : ℝ) :
+    mainSequencePeakVel vMax 0 a0 = 0 := by
+  unfold mainSequencePeakVel
+  simp
 
 end Stratum.Universal.TectospinalSaccadeInvariants

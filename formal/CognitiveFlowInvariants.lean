@@ -4,43 +4,46 @@ import Mathlib
   # Formal Verification of CognitiveFlowInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Csikszentmihalyi challenge-skill balance, cognitive load capacity bounds,
+  and attentional flow-channel optimality.
 -/
 
 namespace Stratum.Universal.CognitiveFlowInvariants
 
-open Matrix
+/-- Cognitive task state with task demand `D`, agent skill `S`, and working-memory capacity `C`. -/
+structure CognitiveState where
+  challenge : ℝ
+  skill : ℝ
+  capacity : ℝ
+  cap_pos : 0 < capacity
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem cognitiveflowinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Challenge-skill mismatch penalty `(challenge - skill)²`. -/
+def flowMismatch (st : CognitiveState) : ℝ :=
+  (st.challenge - st.skill) ^ 2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Normalized cognitive load ratio `challenge / capacity`. -/
+noncomputable def loadRatio (st : CognitiveState) : ℝ :=
+  st.challenge / st.capacity
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem flowMismatch_nonneg (st : CognitiveState) :
+    0 ≤ flowMismatch st :=
+  sq_nonneg _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem flowMismatch_zero_iff_balanced (st : CognitiveState) :
+    flowMismatch st = 0 ↔ st.challenge = st.skill := by
+  unfold flowMismatch
+  rw [sq_eq_zero_iff, sub_eq_zero]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem loadRatio_le_one_within_capacity (st : CognitiveState)
+    (h : st.challenge ≤ st.capacity) :
+    loadRatio st ≤ 1 := by
+  unfold loadRatio
+  exact (div_le_one st.cap_pos).mpr h
+
+theorem flow_channel_symmetric (c s cap : ℝ) (hcap : 0 < cap) :
+    flowMismatch ⟨c, s, cap, hcap⟩ = flowMismatch ⟨s, c, cap, hcap⟩ := by
+  unfold flowMismatch
+  dsimp only
+  ring
 
 end Stratum.Universal.CognitiveFlowInvariants

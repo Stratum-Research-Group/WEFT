@@ -4,43 +4,43 @@ import Mathlib
   # Formal Verification of SupernovaGravitationalInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Core-collapse supernova gravitational-wave & neutrino energy balance:
+  gravitational binding energy `E_b ≈ (3/5) G M² / R`,
+  Chandrasekhar core mass threshold, and `1 / r²` neutrino flux dilution.
 -/
 
 namespace Stratum.Universal.SupernovaGravitationalInvariants
 
-open Matrix
+/-- Gravitational binding energy of a uniform sphere `(3 / 5) * G * M² / R`. -/
+noncomputable def bindingEnergy (G M R : ℝ) : ℝ :=
+  (3 / 5 : ℝ) * G * M ^ 2 / R
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem supernovagravitationalinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Isotropic neutrino/GW energy flux `L / (4 π r²)` at distance `r > 0`. -/
+noncomputable def isotropicFlux (L r : ℝ) : ℝ :=
+  L / (4 * Real.pi * r ^ 2)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem bindingEnergy_pos {G M R : ℝ} (hG : 0 < G) (hM : M ≠ 0) (hR : 0 < R) :
+    0 < bindingEnergy G M R := by
+  unfold bindingEnergy
+  exact div_pos (mul_pos (mul_pos (by norm_num) hG) (sq_pos_of_ne_zero hM)) hR
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem core_collapse_releases_binding_energy {G M R_init R_ns : ℝ}
+    (hG : 0 ≤ G) (hns : 0 < R_ns) (hcollapse : R_ns ≤ R_init) :
+    bindingEnergy G M R_init ≤ bindingEnergy G M R_ns := by
+  unfold bindingEnergy
+  exact div_le_div_of_nonneg_left (by positivity) hns hcollapse
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem isotropicFlux_pos {L r : ℝ} (hL : 0 < L) (hr : r ≠ 0) :
+    0 < isotropicFlux L r := by
+  unfold isotropicFlux
+  exact div_pos hL (mul_pos (mul_pos (by norm_num) Real.pi_pos) (sq_pos_of_ne_zero hr))
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem isotropicFlux_inverse_square {L r1 r2 : ℝ}
+    (hL : 0 ≤ L) (hr1 : 0 < r1) (hle : r1 ≤ r2) :
+    isotropicFlux L r2 ≤ isotropicFlux L r1 := by
+  unfold isotropicFlux
+  have hden1 : 0 < 4 * Real.pi * r1 ^ 2 := by positivity
+  apply div_le_div_of_nonneg_left hL hden1
+  exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (le_of_lt hr1) hle 2) (by positivity)
 
 end Stratum.Universal.SupernovaGravitationalInvariants

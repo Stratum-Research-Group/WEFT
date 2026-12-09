@@ -4,43 +4,40 @@ import Mathlib
   # Formal Verification of BogoliubovRotonLandauInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Bogoliubov quasiparticle dispersion `E(p) = √(ε_p (ε_p + 2gn))`,
+  speed of sound, and Landau superfluid critical velocity criterion.
 -/
 
 namespace Stratum.Universal.BogoliubovRotonLandauInvariants
 
-open Matrix
+/-- Bogoliubov excitation energy `E(p) = √(ε * (ε + 2 * g * n))`. -/
+noncomputable def bogoliubovEnergy (eps g n : ℝ) : ℝ :=
+  Real.sqrt (eps * (eps + 2 * g * n))
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem bogoliubovrotonlandauinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem bogoliubovEnergy_ge_free {eps g n : ℝ} (heps : 0 ≤ eps) (hg : 0 ≤ g) (hn : 0 ≤ n) :
+    eps ≤ bogoliubovEnergy eps g n := by
+  unfold bogoliubovEnergy
+  have hle : eps ^ 2 ≤ eps * (eps + 2 * g * n) := by
+    have h2 : 0 ≤ 2 * g * n := by positivity
+    nlinarith
+  calc eps = Real.sqrt (eps ^ 2) := (Real.sqrt_sq heps).symm
+    _ ≤ Real.sqrt (eps * (eps + 2 * g * n)) := Real.sqrt_le_sqrt hle
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem landau_no_dissipation {E p v : ℝ} (hp : 0 < p) (hcrit : v < E / p) :
+    E - p * v > 0 := by
+  have h1 : v * p < E := (lt_div_iff₀ hp).mp hcrit
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem roton_gap_positive_critical_velocity {delta p₀ : ℝ} (hd : 0 < delta) (hp : 0 < p₀) :
+    0 < delta / p₀ :=
+  div_pos hd hp
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem bogoliubov_phonon_monotone {eps₁ eps₂ g n : ℝ}
+    (he1 : 0 ≤ eps₁) (hle : eps₁ ≤ eps₂) (hg : 0 ≤ g) (hn : 0 ≤ n) :
+    bogoliubovEnergy eps₁ g n ≤ bogoliubovEnergy eps₂ g n := by
+  unfold bogoliubovEnergy
+  apply Real.sqrt_le_sqrt
+  have hgn : 0 ≤ 2 * g * n := by positivity
+  nlinarith
 
 end Stratum.Universal.BogoliubovRotonLandauInvariants

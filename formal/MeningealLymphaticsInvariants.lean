@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of MeningealLymphaticsInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Meningeal lymphatic (dural) drainage & CSF-to-deep-cervical-lymph-node
+  clearance: Starling-lymphatic outflow balance, VEGF-C lymphangiogenesis
+  conductance scaling, and exponential macromolecular washout.
 -/
 
 namespace Stratum.Universal.MeningealLymphaticsInvariants
 
-open Matrix
+/-- Meningeal lymphatic outflow `Q_lymph = L_lymph * max 0 (P_csf - P_node)`. -/
+def lymphaticOutflow (conductance pCSF pNode : ℝ) : ℝ :=
+  conductance * max 0 (pCSF - pNode)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem meningeallymphaticsinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem lymphaticOutflow_nonneg {conductance : ℝ} (hc : 0 ≤ conductance) (pCSF pNode : ℝ) :
+    0 ≤ lymphaticOutflow conductance pCSF pNode := by
+  unfold lymphaticOutflow
+  exact mul_nonneg hc (le_max_left 0 _)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem vegfc_increases_drainage {c₁ c₂ pCSF pNode : ℝ} (hle : c₁ ≤ c₂) :
+    lymphaticOutflow c₁ pCSF pNode ≤ lymphaticOutflow c₂ pCSF pNode := by
+  unfold lymphaticOutflow
+  exact mul_le_mul_of_nonneg_right hle (le_max_left 0 _)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem backpressure_stops_drainage (conductance pCSF pNode : ℝ) (h : pCSF ≤ pNode) :
+    lymphaticOutflow conductance pCSF pNode = 0 := by
+  unfold lymphaticOutflow
+  rw [max_eq_left (sub_nonpos.mpr h), mul_zero]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem dural_tracer_washout_monotone {c0 k t₁ t₂ : ℝ}
+    (hc : 0 ≤ c0) (hk : 0 ≤ k) (ht : t₁ ≤ t₂) :
+    c0 * Real.exp (-k * t₂) ≤ c0 * Real.exp (-k * t₁) := by
+  apply mul_le_mul_of_nonneg_left _ hc
+  apply Real.exp_le_exp.mpr
+  nlinarith
 
 end Stratum.Universal.MeningealLymphaticsInvariants

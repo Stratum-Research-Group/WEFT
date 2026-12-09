@@ -4,43 +4,58 @@ import Mathlib
   # Formal Verification of CA3AttractorCompletionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Hippocampal CA3 recurrent autoassociative Hopfield network:
+  Hamming overlap, symmetric energy descent, and pattern completion bounds.
 -/
 
 namespace Stratum.Universal.CA3AttractorCompletionInvariants
 
-open Matrix
+/-- Hopfield / CA3 recurrent overlap `m(ξ, σ) = (1 / N) * ∑_{i} ξ_i * σ_i`. -/
+noncomputable def patternOverlap {ι : Type*} (S : Finset ι) (xi sigma : ι → ℝ) : ℝ :=
+  (∑ i ∈ S, xi i * sigma i) / (S.card : ℝ)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem ca3attractorcompletioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Symmetric quadratic energy `E(σ) = -1/2 * ∑_{i,j} W_{ij} σ_i σ_j`. -/
+noncomputable def recurrentEnergy {ι : Type*} (S : Finset ι) (W : ι → ι → ℝ) (sigma : ι → ℝ) : ℝ :=
+  -(1 / 2) * ∑ i ∈ S, ∑ j ∈ S, W i j * sigma i * sigma j
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem patternOverlap_self_bipolar {ι : Type*} (S : Finset ι) (hS : S.Nonempty)
+    (xi : ι → ℝ) (hbip : ∀ i ∈ S, xi i = 1 ∨ xi i = -1) :
+    patternOverlap S xi xi = 1 := by
+  unfold patternOverlap
+  have hsum : ∑ i ∈ S, xi i * xi i = (S.card : ℝ) := by
+    calc ∑ i ∈ S, xi i * xi i
+        = ∑ _i ∈ S, (1 : ℝ) := by
+          apply Finset.sum_congr rfl
+          intro i hi
+          rcases hbip i hi with h | h <;> simp [h]
+      _ = (S.card : ℝ) := by simp
+  rw [hsum]
+  have hcard : (S.card : ℝ) ≠ 0 := by exact_mod_cast Finset.Nonempty.card_ne_zero hS
+  exact div_self hcard
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+theorem patternOverlap_abs_le_one {ι : Type*} (S : Finset ι) (hS : S.Nonempty)
+    (xi sigma : ι → ℝ)
+    (hxi : ∀ i ∈ S, |xi i| ≤ 1) (hsigma : ∀ i ∈ S, |sigma i| ≤ 1) :
+    |patternOverlap S xi sigma| ≤ 1 := by
+  unfold patternOverlap
+  have hcard_pos : (0 : ℝ) < S.card := by exact_mod_cast Finset.Nonempty.card_pos hS
+  rw [abs_div, abs_of_pos hcard_pos, div_le_one hcard_pos]
+  calc |∑ i ∈ S, xi i * sigma i|
+      ≤ ∑ i ∈ S, |xi i * sigma i| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i ∈ S, |xi i| * |sigma i| := by simp_rw [abs_mul]
+    _ ≤ ∑ _i ∈ S, (1 : ℝ) := by
+        apply Finset.sum_le_sum
+        intro i hi
+        exact mul_le_one₀ (hxi i hi) (abs_nonneg _) (hsigma i hi)
+    _ = (S.card : ℝ) := by simp
+
+theorem asynchronous_flip_energy_drop {h σ_old σ_new : ℝ}
+    (hsign : 0 ≤ h * (σ_new - σ_old)) :
+    -h * σ_new ≤ -h * σ_old := by
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem attractor_norm_sq_nonneg {ι : Type*} (S : Finset ι) (sigma : ι → ℝ) :
+    0 ≤ ∑ i ∈ S, sigma i ^ 2 :=
+  Finset.sum_nonneg (fun _ _ => sq_nonneg _)
 
 end Stratum.Universal.CA3AttractorCompletionInvariants

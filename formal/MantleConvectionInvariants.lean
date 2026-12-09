@@ -4,43 +4,44 @@ import Mathlib
   # Formal Verification of MantleConvectionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Rayleigh-Bénard planetary mantle convection:
+  Rayleigh number `Ra = ρ g α ΔT D³ / (κ η)`, convective instability threshold
+  `Ra > Ra_c`, and Nusselt number heat-flux scaling `Nu ∝ Ra^{1/3}`.
 -/
 
 namespace Stratum.Universal.MantleConvectionInvariants
 
-open Matrix
+/-- Planetary mantle Rayleigh number `Ra = rho * g * alpha * dT * D^3 / (kappa * eta)`. -/
+noncomputable def rayleighNumber (rho g alpha dT D kappa eta : ℝ) : ℝ :=
+  rho * g * alpha * dT * D ^ 3 / (kappa * eta)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem mantleconvectioninvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Convective Nusselt number scaling `Nu = (Ra / Ra_c) ^ (1 / 3)`. -/
+noncomputable def nusseltScaling (Ra RaCrit : ℝ) : ℝ :=
+  (Ra / RaCrit) ^ (1 / 3 : ℝ)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem rayleighNumber_pos {rho g alpha dT D kappa eta : ℝ}
+    (hr : 0 < rho) (hg : 0 < g) (ha : 0 < alpha) (hdT : 0 < dT)
+    (hD : 0 < D) (hk : 0 < kappa) (he : 0 < eta) :
+    0 < rayleighNumber rho g alpha dT D kappa eta := by
+  unfold rayleighNumber
+  exact div_pos (by positivity) (mul_pos hk he)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem rayleighNumber_cubic_depth {rho g alpha dT c D kappa eta : ℝ} :
+    rayleighNumber rho g alpha dT (c * D) kappa eta =
+      c ^ 3 * rayleighNumber rho g alpha dT D kappa eta := by
+  unfold rayleighNumber
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem nusseltScaling_gt_one_above_critical {Ra RaCrit : ℝ}
+    (hc : 0 < RaCrit) (hconv : RaCrit < Ra) :
+    1 < nusseltScaling Ra RaCrit := by
+  unfold nusseltScaling
+  have hrat : 1 < Ra / RaCrit := (one_lt_div hc).mpr hconv
+  exact Real.one_lt_rpow hrat (by norm_num)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem viscosity_opposes_rayleigh {num eta₁ eta₂ : ℝ}
+    (hnum : 0 ≤ num) (he1 : 0 < eta₁) (hle : eta₁ ≤ eta₂) :
+    num / eta₂ ≤ num / eta₁ :=
+  div_le_div_of_nonneg_left hnum he1 hle
 
 end Stratum.Universal.MantleConvectionInvariants

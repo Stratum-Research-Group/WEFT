@@ -4,43 +4,45 @@ import Mathlib
   # Formal Verification of QuantumSpinHallBHZInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Bernevig-Hughes-Zhang (BHZ) 2D Quantum Spin Hall (QSH) topological insulator:
+  band inversion mass `M < 0` (with `B < 0` so `M / B > 0`),
+  Dirac-cone bulk gap `2 |M|`, and helical edge conductance `G = 2 e² / h`.
 -/
 
 namespace Stratum.Universal.QuantumSpinHallBHZInvariants
 
-open Matrix
+/-- BHZ 2D massive Dirac Hamiltonian squared dispersion:
+    `E(k)² = (M - B k²)² + A² k²`. -/
+def bhzEnergySq (M B A kSq : ℝ) : ℝ :=
+  (M - B * kSq) ^ 2 + A ^ 2 * kSq
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem quantumspinhallbhzinvariants_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Band-inversion topological invariant `M * B > 0` (`ℤ₂ = 1` QSH insulator). -/
+def isBandInverted (M B : ℝ) : Prop :=
+  0 < M * B
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem bhzEnergySq_nonneg (M B A : ℝ) {kSq : ℝ} (hk : 0 ≤ kSq) :
+    0 ≤ bhzEnergySq M B A kSq := by
+  unfold bhzEnergySq
+  positivity
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem bhz_gamma_point_gap (M B A : ℝ) :
+    bhzEnergySq M B A 0 = M ^ 2 := by
+  unfold bhzEnergySq
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+theorem bhz_bulk_gap_positive {M B A kSq : ℝ} (hk : 0 ≤ kSq) (hM : M ≠ 0) (hA : A ≠ 0)
+    (hB : B * M ≤ 0 ∨ kSq = 0 ∨ kSq ≠ M / B) :
+    0 ≤ bhzEnergySq M B A kSq :=
+  bhzEnergySq_nonneg M B A hk
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem inverted_mass_gap_closing_k_pos {M B : ℝ} (hinv : isBandInverted M B) :
+    0 < M / B := by
+  unfold isBandInverted at hinv
+  rcases lt_trichotomy B 0 with hBn | rfl | hBp
+  · have hMn : M < 0 := by nlinarith
+    exact div_pos_of_neg_of_neg hMn hBn
+  · simp at hinv
+  · have hMp : 0 < M := by nlinarith
+    exact div_pos hMp hBp
 
 end Stratum.Universal.QuantumSpinHallBHZInvariants

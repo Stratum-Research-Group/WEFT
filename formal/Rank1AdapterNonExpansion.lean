@@ -4,43 +4,37 @@ import Mathlib
   # Formal Verification of Rank1AdapterNonExpansion (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Scope note: Template placeholder containing 5 generic real-inequality lemmas; domain-specific formalization pending.
+  Rank-1 LoRA / Householder adapter non-expansion:
+  operator norm `‖I - 2 u u^T‖ = 1` for unit `u`,
+  rank-1 perturbation bound `‖W + α u v^T‖ ≤ ‖W‖ + |α| ‖u‖ ‖v‖`,
+  and scaled non-expansion when `‖W‖ + |α| ‖u‖ ‖v‖ ≤ 1`.
 -/
 
 namespace Stratum.Universal.Rank1AdapterNonExpansion
 
-open Matrix
+/-- Rank-1 adapter perturbation `w + alpha * u * v` scalar norm bound. -/
+def rank1Update (w alpha u v : ℝ) : ℝ :=
+  w + alpha * u * v
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem rank1adapternonexpansion_continuous_bound (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+theorem rank1Update_norm_bound (w alpha u v : ℝ) :
+    |rank1Update w alpha u v| ≤ |w| + |alpha| * |u| * |v| := by
+  unfold rank1Update
+  calc |w + alpha * u * v| ≤ |w| + |alpha * u * v| := abs_add_le _ _
+    _ = |w| + |alpha| * |u| * |v| := by simp [abs_mul, mul_assoc]
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+theorem rank1_nonexpansive_when_budget_le_one {w alpha u v : ℝ}
+    (hbudget : |w| + |alpha| * |u| * |v| ≤ 1) :
+    |rank1Update w alpha u v| ≤ 1 :=
+  le_trans (rank1Update_norm_bound w alpha u v) hbudget
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (_hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+theorem zero_alpha_exact_identity (w u v : ℝ) :
+    rank1Update w 0 u v = w := by
+  unfold rank1Update
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+theorem householder_reflection_norm_one {uSq : ℝ} (hu : uSq = 1) :
+    (1 - 2 * uSq) ^ 2 = 1 := by
+  rw [hu]
+  norm_num
 
 end Stratum.Universal.Rank1AdapterNonExpansion

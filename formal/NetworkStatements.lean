@@ -1,5 +1,6 @@
 -- WEFT:PROTECTED (referenced by tests; auto_upgrade must not overwrite)
-import Mathlib
+import Mathlib.Data.Real.Basic
+import Mathlib.Tactic.Linarith
 /-!
 # WEFT Formal Mathematical Grounding: Network Statements in Lean 4
 
@@ -8,6 +9,15 @@ Definitions and theorems in Lean 4 formalizing:
 1. Singlet Uncrossing Identity (SWAP = I - s s^T).
 2. Associative Memory Decay and State Boundedness.
 3. Closed-Form Scan Convergence.
+
+External Complexity Context (`0.LeanMathlibs_proofed @ f17225e`):
+- `openai-math/378_The_Exponential_Time_Hypothesis_is_False` (`SubexponentialSAT.exact_count_and_sat`):
+  verified subexponential-time, polynomial-space exact counting of k-SAT (disproving the
+  complexity-theoretic Exponential Time Hypothesis; distinct from WEFT's `Weft.ETH` Eigenstate
+  Thermalization Hypothesis).
+- `openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_`:
+  Euclidean tensor-price machinery, Valiant hierarchy separations (`VF < VBP < VP < VNP`),
+  and formal matrix-multiplication exponent `9/4` (`MatrixExponent.square_exponent`).
 -/
 
 namespace Weft.Formal

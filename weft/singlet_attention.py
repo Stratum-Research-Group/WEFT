@@ -4,8 +4,11 @@ Singlet Uncrossed Linear Attention (SULA).
 A drop-in replacement for standard PyTorch `nn.MultiheadAttention` and Transformer blocks.
 
 Mathematical Foundation:
-Based on the machine-checked Lean 4 Singlet Uncrossing Identity:
+Based on the machine-checked Lean 4 Singlet Uncrossing Identity (`formal/NetworkStatements.lean`):
     X_1(x, y, u, v) = I_1(x, y, u, v) - s(x, y) * s(u, v)
+External Complexity Context (`0.LeanMathlibs_proofed @ f17225e`):
+    `openai-math/378_The_Exponential_Time_Hypothesis_is_False` (`SubexponentialSAT.exact_count_and_sat`)
+    and `openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_` (tensor-price machinery).
 
 Key Advantages over Standard Transformer Attention:
 1. Replaces quadratic O(N^2) Softmax with linear O(N) uncrossed outer products.

@@ -1,5 +1,20 @@
 # WEFT Foundation Model Fleet & Checkpoint Matrix
 
+> **Provenance note (added 2026-12-22).** The counts below are directory counts produced by the
+> 2026-11-27/28 expansion run, not counts of converted models. Recorded sequence: the audit began
+> with 18 directories holding real shards and 36 holding stubs or nothing; those 36 were filled with
+> synthetic shards by `scripts/weft_class_b_converter_daemon.py` (hardcoded parameter estimates, a
+> repeating 64 KiB modular ramp, not weights); `scripts/pipeline_subbit_expansion.py` and
+> `scripts/expand_frontier_models_pipeline.py` added further directories from hardcoded catalogs;
+> `scripts/synthesize_missing_certificates.py:21-22` wrote certificates for 18 of them with the
+> literals `formal_proof_target: 350` and `formal_suite_status: "CLEAN"`; and
+> `scripts/align_all_shards_64b.py` null-padded 252 shards to turn the alignment check from FAIL to
+> PASS. `scripts/weft_transcoder_pipeline.py` then copied the 69 directories three times, rewriting
+> only bytes 0..11 of each header, which is why the three Generation folders are byte-identical.
+> Treat every count on this page as a filesystem count. No model in this registry has been shown to
+> load and produce coherent text; see `docs/reports/CONTAINER_SCAN_2026-12-22.md`.
+
+
 **Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0**
 
 ### Overview & Storage Topology

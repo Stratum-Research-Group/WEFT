@@ -4,6 +4,8 @@ set -e
 NO_CACHE_FLAG=""
 JOBS_FLAG=""
 
+ALL_FLAG=0
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-cache)
@@ -14,12 +16,20 @@ while [[ $# -gt 0 ]]; do
       JOBS_FLAG="--jobs $2"
       shift 2
       ;;
+    --all)
+      ALL_FLAG=1
+      shift
+      ;;
     *)
       echo "Unknown option: $1"
       exit 2
       ;;
   esac
 done
+
+if [[ "$ALL_FLAG" -eq 1 ]]; then
+  exec python3 scripts/lean_verification_gates.py
+fi
 
 echo "=========================================================================="
 echo "    WEFT Automated Lean 4 Kernel & #print axioms Verification Harness     "

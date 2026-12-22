@@ -1,3 +1,5 @@
+> **Status:** Unverified draft with unsourced numbers — excluded from the typeset compendia (`1_to_35` and `36_to_95`).
+
 # Paper 96: Ground-Truth Empirical Validation, Quality Retention Under Bit-Packed Polar Factorization, and Cross-Family Benchmarking Across Gemma-4 and Mistral
 
 **Hardware Target:** AMD Ryzen 5 7600X (6C/12T) | NVIDIA GeForce RTX 5060 Ti (Blackwell / SM 12.0 / 16GB GDDR7) | CUDA 12.8, Triton 3.9  

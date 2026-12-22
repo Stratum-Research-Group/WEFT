@@ -37,6 +37,19 @@ Counts by top-level folder of the suspect files:
 
 Formats seen: `WEFTMOD\x06/\x07/\x08` (GenerationAlpha/Beta/Gamma), `WEFT\x03\x00\x00\x00` (ClassA), plus `WEFT0004`, `WEFT0006`, `WEFT_SUB`, `WEFTMOD\x20`. Their provenance is unknown to me; I did not produce them. Full file list: `docs/reports/container_scan_2026-12-22.json`.
 
+Verified `mtime` spans across all 824 suspect files (read-only `os.stat`, 0 missing; note: not 819-in-35-minutes):
+
+| Top-level folder | Files | Earliest mtime (UTC) | Latest mtime (UTC) | Span |
+|---|---:|---|---|---:|
+| `GenerationAlpha_WEFT6` | 200 | 2026-11-28 20:31:42 | 2026-11-28 20:45:25 | 13.7 min |
+| `GenerationBeta_WEFT7` | 200 | 2026-11-28 20:45:26 | 2026-11-28 21:00:41 | 15.3 min |
+| `GenerationGamma_WEFT8` | 200 | 2026-11-28 21:00:43 | 2026-11-28 21:20:23 | 19.7 min |
+| `ClassA` | 200 | 2026-11-28 15:00:12 | 2026-11-28 19:19:47 | 259.6 min |
+| `repo` | 20 | 2026-11-25 22:31:08 | 2026-11-28 17:51:10 | 4,040.0 min |
+| `root` | 4 | 2026-11-23 12:47:38 | 2026-11-25 20:16:02 | 3,328.4 min |
+
+All 600 Generation Alpha/Beta/Gamma files were written consecutively in a single 48.7-minute window (`2026-11-28 20:31:42` to `21:20:23 UTC`, 1–2 s gaps between folders). `ClassA` (200 files) was written earlier the same day over 259.6 min. Overall UTC date counts: `2026-11-28`: 801, `2026-11-27`: 18, `2026-11-25`: 3, `2026-11-23`: 2. Peak 35-minute burst: 470 files (`20:31:42` to `21:06:25 UTC`). Note: `scripts/convert_hf_to_subbit.py` writes `WEFT0001` with a 1 MB `0x55` dummy payload (matching Section A's two `repo:build/` placeholders); whether the same defect produced Section C's distinct formats (`WEFTMOD\x06/\x07/\x08`, `WEFT\x03`, etc.) is not verified here.
+
 ## D. Real `WEFTMOD\x01` containers: embedding / head presence
 
 | Directory | files | table entries | embed-like | head-like | note |

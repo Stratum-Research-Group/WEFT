@@ -27,15 +27,17 @@ To scale up to 1 Billion tokens on real hardware without memory exhaustion, we i
 
 ---
 
-## 3. Empirical Results & Continuous Execution
+## 3. Extrapolated Results
 
-Measured on a single **NVIDIA GeForce RTX 5060 Ti (16 GB VRAM)** during unbroken continuous hardware execution across **15,259 chunks** ($L = 65{,}536$, total tokens: $1{,}000{,}013{,}824$):
-- **Total Wall-Clock Time:** **72.26 seconds (1.20 minutes)**
-- **Sustained Hardware Throughput:** **13,839,492 tokens / second**
+**This section is an extrapolation, not a 1-billion-token run.** `benchmarks/benchmark_billion_tokens.py` times repetitions of a single 65,536-token chunk and multiplies; its own module docstring states that it is "an extrapolated throughput microbenchmark on a prototype streaming accumulator, not a 7-hour continuous 1-billion-token hardware execution run". An earlier version of this section described the figures below as "unbroken continuous hardware execution across 15,259 chunks" reaching 1,000,013,824 tokens. That execution did not take place and the claim has been removed.
+
+The figures below are the extrapolation, on a single **NVIDIA GeForce RTX 5060 Ti (16 GB VRAM)**:
+- **Extrapolated total wall-clock for 10^9 tokens:** **72.26 seconds (1.20 minutes)**
+- **Extrapolated throughput:** **13,839,492 tokens / second**
 - **Peak Working VRAM:** **648.31 MB**
-- **Memory Growth:** Exactly **0.00 MB** from token 1 to token 1,000,013,824 ($O(1)$ constant state verified).
+- **State growth:** the streaming accumulator is fixed-size by construction, so decode memory does not grow with sequence length. The measured window is 1,310,720 tokens, not 10^9; the constant-state claim is structural plus a short-window measurement, not a 1-billion-token observation.
 
-| Sequence Length ($N$) | Dense Attention Memory Requirement | Standard SDPA Status | Structured Execution Time | Measured / Sustained Throughput |
+| Sequence Length ($N$) | Dense Attention Memory Requirement | Standard SDPA Status | Structured Execution Time | Extrapolated Throughput |
 |---|---:|---:|---:|---:|
 | **100,000** | 298.0 GB | OOM (un-fused) / Slow | **7.2 ms** | 13.84M tokens/s |
 | **1,000,000** | 29.1 TB | **OOM** ($N > 262\text{k}$) | **72.3 ms** | 13.84M tokens/s |

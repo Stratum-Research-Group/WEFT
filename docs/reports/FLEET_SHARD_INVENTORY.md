@@ -13,6 +13,8 @@
 > only bytes 0..11 of each header, which is why the three Generation folders are byte-identical.
 > Treat every count on this page as a filesystem count. No model in this registry has been shown to
 > load and produce coherent text; see `docs/reports/CONTAINER_SCAN_2026-12-22.md`.
+> All 69 `certificate.json` files were script-written (literal `CLEAN`, target `350`); none came
+> from a verification run, and all 69 have been deleted (`ClassA`: 69 directories, 0 certificates).
 
 
 **Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0**

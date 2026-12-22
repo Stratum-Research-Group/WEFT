@@ -8,5 +8,8 @@
   "mean_layer_latency_ms": 15.474999108118936,
   "tokens_per_second": 157.64430842893023,
   "generated_token_count": 20,
-  "all_layers_healthy": true
+  "all_layers_healthy": true,
+  "superseded": true,
+  "superseded_date": "2026-12-22",
+  "superseded_reason": "tokens_per_second was computed as requested max_new_tokens / gen_time, not tokens actually generated, and the harness ran against a serve_any.py that predates b71989a; mean_layer_latency_ms came from a probe (forward_layer) that no longer exists. Do not trust tokens_per_second or compare latency with newer runs. See benchmarks/results/rerun_fixed_tps/live_bench_rerun.json for the fresh baseline."
 }

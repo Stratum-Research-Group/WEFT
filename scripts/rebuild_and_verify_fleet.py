@@ -246,7 +246,12 @@ def append_run_log(
                 for chunk in iter(lambda: f.read(1 << 20), b""):
                     h.update(chunk)
             sha = h.hexdigest()[:16]
-        ppl_r = f"{rep['ppl_ratio']:.4f}" if rep.get("ppl_ratio") is not None else "n/a"
+        if rep.get("ppl_ratio") is not None:
+            ppl_r = f"{rep['ppl_ratio']:.4f}"
+        elif rep.get("ppl_invalid_reason"):
+            ppl_r = f"invalid ({rep['ppl_invalid_reason']})"
+        else:
+            ppl_r = "n/a"
         status = "PASS" if rep.get("passed") else "FAIL"
         lines.append(
             f"| `{ts}` | `{commit}` | `{rep['model']}` | `{rep['mode']}` | {rep.get('attempt_shells', '')} | "

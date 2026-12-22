@@ -104,6 +104,12 @@ def audit_model(model_id: str, weft_path: str, texts: List[str], device: str = "
         torch.cuda.empty_cache()
 
     ppl_valid = bool(math.isfinite(fp_ppl) and math.isfinite(weft_ppl) and 1.0 <= fp_ppl < 10000.0)
+    if not math.isfinite(fp_ppl) or not math.isfinite(weft_ppl):
+        ppl_invalid_reason = f"non-finite ppl (fp16_ppl={fp_ppl}, weft_ppl={weft_ppl})"
+    elif not (1.0 <= fp_ppl < 10000.0):
+        ppl_invalid_reason = f"fp16_ppl={fp_ppl:.4f} outside [1, 10000)"
+    else:
+        ppl_invalid_reason = None
     return {
         "model": model_id,
         "weft_path": weft_path,
@@ -112,6 +118,7 @@ def audit_model(model_id: str, weft_path: str, texts: List[str], device: str = "
         "weft_ppl": round(weft_ppl, 4),
         "ppl_ratio": round(weft_ppl / max(fp_ppl, 1.0), 4) if ppl_valid else None,
         "ppl_valid": ppl_valid,
+        "ppl_invalid_reason": ppl_invalid_reason,
         "layers_audited": len(frob_errs),
         "mean_rel_frob_err": round(sum(frob_errs) / max(1, len(frob_errs)), 4),
         "max_rel_frob_err": round(max(frob_errs) if frob_errs else 0.0, 4),

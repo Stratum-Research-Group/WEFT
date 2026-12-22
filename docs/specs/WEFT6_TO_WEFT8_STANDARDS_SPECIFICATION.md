@@ -57,6 +57,8 @@ Rather than fragmenting the execution engine across incremental version numbers,
 | **`.weft7`** | `WEFTMOD\x07` | Decoupled Latent Bits + Sparse MoE | Gated Expert Slabs + $c_t^{\text{KV}}$ Latent | AVX-512 Bitmask Gating & Fused MLA | DeepSeek-V3/R1, Qwen3-Coder-Next, OLMoE (57x KV savings) |
 | **`.weft8`** | `WEFTMOD\x08` | Asymmetric Multi-Modal Scales | Aligned Sensor Slices ($7\text{DoF}$ Action/Mel) | PCIe Direct DMA (`io_uring`) + CMAC | OpenVLA Robotics, Whisper Large v3, Wan 2.2 Video |
 
+> **Implementation status (verified 2026-12-22):** None of `.weft6`, `.weft7`, or `.weft8` has a distinct on-disk binary payload implementation in the scanned fleets. All three are header-only copies: `scripts/weft_transcoder_pipeline.py:80-99` copies the 200 `ClassA` `WEFT\x03` shards three times, rewriting only bytes `0..11` (magic + uint16 major/minor version) and copying `raw_data[64:]` verbatim. The underlying `ClassA` payload is a synthetic repeating 64 KiB modular ramp (`(b_idx * 31 + i * 13) & 0xFF` or `(b_idx * 37 + i * 19) & 0xFF`), not model weights. See `docs/reports/CONTAINER_SCAN_2026-12-22.md`.
+
 ---
 
 ## 3. Detailed Binary Container Layout (64-Byte Aligned Standard)
@@ -127,4 +129,4 @@ On `/run/media/akarta/AI/weft/models/`:
 - **Factorization & Kernel Cost (`openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_`):** Grounds WEFT-6/7/8 structured tensor-factorization and GEMM/GEMV cost claims in Lean 4-verified Euclidean tensor-price machinery, Valiant hierarchy separations ($\mathrm{VF} \subsetneq \mathrm{VBP} \subsetneq \mathrm{VP} \subsetneq \mathrm{VNP}$), matrix-multiplication exponent $\omega = 9/4$ (`MatrixExponent.square_exponent`), and logarithmic FFT/integer-multiplication exponents (`UniformFourier.lean`).
 - **Singlet/Uncrossing & ETH Disambiguation (`openai-math/378_The_Exponential_Time_Hypothesis_is_False`):** Provides the verified subexponential-time, polynomial-space exact $k$-SAT counting backdrop (`SubexponentialSAT.exact_count_and_sat`) for WEFT's singlet/uncrossing complexity framing, while disambiguating WEFT's quantum **Eigenstate Thermalization Hypothesis (`Weft.ETH`)** from the falsified complexity-theoretic Exponential Time Hypothesis.
 
-Each generation directory contains the full 69-model fleet, accompanied by 64-byte aligned `.weft` binary shards, companion GGUFs, manifests, and cryptographic Lean 4 invariance certificates.
+Each generation directory contains copies of the same 200 synthetic `ClassA` shards (bytes `0..11` rewritten only — one synthetic fleet copied three times, not three distinct implemented fleets), accompanied by stub companion GGUFs, manifests, and generated JSON certificates. See `docs/reports/CONTAINER_SCAN_2026-12-22.md`.

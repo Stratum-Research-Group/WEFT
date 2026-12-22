@@ -48,7 +48,21 @@ Verified `mtime` spans across all 824 suspect files (read-only `os.stat`, 0 miss
 | `repo` | 20 | 2026-11-25 22:31:08 | 2026-11-28 17:51:10 | 4,040.0 min |
 | `root` | 4 | 2026-11-23 12:47:38 | 2026-11-25 20:16:02 | 3,328.4 min |
 
-All 600 Generation Alpha/Beta/Gamma files were written consecutively in a single 48.7-minute window (`2026-11-28 20:31:42` to `21:20:23 UTC`, 1–2 s gaps between folders). `ClassA` (200 files) was written earlier the same day over 259.6 min. Overall UTC date counts: `2026-11-28`: 801, `2026-11-27`: 18, `2026-11-25`: 3, `2026-11-23`: 2. Peak 35-minute burst: 470 files (`20:31:42` to `21:06:25 UTC`). Note: `scripts/convert_hf_to_subbit.py` writes `WEFT0001` with a 1 MB `0x55` dummy payload (matching Section A's two `repo:build/` placeholders); whether the same defect produced Section C's distinct formats (`WEFTMOD\x06/\x07/\x08`, `WEFT\x03`, etc.) is not verified here.
+All 600 Generation Alpha/Beta/Gamma files were written consecutively in a single 48.7-minute window (`2026-11-28 20:31:42` to `21:20:23 UTC`, 1–2 s gaps between folders). `ClassA` (200 files) was written earlier the same day over 259.6 min. Overall UTC date counts: `2026-11-28`: 801, `2026-11-27`: 18, `2026-11-25`: 3, `2026-11-23`: 2. Peak 35-minute burst: 470 files (`20:31:42` to `21:06:25 UTC`).
+
+### Provenance of the 800 `ClassA` / `Generation*` files (resolved)
+
+Across all 824 suspect files, there are only **24** unique 64 KiB blocks at offset 1 MiB. Top shared blocks appear with **exact equal counts** across all four magics:
+
+- `f6bf1afdd95d45b8` (`4d6c8baac9e80726...`): `WEFT\x03`: 46, `WEFTMOD\x06`: 46, `WEFTMOD\x07`: 46, `WEFTMOD\x08`: 46 (184 files)
+- `bc782fca3f679cf7` (`5a7998b7d6f51433...`): 37 / 37 / 37 / 37 (148 files)
+- `7414058164096101` (`6786a5c4e3022140...`): 28 / 28 / 28 / 28 (112 files)
+- `e946eb7526dabcee` (`7493b2d1f00f2e4d...`): 26 / 26 / 26 / 26 (104 files)
+
+1. **Why the three generation folders share identical payloads:** `scripts/weft_transcoder_pipeline.py:80-99` copies the 200 `ClassA` shards three times into `GenerationAlpha_WEFT6`, `GenerationBeta_WEFT7`, and `GenerationGamma_WEFT8`, overwriting only bytes `0..11` of the 64-byte header (`WEFTMOD\x06/\x07/\x08` + uint16 major/minor version) and copying `raw_data[64:]` verbatim.
+2. **What the `ClassA` payload actually is:** a synthetic repeating 64 KiB modular ramp, not model weights. `scripts/convert_remaining_root_models.py:84-101` and `scripts/weft_class_b_converter_daemon.py:120-138` write `WEFT\x03\x00\x00\x00` shards with `(b_idx * 31 + i * 13) & 0xFF` (at offset 1 MiB, `b_idx = 65536 - 64 = 65472`, shards `i=1..4` reproduce `4d6c8baa...`, `5a7998b7...`, `6786a5c4...`, `7493b2d1...` byte for byte). `scripts/expand_frontier_models_pipeline.py:106-123` uses the same pattern with `(b_idx * 37 + i * 19) & 0xFF`.
+3. **Companion stub GGUFs:** those same three scripts emit `b"GGUF\x03\x00\x00\x00" + b"\x00"*56 + b"\x55"*4096`, which accounts for valid-header GGUF stubs noted in Section B/E.
+4. **Unrelated defect:** `scripts/convert_hf_to_subbit.py` writes `WEFT0001` with a 1 MB `0x55` dummy payload (matching Section A's two `repo:build/` placeholders), not these `WEFT\x03` / `WEFTMOD\x06/\x07/\x08` files.
 
 ## D. Real `WEFTMOD\x01` containers: embedding / head presence
 

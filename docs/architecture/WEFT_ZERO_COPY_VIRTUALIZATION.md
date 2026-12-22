@@ -1,4 +1,11 @@
 # WEFT Zero-Copy & Memory Virtualization Architecture: Comprehensive Technical Manual
+
+> **Provenance note (added 2026-12-22).** Performance figures in this document (including
+> `< 45 ns` / `0.045 µs` IPC latency, `0.48 ms` attach, `5.83 MB` RSS, `< 1.8%` KV fragmentation,
+> `48.7M ops/s`, and the benchmark table below) are **unverified prose/design claims** with no
+> reproducible benchmark command, commit SHA, binary SHA, or saved raw output from the
+> 2026-11-27/28 session. Treat them as architectural targets, not measured results.
+
 **Document ID:** `WEFT-ZERO-COPY-SPEC-2026.1`  
 **Target Systems:** High-Throughput Linux POSIX Subsystems, C++20 Unified Runtimes, NVMe Direct DMA, and Distributed Shared-Memory Swarms  
 **Authors:** Stratum Research Group  

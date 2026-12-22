@@ -47,17 +47,35 @@ def fetch_model_snapshot(model_id: str, local_files_only: bool = False) -> str:
 def write_fleet_report(reports: List[Dict[str, Any]], out_path: Path) -> None:
     lines = [
         "# WEFT Fleet Rebuild & Pre/Post Verification Report\n",
-        "| Model | Mode | Status | Size (MB) | Avg Cos Sim | Avg KL Div | Top-1 | Top-5 | Artifact |",
-        "|---|---|---|---:|---:|---:|---:|---:|---|",
+        "| Model | Mode | Shells | Quant/Dense | Status | Size (MB) | Avg Cos Sim | Avg KL Div | Top-1 Match | Top-5 Overlap | Artifact |",
+        "|---|---|---:|---|---|---:|---:|---:|---:|---:|---|",
     ]
     for r in reports:
         status = "PASS" if r.get("passed") else "FAIL"
+        shells = r.get("num_shells", r.get("attempt_shells", "n/a"))
+        rs = r.get("reload_stats") or {}
+        qd = (
+            f"{rs.get('quant_replaced', 'n/a')}/{rs.get('dense_restored', 'n/a')}"
+            if rs
+            else "n/a"
+        )
         lines.append(
-            f"| `{r.get('model')}` | `{r.get('quant_mode')}` | **{status}** | "
+            f"| `{r.get('model')}` | `{r.get('quant_mode')}` | {shells} | {qd} | **{status}** | "
             f"{r.get('weft_size_mb', 0.0):.2f} | {r.get('avg_cos_sim', 0.0):.4f} | "
             f"{r.get('avg_kl_div', 0.0):.4f} | {r.get('top1_match_rate', 0.0):.1%} | "
             f"{r.get('top5_overlap_rate', 0.0):.1%} | `{r.get('weft_path') or 'n/a'}` |"
         )
+    lines.append("")
+    lines.append(
+        "> Metric notes: `Top-1 Match` is exact argmax agreement (`weft_top1 == fp_top1`). "
+        "`Top-5 Overlap` is set intersection fraction (`|fp_top5 & weft_top5| / |fp_top5|`), "
+        "not recall@5, so it can be lower than `Top-1 Match`. "
+        "`Size (MB)` is the total `.weft` container size including all `dense_restored` tensors "
+        "and `num_shells` residual shells (mode name `e8_1bpw_ldlq` does not change when retried with `num_shells > 1`). "
+        "In `reload_stats`, `zeroed_parameters` is the pre-restore zero-leakage wipe count (`weft/converter.py:757-767`), "
+        "not parameters left zeroed; full restoration holds when `quant_replaced + dense_restored + tied_restored == zeroed_parameters` "
+        "(e.g. `248 + 178 + 0 == 426`)."
+    )
     lines.append("")
     for r in reports:
         lines.append(f"## `{r.get('model')}` (`{r.get('quant_mode')}`)\n")

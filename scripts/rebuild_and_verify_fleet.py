@@ -188,8 +188,74 @@ def run_fleet_pipeline(
     write_fleet_report(reports, report_path)
     json_path = report_path.with_suffix(".json")
     json_path.write_text(json.dumps(reports, indent=2), encoding="utf-8")
-    print(f"[fleet] Wrote {report_path} and {json_path}", flush=True)
+    append_run_log(
+        reports=reports,
+        run_log_path=report_path.parent / "RUN_LOG.md",
+        quantize_embeddings=quantize_embeddings,
+        quantize_embeddings_int4=quantize_embeddings_int4,
+        quantize_embeddings_pq=quantize_embeddings_pq,
+        distill_steps=distill_steps,
+    )
+    print(f"[fleet] Wrote {report_path}, {json_path}, and appended to {report_path.parent / 'RUN_LOG.md'}", flush=True)
     return all_ok
+
+
+def append_run_log(
+    reports: List[Dict[str, Any]],
+    run_log_path: Path,
+    quantize_embeddings: bool = False,
+    quantize_embeddings_int4: bool = False,
+    quantize_embeddings_pq: bool = False,
+    distill_steps: int = 0,
+) -> None:
+    """Append one row per run to a tracked, never-rewritten markdown run log."""
+    import hashlib
+    import subprocess
+    from datetime import datetime, timezone
+
+    try:
+        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+    except Exception:
+        commit = "unknown"
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    eq_parts = []
+    if quantize_embeddings_pq:
+        eq_parts.append("pq")
+    if quantize_embeddings_int4:
+        eq_parts.append("int4")
+    elif quantize_embeddings:
+        eq_parts.append("int8")
+    embed_quant = "+".join(eq_parts) if eq_parts else "fp16"
+
+    run_log_path.parent.mkdir(parents=True, exist_ok=True)
+    if not run_log_path.exists():
+        header = (
+            "# WEFT Fleet Run Log (Append-Only)\n\n"
+            "| Timestamp | Commit | Model | Mode | Shells | Embed Quant | Distill Steps | Status | Size (MB) | Cos Sim | KL Div | Argmax Agree | PPL Ratio | Artifact SHA256 |\n"
+            "|---|---|---|---|---:|---|---:|---|---:|---:|---:|---:|---:|---|\n"
+        )
+        run_log_path.write_text(header, encoding="utf-8")
+
+    lines = []
+    for rep in reports:
+        sha = "n/a"
+        wp = rep.get("weft_path")
+        if wp and Path(wp).exists():
+            h = hashlib.sha256()
+            with open(wp, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            sha = h.hexdigest()[:16]
+        ppl_r = f"{rep['ppl_ratio']:.4f}" if rep.get("ppl_ratio") is not None else "n/a"
+        status = "PASS" if rep.get("passed") else "FAIL"
+        lines.append(
+            f"| `{ts}` | `{commit}` | `{rep['model']}` | `{rep['mode']}` | {rep.get('attempt_shells', '')} | "
+            f"`{embed_quant}` | {distill_steps} | **{status}** | {rep['size_mb']:.2f} | "
+            f"{rep['avg_cos_sim']:.4f} | {rep['avg_kl_div']:.4f} | {rep['top1_match_rate'] * 100:.1f}% | "
+            f"{ppl_r} | `{sha}` |\n"
+        )
+    with open(run_log_path, "a", encoding="utf-8") as f:
+        f.writelines(lines)
 
 
 def main() -> int:

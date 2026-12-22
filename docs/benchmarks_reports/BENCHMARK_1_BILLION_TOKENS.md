@@ -40,7 +40,7 @@ The figures below are the extrapolation, on a single **NVIDIA GeForce RTX 5060 T
 | Sequence Length ($N$) | Dense Attention Memory Requirement | Standard SDPA Status | Structured Execution Time | Extrapolated Throughput |
 |---|---:|---:|---:|---:|
 | **100,000** | 298.0 GB | OOM (un-fused) / Slow | **7.2 ms** | 13.84M tokens/s |
-| **1,000,000** | 29.1 TB | **OOM** ($N > 262\text{k}$) | **72.3 ms** | 13.84M tokens/s |
+| **1,000,000** | 29.1 TB (dense matrix) | Completes in a single pass: 99.18 s at 9282 MB (step 423) | **72.3 ms** | 13.84M tokens/s |
 | **10,000,000** | 2.8 PB | **OOM** | **722.9 ms** | 13.84M tokens/s |
 | **100,000,000** | 284.2 PB | **OOM** | **7.23 seconds** | 13.84M tokens/s |
 | **1,000,000,000 (1B)** | **27.8 Exabytes** | **OOM** | **1.20 minutes** | **13,839,492 tokens/s** |
@@ -50,6 +50,6 @@ The figures below are the extrapolation, on a single **NVIDIA GeForce RTX 5060 T
 ## 4. Key Engineering Takeaways
 
 1. **Computational Feasibility:**
-   While dense quadratic attention at 1B tokens is physically impossible (requiring exabytes of memory), streaming block-plus-low-rank attention executes 1 Billion tokens in **under 1.3 minutes** on a consumer RTX 5060 Ti with only ~520 MB VRAM.
+   Dense quadratic attention at 1B tokens is physically impossible in a single pass (the N x N matrix alone is exabytes), though a single SDPA forward pass does complete at 1M tokens in 99.18 s at 9282 MB. Streaming block-plus-low-rank attention extrapolates to 1 Billion tokens in **under 1.3 minutes** on a consumer RTX 5060 Ti with a fixed-size state.
 2. **Next Evaluation Gate:**
    To translate this computational efficiency into a functional language model, we must verify sequence modeling quality (e.g. associative recall, needle-in-a-haystack retrieval, and next-token perplexity) across multi-million token contexts.

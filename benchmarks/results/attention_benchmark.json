@@ -1,0 +1,77 @@
+{
+  "timestamp_utc": "2026-12-22T21:06:13.133680+00:00",
+  "git_commit": "b8f5a4bdad784ee02eb3a39e70c8c3f740ee3176",
+  "git_dirty": true,
+  "device": "NVIDIA GeForce RTX 5060 Ti",
+  "torch_version": "2.15.0+cu132",
+  "cuda_version": "13.2",
+  "seed": 42,
+  "config": {
+    "d_model": 1024,
+    "n_heads": 16,
+    "batch_size": 1,
+    "dtype": "torch.float16",
+    "window_size": 256,
+    "struct_rank": 32,
+    "weft_num_state_heads": 4,
+    "weft_state_rank": 16,
+    "warmup": 5,
+    "iters": 20
+  },
+  "results": [
+    {
+      "seq_len": 1024,
+      "sdpa_ms": 0.1571,
+      "sdpa_peak_mb": 20.44,
+      "struct_ms": 0.1519,
+      "struct_peak_mb": 58.5,
+      "weft_ms": 1.1699,
+      "weft_peak_mb": 64.66
+    },
+    {
+      "seq_len": 2048,
+      "sdpa_ms": 0.4275,
+      "sdpa_peak_mb": 30.5,
+      "struct_ms": 0.2066,
+      "struct_peak_mb": 74.56,
+      "weft_ms": 4.4126,
+      "weft_peak_mb": 86.91
+    },
+    {
+      "seq_len": 4096,
+      "sdpa_ms": 2.0856,
+      "sdpa_peak_mb": 50.63,
+      "struct_ms": 0.4783,
+      "struct_peak_mb": 106.69,
+      "weft_ms": 8.1773,
+      "weft_peak_mb": 131.41
+    },
+    {
+      "seq_len": 8192,
+      "sdpa_ms": 6.3353,
+      "sdpa_peak_mb": 90.88,
+      "struct_ms": 0.7728,
+      "struct_peak_mb": 170.94,
+      "weft_ms": 28.7027,
+      "weft_peak_mb": 220.41
+    },
+    {
+      "seq_len": 16384,
+      "sdpa_ms": 24.81,
+      "sdpa_peak_mb": 171.38,
+      "struct_ms": 2.0345,
+      "struct_peak_mb": 299.44,
+      "weft_ms": 36.2119,
+      "weft_peak_mb": 398.41
+    },
+    {
+      "seq_len": 32768,
+      "sdpa_ms": 99.6314,
+      "sdpa_peak_mb": 332.38,
+      "struct_ms": 3.551,
+      "struct_peak_mb": 556.44,
+      "weft_ms": 48.7833,
+      "weft_peak_mb": 754.41
+    }
+  ]
+}

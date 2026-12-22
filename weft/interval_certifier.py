@@ -1,8 +1,13 @@
 """
-Rigorous Floating-Point Interval Arithmetic Bound Validator for WEFT Quantization.
-Uses Higham's rigorous IEEE-754 binary64 summation bound gamma_N = (N*u)/(1 - N*u)
-and mpmath arbitrary-precision interval arithmetic (mpmath.mpi) to compute guaranteed
-non-vacuous quality intervals across sub-bit, E8, and Leech quantized layers (FIX 20 / Gate G10).
+Floating-Point Binary64 Error-Bound Validator for WEFT Quantization.
+Uses Higham's binary64 summation bound gamma_N = (N*u)/(1 - N*u) and mpmath.mpi
+to wrap the final scalar reduction sums (sum of squares, dot product) after
+reconstructing W_rec and residuals in PyTorch float64.
+
+NOTE (scope limitation): This module does NOT perform interval arithmetic over
+the matrix multiplication inside _reconstruct_f64() or torch.matmul(x64, w_rec64.t()),
+nor over the subtraction diff64 = w64 - w_rec64. It therefore is NOT a rigorous
+end-to-end interval enclosure of quantization/matmul rounding error.
 """
 
 from typing import Dict, Any, Optional
@@ -13,7 +18,10 @@ mpmath.mp.dps = 25
 
 
 class RigorousIntervalQuantizationValidator:
-    """Computes guaranteed interval enclosures for Frobenius error, cosine, norm ratio, and activation error."""
+    """Computes binary64 reduction-sum error intervals for Frobenius error, cosine, norm ratio, and activation error.
+
+    Class name is retained for API compatibility; see module docstring for scope limitations.
+    """
 
     @staticmethod
     def _gamma_n(n_ops: int) -> float:
@@ -54,7 +62,7 @@ class RigorousIntervalQuantizationValidator:
         X_calib: Optional[torch.Tensor] = None,
     ) -> Dict[str, Any]:
         """
-        Computes mathematically rigorous interval enclosures for:
+        Computes binary64 reduction-sum intervals (NOT end-to-end matmul enclosures) for:
           - relative Frobenius error ||W - W_rec||_F / ||W||_F
           - weight cosine similarity <W, W_rec> / (||W||_F ||W_rec||_F)
           - Frobenius norm ratio ||W_rec||_F / ||W||_F
@@ -103,6 +111,7 @@ class RigorousIntervalQuantizationValidator:
             "weight_cosine_lower_bound": cos_min,
             "norm_ratio_interval": [nr_min, nr_max],
             "norm_ratio_midpoint": nr_mid,
+            "enclosure_scope": "binary64_reduction_only",
             # FIX 20 / Gate G7 non-vacuous certification:
             "is_production_certified": bool(err_max < 0.50 and cos_min > 0.85 and 0.2 <= nr_mid <= 2.0),
         }

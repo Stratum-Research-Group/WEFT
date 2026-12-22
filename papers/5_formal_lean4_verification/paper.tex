@@ -26,7 +26,7 @@
 \begin{abstract}
 While deep learning architectures continue to scale empirical performance, their core algebraic operators and state recurrence bounds are overwhelmingly validated through heuristic observations and synthetic simulations. In this work, we present a complete formal mathematical specification and machine-checked proof suite in the \textbf{Lean 4 interactive theorem prover} for deep sequence modeling state operators. We formally verify two foundational mathematical results:
 (1) \textbf{The Discrete Singlet Uncrossing Identity}: We prove that the permutation crossing/swap operator $X_1(x, y, u, v)$ factors identically as the identity tensor minus an outer-product singlet projector ($X_1 = I_1 - s \otimes s$), providing an exact algebraic guarantee that removes path crossings in topological tensor routing networks; and
-(2) \textbf{Decay Invariant Recurrent State Boundedness}: We prove that under any sequence length $t \to \infty$ and arbitrary bounded input vectors $\|u_t\| \le M$, an exponentially-decayed linear associative recurrent state $R_t = \gamma R_{t-1} + u_t$ with learned decay $\gamma \in (0, 1)$ is strictly bounded by the convergent geometric series limit $|R_t| \le \frac{M}{1 - \gamma}$, mathematically guaranteeing zero numerical divergence or explosion. This paper bridges the gap between deep sequence modeling and formal methods in pure mathematics.
+(2) \textbf{Discrete Scaled-Integer Recurrence Invariant}: We prove a scaled natural-number (\texttt{Nat}) arithmetic step invariant (\texttt{recurrent\_lyapunov\_stability\_invariant}, \texttt{formal/NetworkStatements.lean:74}): given $\gamma_{\text{num}} < \gamma_{\text{den}}$, $S \le L$, and $M_{\text{in}} \cdot \gamma_{\text{den}} \le L \cdot (\gamma_{\text{den}} - \gamma_{\text{num}})$, it follows that $\gamma_{\text{num}} \cdot S + M_{\text{in}} \cdot \gamma_{\text{den}} \le L \cdot \gamma_{\text{den}}$, together with a generic induction lemma (\texttt{recurrent\_state\_inductive\_boundedness}) lifting step invariance to all $t \in \mathbb{N}$. These proofs establish an exact discrete arithmetic invariant over \texttt{Nat} and do \emph{not} formally prove a continuous real-valued or IEEE-754 floating-point geometric-series limit $|R_t| \le \frac{M}{1 - \gamma}$. This paper bridges the gap between deep sequence modeling and formal methods in pure mathematics.
 \end{abstract}
 
 \section{Introduction}
@@ -78,8 +78,8 @@ theorem recurrent_lyapunov_stability_invariant
   omega
 \end{verbatim}
 
-\section{Strict Kernel Comparator and Odlyzko Interval Bounds}
-To eliminate reward hacking in test-time reinforcement learning (RLVR), we introduce a kernel-level comparator that inspects \texttt{\#print axioms} to reject any proof that relies on \texttt{sorryAx} or custom unproven axioms. Furthermore, borrowing rigorous interval arithmetic methods from Riemann hypothesis zeros verification (the Odlyzko method), we certify sub-bit weight reconstruction error intervals $[e_{\min}, e_{\max}]$ across model layers, guaranteeing that true operator norm drift satisfies $\|W - \hat{W}\|_2 < 1.0$.
+\section{Strict Kernel Comparator and Binary64 Error Bounding}
+To eliminate reward hacking in test-time reinforcement learning (RLVR), we introduce a kernel-level comparator that inspects \texttt{\#print axioms} to reject any proof that relies on \texttt{sorryAx} or custom unproven axioms. In addition, we provide a floating-point diagnostic helper (\texttt{weft/interval\_certifier.py}) that wraps final \texttt{float64} reduction sums in \texttt{mpmath.mpi} intervals using Higham's summation bound $\gamma_N$ to report relative Frobenius error, weight cosine similarity, and norm ratio; it does \emph{not} perform interval arithmetic over the underlying matrix multiplication itself.
 
 \section{Conclusion}
 This work provides an open-source template for certifying neural state transition operators inside interactive proof assistants.

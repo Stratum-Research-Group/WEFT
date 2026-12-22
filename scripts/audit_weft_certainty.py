@@ -103,13 +103,15 @@ def audit_model(model_id: str, weft_path: str, texts: List[str], device: str = "
     if device.startswith("cuda"):
         torch.cuda.empty_cache()
 
+    ppl_valid = bool(math.isfinite(fp_ppl) and math.isfinite(weft_ppl) and 1.0 <= fp_ppl < 10000.0)
     return {
         "model": model_id,
         "weft_path": weft_path,
         "heldout_sequences": len(texts),
         "fp16_ppl": round(fp_ppl, 4),
         "weft_ppl": round(weft_ppl, 4),
-        "ppl_ratio": round(weft_ppl / max(fp_ppl, 1e-9), 4),
+        "ppl_ratio": round(weft_ppl / max(fp_ppl, 1.0), 4) if ppl_valid else None,
+        "ppl_valid": ppl_valid,
         "layers_audited": len(frob_errs),
         "mean_rel_frob_err": round(sum(frob_errs) / max(1, len(frob_errs)), 4),
         "max_rel_frob_err": round(max(frob_errs) if frob_errs else 0.0, 4),

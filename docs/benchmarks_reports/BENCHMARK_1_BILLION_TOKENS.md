@@ -13,7 +13,7 @@ Evaluating a context length of **$N = 1{,}000{,}000{,}000$ (1 Billion tokens)** 
   $$10^9 \times 1024 \times 2 \text{ bytes} \approx \mathbf{1.91 \text{ Terabytes of RAM}}$$
 - **Dense Pairwise Attention Matrix:** An $N \times N$ attention grid with 16 heads requires:
   $$16 \times 10^9 \times 10^9 \times 2 \text{ bytes} \approx \mathbf{27.8 \text{ Exabytes of Memory}}$$
-- **Standard Attention Crash Point:** Standard PyTorch SDPA (FlashAttention) fails with CUDA Out-of-Memory on this single 16GB GPU at $N \ge 524{,}288$ tokens.
+- **Standard Attention Crash Point (corrected 2026-12-22):** this document previously stated that PyTorch SDPA fails with CUDA Out-of-Memory on this single 16GB GPU at $N \ge 524{,}288$ tokens. That is contradicted by the same benchmark session. A single SDPA forward pass at $N = 1{,}048{,}576$ completes in 99.18 s at 9282.1 MB peak VRAM (step 423, `benchmarks/ramp_up_benchmark.py`); the arm that OOMs at that length is the structured/streaming path, which exceeds 13.7 GB. The constraint this document is about is decode-time KV-cache growth, not the prefill of a single pass.
 
 ---
 

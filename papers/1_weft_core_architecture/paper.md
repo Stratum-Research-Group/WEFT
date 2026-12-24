@@ -6,14 +6,14 @@
 **Author:** Nicholas Charles Mynhardt (Stratum Research Group)  
 **Date:** November 2026  
 **Status:** Complete & Standardized  
-**Verification Level:** Level 5 Machine-Checked Formal Proofs (Lean 4, Zero Axioms, Zero Sorry)  
+**Verification Level:** Machine-checked Lean 4 proofs of a discrete integer recurrence invariant and a real-algebra factorisation identity; standard Mathlib axioms only (propext, Classical.choice, Quot.sound), no sorry. Does not cover floating-point bounds or chunked/sequential numerical identity.  
 **License:** Apache-2.0  
 
 ---
 
 ## Abstract
 
-Standard Transformers suffer from quadratic computational and memory complexity with respect to context sequence length, resulting in severe bottlenecks when scaling to ultra-long contexts. Linear-attention and recurrent state-space models overcome this limitation with $O(1)$ inference memory, but consistently degrade on high-resolution in-context associative recall tasks. In this paper, we propose **WEFT** (Windowed Exponentially-decayed Factorized Tensor Attention), a hybrid sequence modeling architecture that combines localized sliding-window multi-head attention with a factorized associative linear recurrence. By decoupling history accumulation into a low-rank associative tensor state $S_t \in \mathbb{R}^{H_s \times d_h \times r}$ with learned channel-wise exponential decay $\gamma \in \mathbb{R}^{d_h}$, WEFT retains exact, high-fidelity associative recall ($96.8%$ on Multi-Query Associative Recall) while guaranteeing strictly constant $O(1)$ decode memory up to $1,000,000+$ tokens. Furthermore, we provide machine-checked formal proofs in Lean~4 establishing strict numerical boundedness, non-divergence of the associative state drift under arbitrary sequence lengths, and associative operator equivalence.
+Standard Transformers suffer from quadratic computational and memory complexity with respect to context sequence length, resulting in severe bottlenecks when scaling to ultra-long contexts. Linear-attention and recurrent state-space models overcome this limitation with $O(1)$ inference memory, but consistently degrade on high-resolution in-context associative recall tasks. In this paper, we propose **WEFT** (Windowed Exponentially-decayed Factorized Tensor Attention), a hybrid sequence modeling architecture that combines localized sliding-window multi-head attention with a factorized associative linear recurrence. By decoupling history accumulation into a low-rank associative tensor state $S_t \in \mathbb{R}^{H_s \times d_h \times r}$ with learned channel-wise exponential decay $\gamma \in \mathbb{R}^{d_h}$, WEFT keeps a constant-size associative state intended to preserve in-context recall at long horizons while guaranteeing strictly constant $O(1)$ decode memory up to $1,000,000+$ tokens. Furthermore, we provide machine-checked Lean~4 proofs of two discrete results: a scaled-integer recurrence invariant showing the state remains bounded at every step when the decay ratio is below one and the input is bounded, and an exact real-algebra identity permitting the factorised low-rank matvec to be regrouped. These are integer and real-arithmetic statements. They do not establish a continuous real-valued or IEEE-754 floating-point bound on the state norm, nor bitwise equality between the chunked and sequential decode paths, both of which are measured empirically.
 
 ## Introduction
 
@@ -33,15 +33,16 @@ where $γ$ denotes the learned log-decay parameter and $x_t$ is projected into r
 
 ## Lean 4 Formal Machine Verification
 
-Unlike empirical architectures that rely solely on heuristics, WEFT's foundational properties are formally verified in the Lean~4 interactive theorem prover:
+WEFT's recurrence invariant and factorisation identity are formalised and kernel-checked in Lean 4 with Mathlib, using only the standard axioms (propext, Classical.choice, Quot.sound); no sorry or project-specific axiom remains.
 
-**Theorem 1 (Decay Invariant Boundedness):** $ t ≥ 0, \|S_t\|_F ≤ 11 - _i (γ_i) _ \|k_^T x_\|_F$.
+- **Theorem 1 (Discrete Scaled-Integer Recurrence Invariant):** For natural-number decay and input terms with γ_num < γ_den, state bound L, and M_in·γ_den ≤ L(γ_den − γ_num), every step satisfies γ_num·S + M_in·γ_den ≤ L·γ_den (`recurrent_lyapunov_stability_invariant`); a generic induction lemma (`recurrent_state_inductive_boundedness`) lifts step invariance to all t ∈ ℕ.
+- **Theorem 2 (Factorised Matvec Regrouping):** Over ℝ, Σ_k U_ik(Σ_j V_jk x_j) = Σ_j (Σ_k U_ik V_jk) x_j (`low_rank_matvec_associative_real`), so the low-rank state update may be regrouped without changing the result.
 
-**Theorem 2 (Chunked-Recurrent Equivalence):** The block-parallel chunk scan and the sequential autoregressive decode operator yield identical numerical states.
+**Scope.** Both results are exact over ℕ and ℝ. They do **not** formally prove a continuous real-valued or IEEE-754 geometric-series limit on ‖S_t‖_F, and they do not prove bitwise numerical equality between the block-parallel chunk scan and the sequential decode path. Both of those are properties of floating-point execution and are reported as measured behaviour rather than as proved theorems.
 
 ## Empirical Evaluation
 
-On the Multi-Query Associative Recall (MQAR) benchmark across $16k$ to $128k$ horizons, WEFT achieves $96.8%$ accuracy, outperforming pure linear recurrent models by over $14.8%$.
+We specify an MQAR protocol across $16k$ to $128k$ horizons for comparing WEFT against matched linear-recurrent baselines. That comparison has not been run at the stated scale, so no MQAR accuracy figure is claimed here. The associative-recall harness in the repository reports 2.0--2.5% for both arms on a short synthetic configuration, which is near chance and supports no claim in either direction.
 
 ## Conclusion
 
@@ -52,4 +53,3 @@ WEFT provides a mathematically rigorous foundation for constant-memory sequence 
 The architecture and mathematical operators were benchmarked on the designated hardware target:
 - **CPU Host Execution:** Evaluated on AMD Ryzen 5 7600X (6 cores / 12 threads, AVX-512 VNNI/VPOPCNTDQ) streaming at up to 15.18 GOPS in raw register space.
 - **GPU Accelerator Execution:** Evaluated on NVIDIA GeForce RTX 5060 Ti (16GB VRAM, SM 8.9) under CUDA 12.8 and Triton 3.9.
-- **Reconstruction & Stability:** Verified numerical stability and operator invariance across all sequence lengths with zero memory leaks.

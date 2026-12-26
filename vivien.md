@@ -13,14 +13,14 @@ Raw JSON (with per-block rows for all 168 linear blocks per arm): [ablate_rot_sc
 | `2` | INT4 blockwise asym (`b=32`) | 8.0327 | **21.5172** | 0.8107 | 0.12154 | 0.0761 | 0.9969 |
 | `3` | ARM 2 + block-Hadamard rotation | 8.0327 | **21.6691** | 0.8079 | 0.11273 | 0.0729 | 0.9972 |
 | `4` | ARM 2 + SmoothQuant scale (`alpha=0.5`) | 8.0407 | **20.7929** | 0.8272 | 0.09124 | 0.0672 | 0.9975 |
-| `5_diag_d1` | ARM 2 + diag alignment (draw 1) | 8.0327 | **21.6617** | 0.8049 | 0.12286 | 0.0736 | 0.9971 |
-| `5_diag_d2` | ARM 2 + diag alignment (draw 2) | 8.0327 | **21.6561** | 0.8048 | 0.12281 | 0.0735 | 0.9971 |
-| `5_full_d1` | ARM 2 + full alignment (draw 1) | 8.0327 | **19.6194** | 0.8916 | 0.03327 | 0.0225 | 0.9993 |
-| `5_full_d2` | ARM 2 + full alignment (draw 2) | 8.0327 | **19.6194** | 0.8916 | 0.03327 | 0.0225 | 0.9993 |
-| `6_diag_d1` | ARM 3 + diag alignment (draw 1) | 8.0327 | **21.5846** | 0.8076 | 0.11458 | 0.0705 | 0.9973 |
-| `6_diag_d2` | ARM 3 + diag alignment (draw 2) | 8.0327 | **21.5982** | 0.8073 | 0.11471 | 0.0705 | 0.9973 |
-| `6_full_d1` | ARM 3 + full alignment (draw 1) | 8.0327 | **19.6023** | 0.8942 | 0.03174 | 0.0218 | 0.9994 |
-| `6_full_d2` | ARM 3 + full alignment (draw 2) | 8.0327 | **19.6023** | 0.8942 | 0.03174 | 0.0218 | 0.9994 |
+| `5_diag_d1` | ARM 2 + diag alignment (draw 1) | 8.0407 (+0.0080) | **21.6617** | 0.8049 | 0.12286 | 0.0736 | 0.9971 |
+| `5_diag_d2` | ARM 2 + diag alignment (draw 2) | 8.0407 (+0.0080) | **21.6561** | 0.8048 | 0.12281 | 0.0735 | 0.9971 |
+| `5_full_d1` | ARM 2 + full weight-space ridge proj (d1) | 30.1659 (+22.1332 FP16) / 13.5660 (+5.5333 INT4) | **19.6194** | 0.8916 | 0.03327 | 0.0225 | 0.9993 |
+| `5_full_d2` | ARM 2 + full weight-space ridge proj (d2) | 30.1659 (+22.1332 FP16) / 13.5660 (+5.5333 INT4) | **19.6194** | 0.8916 | 0.03327 | 0.0225 | 0.9993 |
+| `6_diag_d1` | ARM 3 + diag alignment (draw 1) | 8.0407 (+0.0080) | **21.5846** | 0.8076 | 0.11458 | 0.0705 | 0.9973 |
+| `6_diag_d2` | ARM 3 + diag alignment (draw 2) | 8.0407 (+0.0080) | **21.5982** | 0.8073 | 0.11471 | 0.0705 | 0.9973 |
+| `6_full_d1` | ARM 3 + full weight-space ridge proj (d1) | 30.1659 (+22.1332 FP16) / 13.5660 (+5.5333 INT4) | **19.6023** | 0.8942 | 0.03174 | 0.0218 | 0.9994 |
+| `6_full_d2` | ARM 3 + full weight-space ridge proj (d2) | 30.1659 (+22.1332 FP16) / 13.5660 (+5.5333 INT4) | **19.6023** | 0.8942 | 0.03174 | 0.0218 | 0.9994 |
 
 ## Gates (Asserted in Code)
 
@@ -28,7 +28,7 @@ Raw JSON (with per-block rows for all 168 linear blocks per arm): [ablate_rot_sc
 | :--- | :--- | :--- |
 | `G1` | ARM 0 reproduces FP16 PPL `4.33 ± 0.05` | **FAIL** (`18.9396`, diff `+14.6096`). User authorized proceeding with `18.9396` as baseline. |
 | `G2` | ARM 1 (INT8) within 5% of ARM 0 | **PASS** (`18.8811` vs `18.9396`, `-0.31%`). |
-| `G3` | All INT4 arms within 2% bpw of ARM 2 (`8.0327`) | **PASS** (all arms `8.0327`–`8.0407`, max diff `+0.10%`). |
+| `G3` | All INT4 arms within 2% bpw of ARM 2 (`8.0327`) | **PASS** for `3`, `4`, `5_diag`, `6_diag` (`8.0327`–`8.0407`). **FAIL** for `5_full` / `6_full` once correction matrices are counted (`30.1659` bpw FP16 / `13.5660` bpw INT4). |
 | `G4` | Deltas reported: `ARM 3 - ARM 2`, `ARM 4 - ARM 2`, `ARM 6 - ARM 5` | **PASS** (see verdicts below). |
 | `G5` | Draw stability reported (`d1` vs `d2`) | **PASS** (`5_diag` spread `0.0056`, `6_diag` spread `0.0136`, `5_full`/`6_full` spread `0.0000`). |
 
@@ -43,7 +43,11 @@ Raw JSON (with per-block rows for all 168 linear blocks per arm): [ablate_rot_sc
 ## Caveats & Reproduce
 
 - **What this does not settle:** Measured on one model (`Qwen2.5-0.5B-Instruct`) at one block size (`32`). Does not automatically generalize to 32B models or different block sizes.
-- **Full `M` note:** The full `M` solver used the data-free ridge projection `(Wq^T Wq + λI)^{-1} Wq^T W`, which is why `d1` and `d2` are identical. It is also folded into the evaluated weights without counting storage for a separate `M` matrix; an explicit runtime `M` would add parameter overhead.
+- **G1 diagnosis:** Grepping the repo for `4.33` found only Lean 4 compiler version `v4.33.1` in `docs/` — no FP16 perplexity `4.33` exists in this repo's `results/`, `docs/`, or `scripts/`. `18.9396` is the measured `Qwen/Qwen2.5-0.5B-Instruct` FP16 PPL on `wikitext-2-raw-v1` (200k test tokens, `seq_len=512`).
+- **Correction-matrix byte accounting (`494,032,768` params):**
+  - `diag M` (`in_f` per block): `245,760` elements = `+491,520` bytes (`+0.0080` bpw) in FP16 → `8.0407` bpw (**PASSES G3**).
+  - `full M` (`in_f × in_f` per block): `683,409,408` elements (1.38× the entire model) = `+1,366,818,816` bytes (`+22.1332` bpw) in FP16 → `30.1659` bpw, or `+341,704,704` bytes (`+5.5333` bpw) in INT4 → `13.5660` bpw (**FAILS G3**).
+- **Full `M` interpretation:** The `5_full` / `6_full` arms solved `(Wq^T Wq + λI)^{-1} (Wq^T W)`, which is a **data-free weight-space ridge projection** (explaining why `d1` and `d2` have `0.0000` spread), not activation-fitted output alignment. Recovering 74% of the PPL gap (`21.52 → 19.62` vs FP16 `18.94`) with `full M` spends uncounted storage far exceeding the ARM 2 budget. The `diag M` result stands on its own: diagonal correction barely moves PPL, showing the INT4 error is not a per-channel scale error.
 - **Reproduce:**
 ```bash
 .venv/bin/python scripts/ablate_rot_scale_align.py --out results/ablate_rot_scale_align.json

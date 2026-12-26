@@ -71,3 +71,17 @@ Baseline: FP16 PPL = `18.9396` (`16.0000` bpw), ARM 2 (`r=0`) PPL = `21.5172` (`
 | `full` | 19.6203 | 73.59% | +22.1332 | 30.1660 | +11.0666 | 19.0993 |
 
 **Conclusion:** The correction is **not low-rank**. At `r=64` it recovers only `20.60%` of the gap at `+1.0188` bpw (FP16). By `r=128` (`10.0703` bpw) it is still `1.92` PPL worse than plain INT8 (`18.8811` at `10.2155` bpw). At `r=512` (`15.6482` bpw, nearly FP16 size) it recovers only `44.72%`. The off-diagonal INT4 quantization error is spread across the full matrix.
+
+## Salient-Channel Mixed-Precision Arm
+
+Script: [eval_salient_channels.py](file:///home/akarta/Projects/0.WiP/Weft/scripts/eval_salient_channels.py) | Raw JSON: [salient_channels.json](file:///home/akarta/Projects/0.WiP/Weft/results/salient_channels.json)  
+Keeps the top-`k%` highest-magnitude input channels (calibration split, `seed=101`, `256` seqs) in FP16 and the rest in INT4 blockwise asymmetric (`b=32`).
+
+| Salient FP16 | PPL (200k test) | Gap Recovered | `+bpw` | Total bpw | Salient Cols |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `0.0%` (ARM 2) | 21.5172 | 0.00% | 0.0000 | 8.0327 | 0 |
+| `0.5%` | **20.5651** | **36.94%** | **+0.0400** | 8.0728 | 1,152 |
+| `1.0%` | **20.4752** | **40.42%** | **+0.0875** | 8.1202 | 2,472 |
+| `2.0%` | **20.3216** | **46.38%** | **+0.1744** | 8.2071 | 4,920 |
+
+**Verdict:** Salient-channel mixed precision beats every other INT4-budget method tested (`20.3216` PPL at `8.2071` bpw vs SmoothQuant `20.7929`, rotation `21.6691`, diag alignment `21.6617`, and `r=512` ridge correction `20.3645` at `15.6482` bpw — **44× less added overhead** than `r=512`). It still trails plain INT8 (`18.8811` PPL at `10.2155` bpw) by `1.44` PPL at `2.01` fewer bits per weight.

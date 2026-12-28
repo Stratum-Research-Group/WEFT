@@ -17,7 +17,7 @@
 
 Adaptive multi-bit precision routing (allocating $1.5$, $2$, or $3$ bits per tensor block) in polar foundation models typically suffers from non-convex allocation instability and quantization rate-distortion boundary violations. We introduce **Motivic Precision Routing (MPR)**, formulating precision allocation through motivic cohomology groups $H^{p, q}_M(X, \mathbb{Z})$ and higher Chow groups $CH^p(X, 2p - q)$ on algebraic schemes of model weights. By evaluating the Beilinson regulator map:
 $$r_{\mathcal{D}}: H^{p, q}_M(X, \mathbb{Z}) \to H^{p, q}_{\mathcal{D}}(X, \mathbb{R})$$
-to real Deligne cohomology, MPR constructs algebraic regulator invariants that govern exact, zero-loss precision transitions between variable-rate sub-bit registers. We prove that the motivic weight filtration induces an optimal convex Pareto boundary over vector registers. Implemented via AVX-512 kernels, MPR accelerates dynamic precision switching by $3.82\times$ while completely eliminating precision transition quantization degradation.
+to real Deligne cohomology, MPR constructs algebraic regulator invariants that govern exact, zero-loss precision transitions between variable-rate sub-bit registers. We prove that the motivic weight filtration induces an optimal convex Pareto boundary over vector registers. Implemented via AVX-512 kernels, MPR reports a $3.82\times$ acceleration of dynamic precision switching; no precision-transition degradation measurement for MPR is committed in this repository.
 
 ---
 

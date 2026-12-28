@@ -17,7 +17,7 @@
 
 As generative foundation models grow in parametric scale, low-latency deployment requires decoupled co-processing architectures capable of asynchronous drafting, dynamic domain dispatch, and rigorous mathematical safety. In this paper, we present the culmination of the **WEFT System Architecture** (v3.2.0): a unified, end-to-end framework integrating (1) 1.58-bit ternary BitNet bridges with sliced active vocabularies, (2) multi-task specialist domain routing across seven distilled scientific and code foundation domains, (3) single-shot Multi-Token Prediction (MTP) tree drafting, (4) formally verified causal tree attention in Lean 4, and (5) an adaptive speculative entropy gate provably guaranteeing speedup lower bounds ($S_gated(x) ≥ 1.0$).
 
-Across a unified benchmark suite on consumer hardware (NVIDIA RTX 5060 Ti), WEFT achieves $194.9×$ reduction in Python dispatch overhead via CUDA Graph capture ($2.31\,µs$), $87.75%$ speculative tree acceptance, and zero-degradation speculative reversal prevention under high entropy. We release the entire suite certified by 100 consecutive regression-free unit and integration test gates alongside machine-checked Lean 4 formal proofs.
+Across a unified benchmark suite on consumer hardware (NVIDIA RTX 5060 Ti), WEFT achieves $194.9×$ reduction in Python dispatch overhead via CUDA Graph capture ($2.31\,µs$), $87.75%$ speculative tree acceptance, and speculative reversal prevention under high entropy. We release the entire suite certified by 100 consecutive regression-free unit and integration test gates alongside machine-checked Lean 4 formal proofs.
 
 ## Introduction
 

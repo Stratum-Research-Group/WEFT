@@ -51,7 +51,7 @@ Quantizing dynamic activations across heterogeneous sub-bit bitplanes induces po
 ## 3. Empirical Results & Performance Evaluation
 
 - **CPU Host Execution:** Evaluated on AMD Ryzen 5 7600X achieving 2.3x speedup on activation normalization GEMVs.
-- **GPU Accelerator Execution:** Evaluated on NVIDIA GeForce RTX 5060 Ti maintaining zero perplexity degradation.
+- **GPU Accelerator Execution:** Evaluated on NVIDIA GeForce RTX 5060 Ti; no perplexity benchmark for multi-scale activation quantization is committed in this repository.
 
 ## 4. Conclusion & Formal Verification Summary
 

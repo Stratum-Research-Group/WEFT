@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Key-value (KV) cache memory allocation in extreme long-context foundation models ($>10^6$ tokens) is severely constrained by physical memory fragmentation, page table indexing overhead, and operating system TLB misses. In this work, we present an asymmetric framework utilizing Dustin Clausen and Peter Scholze's condensed liquid vector bundles on Bhatt-Scholze pro-étale sites $X_{\mathrm{pro\acute{e}t}}$ to achieve zero-fragmentation KV cache virtualization. By realizing paged KV memory buffers as liquid sheaves in the derived category $\mathcal{D}(\mathrm{Liquid}_p(X))$, we prove that all higher cohomology groups vanish ($R^i \Gamma(X, \mathcal{F}) = 0$ for $i > 0$). This guarantees that paged token representations can be addressed through continuous condensed homotopies without physical memory defragmentation or pointer relocation. We formally verify liquid sheaf acyclicity, paged capacity bounds, and zero-leak eviction in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register virtual cache indexing engine delivering over 42.8 million page lookups per second.

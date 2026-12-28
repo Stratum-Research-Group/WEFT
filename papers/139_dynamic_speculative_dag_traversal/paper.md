@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding accelerates autoregressive generation by evaluating draft candidate tokens in parallel. However, tree-based speculative decoding creates exponential leaf explosion for deeper draft depths ($K \ge 8$), flooding memory bandwidth with exponentially low-probability candidate paths. In this paper, we introduce **Dynamic Non-Uniform Speculative Branching**, collapsing candidate speculative trees into a Directed Acyclic Graph (DAG) dynamically pruned according to continuous target probability likelihoods. Candidate branches whose cumulative prior falls below an entropy-scaled rejection threshold $\tau$ are dynamically culled before memory allocation. We formally prove in pure Lean 4 that the accepted token sequence distribution matches the exact autoregressive target model distribution ($\mathcal{D}_{\text{accepted}} = \mathcal{D}_{\text{target}}$) under arbitrary non-uniform DAG pruning and node merging. Furthermore, we implement a branchless AVX-512 SIMD DAG traversal kernel that executes vectorized path filtering and prefix masking in vector registers. Empirical benchmarks demonstrate a $2.14\times$ reduction in verification compute and a $1.38\times$ improvement in end-to-end speculative acceptance rate over static candidate trees.

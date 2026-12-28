@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Non-linear activation functions in deep sub-bit neural networks (such as SwiGLU, GeLU, and ReLU) possess non-differentiable cusps or highly non-linear saturation manifolds that cause catastrophic gradient vanishing or numerical instability during low-bit backward passes. In this treatise, we present an asymmetric framework utilizing Jan Denef and François Loeser's motivic Milnor fibers $\mathcal{S}_{f, 0}$ and motivic zeta functions $Z_{\mathrm{mot}}(T) \in \mathcal{M}_{\mathbb{C}}[\mathbb{L}^{-1}][[T]]$ on arc spaces $\mathcal{L}(X)$ to model non-linear activation singularities. By treating non-linear activation gates as hypersurface singularities $f(x) = 0$, arc truncation levels $\mathcal{L}_n(X)$ classify the contact order of incoming activation vectors with the singularity locus. This allows non-differentiable cusps to be integrated over motivic Grothendieck rings $K_0(\mathrm{Var}_{\mathbb{C}})$, eliminating gradient explosion while preserving exact feature selectivity. We formally prove motivic Euler characteristic conservation, arc truncation monotonicity, and zero-cusp smoothness in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register motivic activation kernel running at over 36.5 million tokens per second.

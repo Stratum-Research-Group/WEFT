@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Traditional transformer inference engines incur substantial latency penalties during model initialization and weight deserialization, frequently requiring several gigabytes of heap memory and seconds of cold-load allocation time. In this paper, we demonstrate the architectural synergy between sub-bit factorized tensor containers (`.weft`) and zero-copy virtual memory management via POSIX `mmap()`. By aligning packed bitboard tensor payloads to 32-byte cache-line boundaries and pointing 512-bit SIMD registers directly to disk-backed physical pages, we achieve:

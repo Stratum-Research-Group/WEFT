@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Pruning parameters in frozen sub-bit foundation models is traditionally performed by thresholding weight magnitudes or second-order gradient Hessians. In extreme sub-bit regimes (e.g. 1.58-bit ternary), these Euclidean measures fail to capture non-linear parameter correlations, resulting in catastrophic capacity collapse. In this paper, we formulate a dual-domain parameter pruning framework based on Kontsevich's homological mirror symmetry on derived Calabi-Yau 3-folds and Calabi-Yau triality. We treat the network's parameter complex as an object in the derived category of coherent sheaves $\mathcal{D}^b(\operatorname{Coh}(X))$ on a Calabi-Yau variety $X$. By mapping $X$ to its symplectic mirror manifold $Y$, we show that coherent sheaves correspond under the mirror functor to special Lagrangian submanifolds in the Fukaya category $\operatorname{Fuk}(Y)$. We prove that parameter blocks whose mirror Lagrangian intersection Floer energy satisfies $E(L) \le \epsilon_{\text{mirror}}$ are topologically contractible and can be eliminated with zero distortion of output representation manifolds. We implement an AVX-512 SIMD dual-domain pruning engine in native C++ and formally prove Calabi-Yau mirror exactness and Hodge number conservation in pure Lean 4.

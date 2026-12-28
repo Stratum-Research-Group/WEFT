@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-context KV cache management methods typically prune tokens using instantaneous attention magnitudes or recency heuristics, inadvertently discarding key semantic connectors and damaging multi-hop reasoning. In this paper, we introduce **Asymmetric Persistent Homology & Vietoris-Rips Barcode Pruning for Long-Context Attention**, analyzing token activation point clouds through computational topology. We construct filtered Vietoris-Rips simplicial complexes $\text{VR}(X, \epsilon)$ across context layers and compute persistent homology barcodes $(b_i, d_i) \in \text{Dgm}_k(X)$. Topological noise with short lifespans $\ell_i = d_i - b_i < \tau_{\text{noise}}$ corresponds to ephemeral syntactic padding and is continuously evicted. Conversely, tokens anchoring persistent 0-dimensional connected components and 1-dimensional homological loops ($\ell_i \ge \tau_{\text{noise}}$)—representing essential semantic themes and circular reasoning dependencies—are locked in high-speed vector memory. We formally prove in pure Lean 4 the boundary operator nilpotency $\partial_k \circ \partial_{k+1} = 0$, that persistence lifetimes are non-negative ($d_i \ge b_i$), and the Bottleneck Stability Theorem:

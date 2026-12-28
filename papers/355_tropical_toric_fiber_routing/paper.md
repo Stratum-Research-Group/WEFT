@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Routing tokens across 128 fine-grained experts in a 1.04-Trillion parameter model requires compact top-$k$ dispatch geometries to avoid cache thrashing. We formulate **Tropical Toric Fiber Compactifications for Hyperscale MoE Routing**, representing expert selection as projections along tropical toric fibers. We prove that fiber compactification dimensions remain strictly positive and bounded by the expert lattice rank, ensuring deterministic constant-time gating. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

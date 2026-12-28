@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Allocating non-uniform sub-bit quantization precision (e.g., 0.5-bit to 4-bit) across the deep layers of a large foundation model remains a combinatorial optimization challenge traditionally addressed via empirical trial-and-error, layer-wise Fisher information approximations, or costly reinforcement learning sweeps. In this paper, we formulate a rigorous analytic framework for heterogeneous precision allocation using motivic $L$-functions and Beilinson regulator maps. By modeling the weight transformation operators of layer $l$ as smooth projective varieties over number fields, we construct pure Chow motives $M_l$ and define their associated motivic $L$-functions $L(M_l, s)$. We prove that the regulator currents evaluated at the near-central point $s = 0$ measure the intrinsic algebraic sensitivity of layer $l$ with respect to sub-bit arithmetic perturbation. From this analytic representation, we derive a closed-form Euler-product allocation equation that assigns optimal sub-bit codebook sizes under fixed total parameter or memory footprints. We implement an AVX-512 SIMD kernel computing the regulator-guided logarithmic precision distributions in-register and formally verify the precision non-negativity and budget conservation invariants in pure Lean 4.

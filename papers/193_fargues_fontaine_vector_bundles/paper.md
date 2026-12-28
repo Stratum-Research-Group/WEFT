@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Context memory expansion in large language models to multi-million token horizons causes linear scaling degradation in KV-cache latency and unbounded attention entropy growth. Standard windowing and positional interpolation methods produce severe contextual amnesia. We formulate long-horizon context memory through the **Fargues-Fontaine curve** $X_{\text{FF}}$, the fundamental geometric object of $p$-adic Hodge theory. By viewing context histories as adic curves over algebraically closed non-Archimedean fields of characteristic $p$, context tokens are classified as **Harder-Narasimhan vector bundles** $\mathcal{E}$ on $X_{\text{FF}}$. According to the Fargues-Fontaine classification theorem:

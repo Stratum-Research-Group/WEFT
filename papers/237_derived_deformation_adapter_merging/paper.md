@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Merging heterogeneous Low-Rank Adapters (LoRAs) trained on disjoint task distributions frequently causes severe interference, catastrophic forgetting, and task degradation when performed via standard linear weight averaging. We present **Asymmetric Derived Deformation Theory & Tangent Lie Algebroids for Zero-Shot Adapter Merging**, formalizing parameter adapters as formal moduli problems governed by differential graded Lie algebroids (dg-Lie algebroids) in the sense of Lurie and Pridham. In this framework, adapter weight states correspond to Maurer-Cartan elements $\text{MC}(L) = d\alpha + \frac{1}{2}[\alpha, \alpha] = 0$. Merging two adapters $\alpha_1, \alpha_2$ corresponds to evaluating the Baker-Campbell-Hausdorff (BCH) geodesic expansion over the tangent Lie algebroid:

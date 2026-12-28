@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Hardware-level quantization on next-generation accelerator tensor cores requires invariant weight normalization over non-archimedean discrete valuations. We formulate **Derived Koszul Duality for Non-Archimedean Weight Normalization on Blackwell Tensor Cores**, establishing that bar-cobar resolutions in the derived operadic category enforce exact scale normalization across discrete bitboards. We prove that total normalization capacity remains strictly non-negative, preserving the spectral radius of deep weight layers without floating-point division. Formally certified in pure Lean 4 with 0 axioms and 0 sorrys.

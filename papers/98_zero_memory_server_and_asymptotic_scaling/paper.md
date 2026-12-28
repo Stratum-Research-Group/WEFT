@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern microservice architectures for large language model deployment dedicate immense resident memory (RSS) and specialized accelerator hardware to maintain idle model weights in GPU High Bandwidth Memory (HBM). In this paper, we formulate the systems-level design of a **zero-memory HTTP/SSE inference daemon** powered by WEFT sub-bit factorized tensors. By coupling POSIX virtual memory page mapping (`mmap`) with multi-core OpenMP SIMD execution pipelines (AVX-512 VPOPCNTDQ), we prove:

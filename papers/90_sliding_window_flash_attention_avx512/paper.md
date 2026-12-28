@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard causal attention mechanisms in autoregressive transformer inference scale quadratically with context length $\mathcal{O}(N^2)$ in both computational cycles and KV cache footprint. While sliding-window attention (SWA) restricts attention interactions to a fixed localized neighborhood of $W$ tokens—reducing theoretical complexity to $\mathcal{O}(N \cdot W)$—conventional implementations materialize triangular or banded boolean attention mask matrices in DRAM or perform dynamic branching within inner vector loops. In this paper, we present an ultra-low latency, zero-mask sliding-window Flash-Attention kernel natively accelerated for AMD Zen 4 (AVX-512 VPOPCNTDQ) and modern vector microarchitectures. By analytically binding the inner accumulation intervals to $[k_{\text{start}}, k_{\text{end}}) = [\max(0, q_i - W + 1), \min(q_i + 1, N_{\text{kv}}))$, our kernel completely eliminates mask memory transactions and branch mispredictions, maintaining 100% SIMD vectorization efficiency. Furthermore, we formalize the boundary and causal invariants in Lean 4 with 0 axioms and 0 `sorry` placeholders, mathematically guaranteeing that all attended tokens strictly adhere to causal bounds and the maximum window length invariant without dynamic checks. Empirical evaluations demonstrate up to $3.4\times$ throughput speedups over standard dense causal attention at extended context lengths.

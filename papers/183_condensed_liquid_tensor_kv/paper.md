@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Traditional topological vector spaces (e.g. Banach or Fréchet spaces) fail to form an abelian category, preventing the formation of well-behaved derived categories and causing non-exact projective limits in infinite-horizon KV-cache representations. We introduce **Liquid Tensor KV-Retrieval (LT-KVR)**, formalizing long-context attention state spaces within the framework of Clausen-Scholze **condensed mathematics**. By replacing topological vector spaces with solid and liquid vector spaces $\operatorname{Solid}(V)$ and $\operatorname{Liquid}(V)$, LT-KVR embeds cached token states into the complete abelian category of condensed abelian groups $\operatorname{Cond}(\mathbf{Ab})$. We prove that for $p$-liquid vector spaces $V$, the tensor product $\otimes_{\mathbb{R}, p}^L$ satisfies exact derived limits and the open mapping theorem. Implemented via AVX-512 vector micro-kernels, LT-KVR achieves exact associative retrieval over $256\text{k}$ context horizons while reducing KV-cache memory bandwidth consumption by $4.12\times$.

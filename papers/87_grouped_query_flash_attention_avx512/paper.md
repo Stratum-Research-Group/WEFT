@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern generative autoregressive architectures (e.g. Llama-3, Gemma-2, Mistral) employ Grouped-Query Attention (GQA) and Multi-Query Attention (MQA) to reduce key-value cache memory bandwidth during token generation. While conventional execution runtimes broadcast or duplicate KV heads across query groups in global DRAM before attention kernel invocation, this materialization incurs substantial cache pollution and memory traffic. In this paper, we introduce an in-register Grouped-Query Flash-Attention kernel (`subbit_gqa_flash_attention_avx512`) optimized for AVX-512 F/DQ registers on AMD Zen 4 microarchitectures. Multiple query heads ($H_q$) dynamically map to compact shared key-value heads ($H_{kv}$) via in-register quotient base-pointer arithmetic ($h_{kv} = \lfloor h_q / G \rfloor$), accumulating dot-product logits and normalized value projections entirely within 512-bit ZMM registers without intermediate replication buffers. We formally verify head group partitioning bounds, single-head MQA limits, and scale associativity in Lean 4 with 0 axioms and 0 `sorry`, demonstrating exact single-precision numerical parity ($\Delta < 1 \times 10^{-6}$) and complete elimination of KV expansion overhead.

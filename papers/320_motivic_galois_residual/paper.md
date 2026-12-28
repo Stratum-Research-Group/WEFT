@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Transformer residual streams aggregate representations across successive attention and MLP layers: $x_{\ell+1} = x_\ell + f_\ell(x_\ell)$. We introduce **Motivic Galois Representations of Transformer Residual Streams**. Modeling the sequence of residual updates as an étale motivic fundamental groupoid $\pi_1^{\text{mot}}(\operatorname{Spec}(\mathbb{Q}), x_0)$, the action of the absolute Galois group $G_{\mathbb{Q}}$ preserves the characteristic roots of the attention transition matrices. We prove that the Frobenius eigenvalues of the residual stream are invariant under sub-bit low-rank factorization, guaranteeing that algebraic semantic representations remain stable across extreme compression regimes. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

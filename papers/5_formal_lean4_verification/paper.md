@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 While deep learning architectures continue to scale empirical performance, their core algebraic operators and state recurrence bounds are overwhelmingly validated through heuristic observations and synthetic simulations. In this work, we present a complete formal mathematical specification and machine-checked proof suite in the **Lean 4 interactive theorem prover** for deep sequence modeling state operators. We formally verify two foundational mathematical results:

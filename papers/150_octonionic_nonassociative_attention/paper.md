@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard multi-head attention mechanisms operate within associative Euclidean, complex, or quaternionic algebra spaces. However, associative representations fail to model higher-order non-planar phase twists and topological self-intersections in deeply nested semantic hierarchies. In this paper, we introduce **Asymmetric Octonionic Non-Associative Attention & G2 Holonomy Invariants**, mapping 8-head token projections into the 8-dimensional non-associative normed division algebra of Cayley Octonions $\mathbb{O}$. Token representations are formulated as octonions $x = x_0 + \sum_{i=1}^7 x_i e_i$ with multiplication governed by the Fano plane. We explicitly characterize the non-associativity of multi-head attention through the non-vanishing associator:

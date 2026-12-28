@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Accelerating attention mechanisms through fused tiling kernels (e.g., FlashAttention) necessitates chunked reduction of softmax normalization statistics across tiles. When performing sequence-parallel or distributed key-value (KV) cache fusion, naive numerical reductions introduce floating-point non-associativity errors, leading to gradient drift and generation instability. In this paper, we formulate chunked key-value attention fusion through the algebraic framework of Motivic Cohomological Hall Algebras (COHA) and BPS state invariants. We represent token key-value pairs as representations of a directed preprojective quiver $Q$. By defining the COHA multiplication on Borel-Moore homology groups $\mathcal{H}_Q = \bigoplus_{\mathbf{d}} H_*^{GL_{\mathbf{d}}}(E_{\mathbf{d}}, \phi_W)$, we prove that the resulting product is strictly associative and graded by dimension vectors. This guarantees that FlashAttention tile reductions across arbitrary chunk boundaries commute without precision loss. We realize this formulation with an AVX-512 SIMD kernel computing COHA state contractions in-register with zero dynamic heap allocation, and verify the associative fusion and grading conservation invariants in pure Lean 4.

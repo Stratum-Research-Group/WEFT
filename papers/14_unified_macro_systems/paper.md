@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 As generative foundation models grow in parametric scale, low-latency deployment requires decoupled co-processing architectures capable of asynchronous drafting, dynamic domain dispatch, and rigorous mathematical safety. In this paper, we present the culmination of the **WEFT System Architecture** (v3.2.0): a unified, end-to-end framework integrating (1) 1.58-bit ternary BitNet bridges with sliced active vocabularies, (2) multi-task specialist domain routing across seven distilled scientific and code foundation domains, (3) single-shot Multi-Token Prediction (MTP) tree drafting, (4) formally verified causal tree attention in Lean 4, and (5) an adaptive speculative entropy gate provably guaranteeing speedup lower bounds ($S_gated(x) ≥ 1.0$).

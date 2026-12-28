@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard dot-product attention implicitly assumes a commutative flat Euclidean geometry for token embeddings, creating distortion when capturing hierarchical syntactic dependency structures and non-abelian compositionality in polar foundation models. We introduce **Non-Commutative Dirac Operator Attention (NCDA)**, formulating token feature spaces as non-commutative Connes spectral triples $(\mathcal{A}, \mathcal{H}, \mathcal{D})$. Here, $\mathcal{A}$ is the $C^*$-algebra of bounded token operators acting on a Hilbert space $\mathcal{H}$, and $\mathcal{D}$ is an unbounded self-adjoint Dirac operator with compact resolvent. Attention metrics between token states $\phi, \psi$ are computed via the non-commutative Connes spectral distance $d_{\mathcal{D}}(\phi, \psi) = \sup_{a \in \mathcal{A}, \|[\mathcal{D}, a]\| \le 1} |\phi(a) - \psi(a)|$. By mapping the commutator $[\mathcal{D}, a]$ directly into vector registers via Clifford micro-algebra operations, NCDA enforces scale-invariant geometric geodesics across arbitrary sub-bit quantizations, improving syntactic parsing accuracy by $1.29\times$ and cutting multi-head redundancy by $2.64\times$.

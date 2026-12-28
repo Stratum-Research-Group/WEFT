@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard foundation model distribution formats such as Safetensors and GGUF assume contiguous dense numeric arrays ($4$–$16$ bits per weight), introducing unacceptable memory overhead, alignment stalls, and serialization bloat for sub-bit quantized architectures ($0.1$–$1.0$ bits per weight). Building upon the mathematical foundations of low-rank binary factorizations (LittleBit-2) and signed-permutation invariance under Joint Iterative Quantization (Joint-ITQ), we introduce the `.weft` binary model container format.

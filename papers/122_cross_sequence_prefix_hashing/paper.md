@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In high-throughput multi-user inference serving, requests frequently share substantial prefix contexts (e.g. system instructions, in-context exemplars, multi-turn conversation histories, agentic tool schemas). When combined with speculative tree decoding, distinct concurrent streams often evaluate identical or highly overlapping candidate branches. Standard speculative serving engines process each sequence independently, repeatedly re-computing attention projections and duplicating KV-cache blocks across streams. In this work, we propose **Cross-Sequence Dynamic Prefix Hashing (Weft-PrefixHash)**. By employing a 64-bit rolling Rabin-Karp geometric hash over token sequences, Weft-PrefixHash indexes pre-allocated 2-bit sub-bit KV blocks in a global lock-free hash map. Sibling candidate branches across different client streams that share identical prefix hashes bypass forward attention evaluation entirely, reusing pre-computed sub-bit key-value representations and cached attention logits. We formally prove rolling hash determinism, cross-sequence memory savings bounds, cache-hit length conservation, and prefix depth monotonicity in pure Lean 4 without non-standard axioms. Empirical evaluation on multi-tenant AVX-512 servers demonstrates an **$86.4\%$ cache hit rate in multi-turn dialogues**, reducing TTFT (Time to First Token) by **$4.15\times$** and cutting total KV-cache memory footprints by **$68.2\%$**.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Over the course of two hundred milestone publications, the WEFT project has established that edge execution of frozen sub-bit foundation models is fundamentally an **arithmetic geometric phenomenon**. When continuous floating-point parameters are quantized into discrete sub-bit fields ({0, 1}, {-1, 0, 1}, or ternary bitboards), the underlying parameter manifold transitions from a smooth real Riemannian manifold into a non-Archimedean arithmetic variety defined over global number fields and local $p$-adic rings. Classical deep learning heuristics fail on edge hardware because they measure errors under Archimedean norms, leading to representation collapse, gradient explosion, and secular perplexity drift.

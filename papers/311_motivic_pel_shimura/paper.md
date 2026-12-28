@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Secure multi-party computation (SMPC) for foundation model inference over untrusted distributed participants suffers from prohibitive communication expansion ($> 100\times$) and vulnerability to side-channel weight inversion. We propose **Motivic Cohomological Operations on Shimura Varieties of PEL-Type** (Polarization, Endomorphisms, Level structure) to guarantee information-theoretic privacy during multi-party sub-bit transformer evaluation. By viewing the token activation manifold as a section of an abelian scheme parameterized by a PEL Shimura variety $\operatorname{Sh}_K(G, X)$, polarization pairings define symplectic bilinear forms that conceal client prompt embeddings while enabling homomorphic ternary matrix products. We construct an AVX-512 SIMD PEL-polarization evaluation engine that executes private dot products directly over residue fields with zero decryption during intermediate layer transitions. All invariants are formally proved in Lean 4 without non-standard axioms or `sorry` placeholders.

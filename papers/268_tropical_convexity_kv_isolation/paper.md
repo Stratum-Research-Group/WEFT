@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-tenant foundation model inference serving multiple concurrent clients on shared hardware faces critical challenges in key-value (KV) cache memory isolation. Memory page-sharing without robust boundaries risks cross-tenant privacy leaks, while strict hardware partitioning fragments DRAM and wastes throughput. In this paper, we formulate multi-tenant KV cache isolation using tropical convexity and tropical polytopes in max-plus projective space $\mathbb{TP}^{N-1}$. We model each tenant's allocated memory pool as a tropical polytope $P = \operatorname{tconv}(v_1, \dots, v_k)$. We prove that tropical hyperplanes define non-overlapping polyhedral chambers that strictly separate tenant state vectors. This guarantees exact zero-copy memory isolation without operating system page-table overhead or inter-tenant data contamination. We implement an AVX-512 SIMD kernel computing tropical polytope chamber membership in-register with zero dynamic heap allocation, and verify tropical convexity preservation and non-intersecting chamber separation in pure Lean 4.

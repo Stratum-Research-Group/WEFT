@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Distributing massive multi-head attention computations across decentralized edge worker clusters incurs severe communication overhead due to all-to-all key-value exchange and KV cache sharding barriers. In this paper, we formulate an optimal attention sharding framework using Strominger-Yau-Zaslow (SYZ) mirror fibrations and asymmetric tropical toric degenerations. We model the attention manifold as a Calabi-Yau metric space fibered by special Lagrangian tori $\pi: X \to B$ over a tropical real affine base $B$ equipped with a Monge-Ampère metric. By mapping attention query-key interactions to tropical affine charts on $B$, we prove that attention head clusters can be decomposed into local affine shards with zero inter-node communication for non-interacting heads. We implement an AVX-512 SIMD SYZ sharding and reduction engine operating in-register with zero dynamic memory overhead, and formally verify the affine base metric convexity and SYZ torus volume conservation in pure Lean 4.

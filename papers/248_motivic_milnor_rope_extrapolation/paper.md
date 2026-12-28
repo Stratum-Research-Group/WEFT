@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Rotary Position Embeddings (RoPE) provide length generalization in transformer attention architectures, but suffer from high-frequency phase drift and positional aliasing when extrapolated to ultra-long contexts (>1M tokens). Standard frequency scaling heuristics (e.g., YaRN, NTK-aware scaling) introduce empirical attenuation parameters that compromise short-range syntactic precision. We introduce **Asymmetric Motivic Milnor Fibrations & Monodromy Operator Transformations for Rotary Position Embedding (RoPE) Invariance**, formalizing positional coordinate evolutions as Picard-Lefschetz monodromy operators $T: H^*(F) \to H^*(F)$ acting on the cohomology of motivic Milnor fibers. Under the Monodromy Theorem, the eigenvalues of the Picard-Lefschetz operator are roots of unity, guaranteeing exact spectral periodicity. By casting positional rotations as unitary algebraic operators over cyclotomic fields, our framework achieves infinite-horizon RoPE length extrapolation with zero frequency decay and zero positional phase noise. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove monodromy quasi-unipotence ($(T^N - I)^k = 0$), unitary norm preservation, and periodic frequency cycle invariance. We implement an AVX-512 SIMD kernel that executes cyclotomic RoPE rotations in-register using fused multiply-add operations, eliminating transcendental trigonometric calls.

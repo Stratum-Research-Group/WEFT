@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-turn conversational speculative decoding verifies token drafts using linear prefix trees. When draft sequences involve complex backward references, multi-token reasoning chains, or self-consistency loops, standard tree verification incurs repeated cache invalidations and backtracking stalls. We introduce **Asymmetric Derived Loop Spaces & Free Loop Stacks for Multi-Turn Speculative Cache Verification**, formalizing speculative draft histories as derived mapping stacks $\mathcal{L}(X) = \mathbf{Map}(S^1, X)$ over the moduli stack of token trajectories. By evaluating $S^1$-equivariant homology and Hochschild homology $HH_*(X)$ on the free loop stack, the verification process detects cyclical token dependencies and invalidates rejected speculative branches in a single parallel sweep without linear unwinding. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove circular index rotation invariance, Hochschild boundary nilpotence ($b^2 = 0$), and draft verification cycle bounds. We implement an AVX-512 SIMD kernel that executes parallel cyclic draft verification using vector comparison masks and in-register rotational shifts, accelerating speculative verification at line-rate execution.

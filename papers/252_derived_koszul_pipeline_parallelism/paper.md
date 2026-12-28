@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Distributing deep foundation model inference and training across heterogeneous edge clusters via pipeline parallelism (e.g., 1F1B schedules) suffers from pipeline bubbles (idle stage latency) and severe activation memory accumulation. When inter-stage tensor dependencies are strictly causal, forward and backward stages stall waiting for synchronization barriers. We introduce **Asymmetric Derived Koszul Duality & Operadic Coalgebras for Zero-Bubble Pipeline Parallelism**, modeling multi-stage pipeline execution as an algebra over the associative operad $\mathcal{A}ss$ and evaluating Koszul dual operadic coalgebras $\mathcal{A}ss^{\text{i}}$ in derived categories. Through the bar-cobar adjunction $\Omega(B(A)) \xrightarrow{\sim} A$, intermediate stage activation states are scheduled as cofree comodules over the Koszul dual coalgebra. This algebraic duality enables backward gradient stages to interleave perfectly with forward activation stages, achieving 100% pipeline compute utilization with mathematically zero idle bubble time. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove bar-cobar differential nilpotence ($d^2 = 0$), stage schedule duality symmetry, and bounded memory backlog limits. We implement an AVX-512 SIMD kernel that executes in-register stage interleaving, eliminating pipeline bubbles at line-rate execution.

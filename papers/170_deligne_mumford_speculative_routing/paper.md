@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding across branching hypotheses often suffers from redundant verification overhead when draft candidate token trees degenerate or overlap. We introduce **Deligne-Mumford Speculative Routing (DMSR)**, formalizing speculative branch sequences as pointed nodal Riemann surfaces $(C, x_1, \dots, x_n)$ in the Deligne-Mumford moduli stack of stable curves $\overline{\mathcal{M}}_{g, n}$. We prove that the Knudsen-Mumford boundary divisors $\Delta = \overline{\mathcal{M}}_{g, n} \setminus \mathcal{M}_{g, n}$ classify all branch degenerations into nodal intersections with finite automorphism groups $|\operatorname{Aut}(C)| < \infty$. By evaluating in-register projective cross-ratios $\lambda(x_1, x_2, x_3, x_4) = \frac{(x_1 - x_3)(x_2 - x_4)}{(x_1 - x_4)(x_2 - x_3)}$ directly on AVX-512 vector pipelines, DMSR detects and prunes degenerate draft branches in $O(1)$ SIMD cycles prior to target model forward execution. Tested on edge vector accelerators, DMSR boosts speculative verification throughput by $2.14\times$ while completely eliminating redundant draft evaluations.

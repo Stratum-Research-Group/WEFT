@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multimodal foundation models for speech recognition require simultaneous processing of continuous acoustic spectrogram features and discrete autoregressive textual decoding tokens. OpenAI's **Whisper-Large-v3** architecture couples a 32-layer convolutional-transformer acoustic encoder to a 32-layer autoregressive transformer decoder via dense encoder-decoder cross-attention projections. Running Whisper-Large-v3 on edge hardware poses severe memory constraints due to dual-stack parametric weight footprints. In this work, we present the streaming polar sub-bit deconstruction of Whisper-Large-v3, factoring 1.54 Billion parameters across 64 layers into ultra-sparse binary bitboards and low-rank polar scaling matrices ($k=64$). The raw 3.09 GB FP16 representation is compressed into an edge-resident GGUF artifact under **32.0 MB** (>96x compression factor) achieving an effective bitrate of **0.084 BPW**. We accompany this architecture with formal verification in Lean 4 (`formal/AudioCrossAttentionInvariants.lean`), proving that audio temporal subsampling preserves monotonicity, cross-attention low-rank storage remains strictly bounded by $O(k(d_{\text{text}} + d_{\text{audio}}))$, and empty audio spectrogram inputs produce exact zero-residual attention states.

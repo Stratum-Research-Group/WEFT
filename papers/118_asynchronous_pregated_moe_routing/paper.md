@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse Mixture-of-Experts (MoE) architectures achieve high parameter capacity with bounded computational cost per token by routing inputs through a small subset of active experts (e.g. DeepSeek-Coder-V2 routing 8 of 160 experts). However, on edge hardware architectures with constrained memory bandwidth and heterogeneous SIMD execution units, synchronously computing the gating router softmax across 160 experts at the beginning of each MoE layer forms an execution barrier that stalls vector processing units while expert parameters are fetched. In this paper, we propose **Asynchronous Pre-Gated MoE Routing (Weft-PreGateMoE)**. By computing an auxiliary routing prediction for layer $L$ asynchronously during the self-attention projection phase of layer $L-1$, Weft-PreGateMoE prefetches the active sub-bit expert weights directly into L1/L2 caches before layer $L$ begins, overlapping memory transfer latency with tensor computation. Furthermore, the active expert FFNs execute fused in-register SwiGLU activation in sub-bit format without decompressing inactive expert weights. We formally verify top-$k$ cardinality bounds, computational reduction, asynchronous non-interference, and linear superposition conservation in pure Lean 4 without non-standard axioms. Empirical evaluation on AVX-512 demonstrates a **$1.82\times$ layer latency reduction** and **zero cold-miss memory stalls** during continuous MoE token generation.

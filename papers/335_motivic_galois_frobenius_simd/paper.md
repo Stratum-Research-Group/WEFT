@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In-register vector normalization requires invariant scale factors under modular arithmetic. We present **Motivic Galois Frobenius Automorphisms for Bit-Parallel SIMD Normalization**. Formulating quantized register bitboards as representations of the Tannakian Galois group $\mathcal{G}_{	ext{mot}}$, the Frobenius endomorphism $\operatorname{Frob}_p$ permutes bitplane exponents while preserving inner product metrics. We prove that Frobenius automorphism invariance preserves the spectral norm of normalized projections with zero floating-point division overhead. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 s.
@@ -20,7 +22,9 @@ In-register vector normalization requires invariant scale factors under modular 
 1. **Frobenius Action on Bitboards:**
    3185837\operatorname{Frob}_p(B) = B^p \pmod p, \quad \operatorname{Tr}(\operatorname{Frob}_p \mid M) = a_p(M)3185837
 2. **Inner Product Equivariance:**
-   3185837\langle \operatorname{Frob}_p(u), \operatorname{Frob}_p(v) angle \equiv \langle u, v angle \pmod p3185837
+   3185837\langle \operatorname{Frob}_p(u), \operatorname{Frob}_p(v) 
+angle \equiv \langle u, v 
+angle \pmod p3185837
 3. **Bit-Parallel Normalization Invariant:**
    3185837\|\operatorname{RMSNorm}(x)\|_{\operatorname{Frob}} = 1 \pm \mathcal{O}(p^{-1})3185837
 

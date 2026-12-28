@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse Mixture-of-Experts (MoE) architectures allow massive parameter scaling without proportional inference computation overhead. However, when deployed with sub-bit (e.g. 1.58-bit ternary) quantization on edge silicon, discrete rounding noise in top-$k$ gating networks induces severe expert routing instability, token oscillation, and localized expert deadlocks. In this paper, we formulate a geometric foundation for stable sub-bit MoE routing using asymmetric derived hyperkähler reductions and Nakajima quiver varieties. We model the token dispatch space as a hyperkähler manifold $(M, g, I, J, K)$ equipped with a triplet of closed symplectic 2-forms $(\omega_1, \omega_2, \omega_3)$ and a hyperkähler moment map $\mu_{\text{HK}} = (\mu_{\mathbb{R}}, \mu_{\mathbb{C}}): M \to \mathfrak{g}^* \otimes \mathbb{R}^3$. We prove that Marsden-Weinstein hyperkähler quotient reduction $M/\!\!/\!\!/G = \mu_{\mathbb{R}}^{-1}(0) \cap \mu_{\mathbb{C}}^{-1}(0) / G$ defines a smooth quiver variety wherein expert assignment geodesics are strictly convex, eliminating chaotic token flapping and load imbalance. We implement an AVX-512 SIMD routing engine computing hyperkähler projections in-register with zero dynamic memory allocation, and formally verify moment map exactness and quiver stability invariants in pure Lean 4.

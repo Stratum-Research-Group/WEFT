@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Training and fine-tuning foundation models under extreme sub-bit and ternary quantization introduces severe non-convexities, plateaus, and non-smooth gradient singularities across the parameter loss landscape. Classical straight-through estimators (STE) treat quantization boundaries as step discontinuities, leading to gradient variance explosion and optimization divergence. In this paper, we formulate loss landscape regularization within the framework of derived critical loci and perverse vanishing cycle functors. By modeling the loss objective $f \colon X \to \mathbb{R}$ as a morphism from a smooth algebraic variety $X$, we construct the derived critical locus $\mathbf{Crit}(f) = X \times_{T^* X} X$ endowed with a canonical $(-1)$-shifted symplectic structure. We prove that perverse vanishing cycle sheaves $\varphi_f(\mathbb{Q}_X)$ cancel the non-smooth singular cohomology classes arising from sub-bit rounding operations. This provides an exact algebraic smoothing operator for gradient trajectories without introducing empirical weight decay or heuristic temperature annealing schedules. We implement an AVX-512 SIMD kernel computing vanishing cycle gradient corrections in-register with zero dynamic heap allocation, and verify the symplectic invariance and gradient boundedness in pure Lean 4.

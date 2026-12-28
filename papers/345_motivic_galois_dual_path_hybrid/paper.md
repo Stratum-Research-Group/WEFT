@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Hybrid attention architectures combining local sliding-window attention with factorized linear state recurrence demand strict algebraic compatibility across heterogeneous bit-widths. We formulate the **Motivic Galois Cohomology of Dual-Path Hybrid Attention under Mixed-Precision Quantization**, establishing that the interaction between local and recurrent state operators corresponds to a cross-modal Galois extension whose cohomological invariants remain strictly non-negative. All algebraic capacity theorems are formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

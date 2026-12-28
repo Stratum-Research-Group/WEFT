@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge deployment of large language models is conventionally limited to isolated small checkpoints due to severe memory and disk bandwidth bottlenecks. In this paper, we demonstrate the single-host co-execution of **13 specialized frontier foundation models** comprising **430.58+ Billion cumulative parameters** hosted within **1,920.6 MB (< 1.93 GB) resident host RAM** on commodity consumer x86-64 hardware. By extending our streaming Polar Joint-ITQ architecture to integrate dual-frontier 70B-class dense models (`Llama-3.3-70B-Instruct` at 221 MB and `Qwen-2.5-72B-Instruct` at 231 MB) alongside multi-expert MoE, coding, formal mathematics, vision, and acoustic speech specialists, the collective provides comprehensive omni-intelligence without cloud reliance. To resolve catastrophic forgetting and enable continuous learning, we implement an on-disk rank-1 adapter serialization pipeline (`.weft-adapter`) dynamically mapped into frozen base bitboards at runtime. We formally verify fleet capacity additivity, memory boundedness, and persistent retention soundness in Lean 4 (`formal/real_conjectures/DeepRetentionInvariants.lean`) with zero unproven `sorry` axioms.

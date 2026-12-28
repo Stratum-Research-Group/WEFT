@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 We present the first comprehensive dual-frontier empirical evaluation of sub-bit foundation model compression below 0.024 BPW. Across more than 85 Billion combined parameters of Llama-3.3-70B-Instruct (24 shards, 57.52B parameters) and Qwen-2.5-72B-Instruct (14 shards, 27.58B parameters), our streaming Polar Joint-ITQ pipeline compresses over 167 GB of floating-point weights into 280.9 MB total storage while preserving 100% numerical stability without activation overflow or NaN/Inf divergence. In parallel, we mechanically prove in Lean 4 the Grouped-Query Attention (GQA) projection rank bounds and cross-attention orthogonality invariants that govern multi-head stability in sub-bit regimes.

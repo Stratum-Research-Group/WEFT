@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive language models deployed at extreme context lengths (e.g. 128k+ tokens) suffer from memory bandwidth bottlenecks imposed by the continuous growth of Key-Value (KV) cache tensors. While heuristic eviction strategies (e.g., Heavy-Hitter Oracle, StreamingLLM) drop or compress tokens based on localized attention score thresholds, they lack geometric guarantees, often evicting contextually critical keys that lie on non-linear subspace boundaries. In this paper, we introduce a rigorous geometric framework for KV cache compaction using asymmetric tropical toric degenerations and non-Archimedean polyhedral complexes. By degenerating complex projective varieties of attention subspaces into tropical polyhedral fans over the max-plus semiring $(\mathbb{R} \cup \{-\infty\}, \oplus, \odot)$, we map continuous token key projections to combinatorial faces of a secondary polytope. We prove that polyhedral boundary distance provides an optimal, drift-free invariant for real-time KV cache compaction: tokens mapping to interior tropical cells can be merged without distorting attention distribution bounds. We implement an AVX-512 SIMD kernel that evaluates polyhedral tropical valuations in-register with zero dynamic allocation, and formally verify the polyhedral contraction invariants in pure Lean 4.

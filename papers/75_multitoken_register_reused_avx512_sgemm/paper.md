@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In memory-bandwidth-bound autoregressive decoding, single-token matrix-vector multiplication (GEMV) is strictly limited by DRAM throughput. During speculative verification decoding, multiple candidate tokens ($K \ge 4$) are verified in parallel, creating an opportunity for register-level weight reuse. In this paper, we introduce a native AVX-512 VPOPCNTDQ batch-4 sub-bit general matrix multiplication (S-GEMM) kernel. By loading packed 512-bit bitboard weights into CPU vector registers once and broadcasting them across four parallel candidate token vectors, the kernel reduces memory bandwidth consumption by $4.0\times$ while executing simultaneous vector population counts. We formally verify weight reuse invariance, memory bandwidth reduction bounds, and zero cross-token interference in Lean 4 without non-standard axioms. On an AMD Ryzen 5 7600X (Zen 4) CPU, the batch-4 kernel executes a $14336 \times 4096$ projection in $119.71\text{ }\mu\text{s}$ ($29.93\text{ }\mu\text{s}$ per token), achieving an effective compute throughput of $3924.22\text{ GFLOPs/s}$ ($3.92\text{ TFLOPs/s}$ equivalent).

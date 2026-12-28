@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit weight representation schemes enable whole-model memory mapping into CPU and edge host memory with near-zero allocation latency. However, full-weight parameter updating or monolithic multi-task fine-tuning disrupts the high-throughput bit-parallel AVX-512 kernels optimized for ternary and binary factorized bases. In this paper, we present the theoretical architecture and C++20 zero-copy implementation of Dynamic Rank-1 Micro-Adapter Routing. By decomposing domain-specific parameter shifts into rank-1 outer products $\Delta W = u \cdot v^T$ scaled by an explicit factor $\alpha$, adapter weights are represented in minimal cache lines ($\le 160$ KB per specialist domain). We implement an in-register SIMD accumulation hook that evaluates the base layer via AVX-512 VPOPCNTDQ and dynamically folds the active micro-adapter rank-1 correction in single-cycle FMA passes without altering underlying memory-mapped pages. Empirical benchmarking demonstrates sub-millisecond ($< 45\ \mu\text{s}$) adapter switching latency, zero memory allocation overhead, and 100% preservation of foundation model quality across heterogeneous tasks.

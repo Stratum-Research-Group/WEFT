@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-attention softmax normalization in sub-bit transformer decoders is notoriously susceptible to logit underflow, partition function explosion, and numerical instability when context sequence lengths scale beyond $256\text{k}$ tokens. In this work, we present an asymmetric formulation using Dustin Clausen and Peter Scholze's condensed mathematics and liquid vector spaces $\mathrm{Liquid}_p(S)$ to govern softmax probability normalization. By embedding logit activations into $p$-liquid vector spaces endowed with condensed analytic topologies, we prove that the projective limit of partial softmax denominator sums $\varprojlim_{N \to \infty} \sum_{i=1}^N e^{z_i / T}$ converges unconditionally with vanishing higher derived limits ($R^1 \varprojlim = 0$). This guarantees strictly positive, bounded normalization denominators across arbitrarily long context windows with zero numerical clipping. We provide complete formal verification in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register liquid softmax engine operating at over 31.8 million tokens per second.

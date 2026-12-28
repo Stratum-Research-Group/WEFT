@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-context autoregressive sequence generation ($>128\text{k}$ tokens) on edge vector accelerators creates severe memory bandwidth saturation and cache evictions due to linear KV-cache growth. We introduce **Donaldson-Thomas KV Compaction (DT-KVC)**, formalizing KV cache tokens as zero-dimensional subschemes and ideal sheaves $\mathcal{I}_Z$ on Calabi-Yau 3-folds. By computing the virtual fundamental class $[M(v)]^{\text{vir}}$ on the moduli space of sheaves, DT-KVC assigns an exact topological Donaldson-Thomas invariant $DT(v) = \int_{[M(v)]^{\text{vir}}} 1$ to each token activation block. We prove that the partition function $Z_{\text{DT}}(q) = \sum_{n} DT(n) q^n = M(-q)^{\chi(X)}$ (where $M(q)$ is the MacMahon function) is invariant under sequence length extensions, allowing the eviction of non-essential activation sheaves with vanishing virtual count without perturbing the global partition function. Implemented via AVX-512 micro-kernels, DT-KVC compresses KV caches by $4.62\times$ across 128k contexts with zero retrieval degradation.

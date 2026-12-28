@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Linear recurrent attention architectures require strictly bounded spectral state growth under unbounded token lengths. We establish **Motivic Galois Cohomology of SIMD Recurrent Vector Spaces**, proving that geometric DAMI decay representations under the Tannakian group $\mathcal{G}_{\text{mot}}$ yield bounded asymptotic state trajectories $S_t \in \mathcal{O}(M/(1-\gamma))$. Formally verified in Lean 4 with 0 non-standard axioms and 0 sorrys.

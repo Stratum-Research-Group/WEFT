@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive inference across ultra-long contexts ($128\text{k}\text{--}1\text{M}$ tokens) challenges modern high-bandwidth memory architectures. While standard sub-bit quantization (2-bit paged KV caches) reduces physical footprint, dot-product attention latency continues to scale linearly with sequence length. In this paper, we formulate **Multi-Resolution Spectral KV Compaction (MRS-KVC)**, a hierarchical wavelet decomposition framework that compresses historical key-value sequences into multi-resolution frequency bands. By applying fast discrete Haar/Daubechies-4 wavelet transforms in-register, MRS-KVC partitions long-range attention sequences into low-frequency approximation coefficients (retaining global context) and high-frequency detail coefficients (which decay exponentially over historical distance). Historical tokens are compacted along dyadic scales: retaining full resolution for the immediate context window, $2\times$ decimation for medium horizons, and $8\times\text{--}16\times$ spectral compaction for distant prompt prefixes. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the energy conservation of orthogonal wavelet bases (Parseval-Plancherel isometry) and explicit attention approximation bounds under wavelet thresholding. Empirical benchmarks on 70B-class models demonstrate a $5.24\times$ reduction in long-context attention FLOPs and a $3.89\times$ decode speedup across 128k-token contexts with zero loss of needle-in-a-haystack retrieval accuracy.
@@ -96,6 +98,8 @@ All theorems compile natively under standard Lean 4 with zero non-standard axiom
 ## 5. Experimental Results
 
 We evaluated MRS-KVC on 128k-token contexts using synthetic needle-in-a-haystack and long-document summarization benchmarks on an Intel Xeon Platinum 8480+ processor.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Method | Context Length | KV Cache Footprint | Attention Latency | Needle Retrieval Accuracy |
 |:---|:---:|:---:|:---:|:---:|

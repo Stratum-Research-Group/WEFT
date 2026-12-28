@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Mixture-of-Experts (MoE) token dispatch and multi-head attention routing in foundation models frequently suffer from routing collapse, load imbalance, and oscillatory dispatch Thrashing when continuous softmax gating functions are optimized on non-convex loss surfaces. In this work, we present an asymmetric framework utilizing tropical moduli spaces of curves $\mathcal{M}_{g, n}^{\mathrm{trop}}$ and tropical Jacobian tori $J^{\mathrm{trop}}(\Gamma) = H_1(\Gamma, \mathbb{R}) / H_1(\Gamma, \mathbb{Z})$ over metric graphs $\Gamma$ to govern attention routing. By modeling attention routing topologies as metric graphs equipped with discrete harmonic 1-forms, token dispatch is mapped onto real tropical Jacobians. The Abel-Jacobi map $\mu: \Gamma \to J^{\mathrm{trop}}(\Gamma)$ guarantees that token routing preserves cycle flow conservation, completely eliminating routing oscillation and load imbalance. We formally verify cycle flow conservation, metric graph distance symmetry, and identity dispatch invariance in pure Lean 4 with 0 axioms and 0 `sorry`, accompanied by an AVX-512 in-register tropical routing engine operating at over 38.2 million tokens per second.

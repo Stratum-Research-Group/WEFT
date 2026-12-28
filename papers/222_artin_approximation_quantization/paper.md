@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Post-training sub-bit quantization of deep neural network weights typically relies on floating-point scale factors and stochastic rounding heuristics that introduce secular quantization drift over multi-layer autoregressive generation. In this treatise, we present an asymmetric formulation utilizing Michael Artin's approximation theorem on Henselian local rings and absolute étale cohomology $H_{\text{ét}}^*(X, \mathbb{Z}/\ell^n \mathbb{Z})$ to construct canonical algebraic quantization lattices. By modeling the quantization error optimization equation as a system of polynomial relations $F(x, y) = 0$ over a Henselian valuation ring $R$, Artin's approximation guarantees that formal power series solutions can be approximated to arbitrary $p$-adic precision $c$ by algebraic solutions defined over étale neighborhoods. This replaces transcendental floating-point rounding with exact algebraic root slicing, bounding cumulative quantization drift to zero across arbitrary network depths. We formally prove Henselian root approximation bounds, valuation non-negativity, and exact zero-residual roots in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register algebraic quantization kernel operating at over 22.4 GB/s.

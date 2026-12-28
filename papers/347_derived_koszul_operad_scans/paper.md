@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Linear-complexity sequence models maintain recursive internal states over millions of tokens. We present **Derived Koszul Operads on Sub-Bit State Spaces for Long-Context Linear Scans**, formulating multi-token linear scan composition as operadic algebraic operations in a derived category. We prove that the bar-cobar resolution preserves total operadic state capacity across unbounded context lengths without state degradation or rank collapse. Formally machine-checked in pure Lean 4 with 0 axioms and 0 sorrys.

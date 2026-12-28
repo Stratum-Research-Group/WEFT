@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Dynamic attention head routing across multiple heads frequently causes load imbalance and GPU thread divergence. We formulate **Tropical Toric Stratifications for Multi-Head Attention Routing**. Decomposing multi-head query-key interactions as a toric variety stratified into torus orbits $O(\sigma)$, the tropicalization induces a complete polyhedral fan $\Sigma \subset N_{\mathbb{R}}$ where each cone $\sigma \in \Sigma$ parameterizes an optimal head activation configuration. We prove that routing tokens according to the tropical fan stratification strictly balances attention work across compute warps with zero thread divergence. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

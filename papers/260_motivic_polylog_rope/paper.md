@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Rotary Position Embeddings (RoPE) and length extrapolation techniques rely on complex trigonometric phase rotations $\exp(i m \theta_j)$. Under low-bit and sub-bit weight quantization, rounding errors in rotation matrices accumulate across deep transformer layers, causing catastrophic phase drift and context length collapse beyond training context horizons. In this paper, we formulate positional embedding dequantization using higher motivic polylogarithms $\mathcal{L}i_k(z)$ and Zagier's conjecture on algebraic K-theory regulators. By interpreting rotary phase angles as regulators of motivic complexes over cyclotomic fields, we construct exact rational polynomial dequantization corrections that cancel trigonometric rounding error. We prove that motivic regulator positivity guarantees angle norm preservation across unbounded context extensions without transcendental calls. We realize this framework via an AVX-512 SIMD kernel computing polylogarithmic RoPE dequantization in-register with zero dynamic heap allocation, and verify the regulator positivity and phase norm conservation invariants in pure Lean 4.

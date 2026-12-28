@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding across multi-branch draft trees induces combinatorial verification paths. We introduce **Tropical Toric Compactifications of Speculative Multi-Query Attention Graphs**. By mapping speculative token branches to cones of a rational fan $\Sigma$, draft verification trajectories compactify onto boundary toric strata. We prove that the tropical intersection number governs the optimal speculative tree horizon, bounding verification latency independently of branching factor. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 s.

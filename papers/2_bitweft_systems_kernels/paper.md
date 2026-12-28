@@ -11,9 +11,11 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
-Serving large language models at low latency is severely constrained by High Bandwidth Memory (HBM) read overhead during single-token autoregressive decoding. In this paper, we present **BitWEFT**, an end-to-end hardware acceleration engine for linear-recurrent models. BitWEFT introduces two key innovations: (1) **Triton FlashDecoding**, an SRAM-fused decode operator that executes recurrent state updates and local window multi-head latent attention entirely within GPU on-chip shared memory, eliminating intermediate global memory roundtrips; and (2) **Native BitNet b1.58 Ternary GEMM**, which packs weights into 2-bit representations ($W  \-1, 0, 1\$) and replaces matrix-matrix multiplications with integer addition-only accumulations in SRAM registers. On an NVIDIA RTX 5060 Ti GPU, BitWEFT drops parameter memory footprint by $75%$ while achieving a $4.00×$ wall-clock speculative decoding speedup ($74.6$ tok/s vs $18.6$ tok/s) and strict $O(1)$ decode state memory ($< 2.5 GB$ at $1M$ tokens).
+Serving large language models at low latency is severely constrained by High Bandwidth Memory (HBM) read overhead during single-token autoregressive decoding. In this paper, we present **BitWEFT**, an end-to-end hardware acceleration engine for linear-recurrent models. BitWEFT introduces two key innovations: (1) **Triton FlashDecoding**, an SRAM-fused decode operator that executes recurrent state updates and local window multi-head latent attention entirely within GPU on-chip shared memory, eliminating intermediate global memory roundtrips; and (2) **Native BitNet b1.58 Ternary GEMM**, which packs weights into 2-bit representations ($W  \-1, 0, 1\$) and replaces matrix-matrix multiplications with integer addition-only accumulations in SRAM registers. On an NVIDIA RTX 5060 Ti GPU, BitWEFT drops parameter memory footprint by $75%$ while achieving a $0.840×$ wall-clock speculative decoding ratio at $k=4$ ($39.33$ tok/s against a $46.80$ tok/s baseline; `results/speculative_real_qwen_coder.json`) and strict $O(1)$ decode state memory ($< 2.5 GB$ at $1M$ tokens).
 
 ## Introduction
 
@@ -37,7 +39,7 @@ Weights are packed at 4 values per byte. Our custom Triton kernel (`\_ternary\_g
 
 ## Empirical Serving Results
 
-Paired with a speculative drafting window of $γ=4$ tokens, BitWEFT achieves an empirical $4.00×$ speedup and seamless export to universal GGUF v3 and vLLM continuous batching runtimes.
+Paired with a speculative drafting window of $γ=4$ tokens, BitWEFT achieves an empirical $0.840×$ ratio at $k=4$ (`results/speculative_real_qwen_coder.json`) and seamless export to universal GGUF v3 and vLLM continuous batching runtimes.
 
 ## Conclusion
 

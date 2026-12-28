@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-attention across multimodal vision-language streams entails dense cross-covariance evaluations that scale quadratically with context length. We introduce **Tropical Toric Fibrations for Cross-Attention Latent Compression**. Modeling the joint vision-text activation bundle as a toric fibration $\pi: X \to B$ whose fibers are complete algebraic tori $(\mathbb{C}^*)^r$, the tropicalization $\operatorname{Trop}(\pi): \operatorname{Trop}(X) \to \operatorname{Trop}(B)$ induces an integral affine structure on the base with polyhedral singularities. We prove that projecting cross-attention keys onto the polyhedral tropical base contracts cross-attention compute complexity from $O(S_v S_t)$ to $O(S_v + S_t)$ while preserving full cross-modal retrieval fidelity. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

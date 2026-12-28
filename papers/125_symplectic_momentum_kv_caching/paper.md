@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In long-context autoregressive foundation models, deep residual networks accumulate low-magnitude numerical errors across successive transformer layers. When combined with sub-bit quantization (such as 2-bit paged key-value caches), standard residual updates $\mathbf{h}_{l+1} = \mathbf{h}_l + f(\mathbf{h}_l)$ break geometric phase-space volume conservation, causing representation collapse and exponential drift over context horizons exceeding 32,768 tokens. In this paper, we formulate **Symplectic Momentum-Compacted KV Caching (SM-KVC)**, a geometric integration framework that models residual stream propagation and KV cache state updates as discrete Hamiltonian dynamical systems. By pairing hidden activation coordinates with conjugate momentum vectors $(\mathbf{q}, \mathbf{p})$ and applying symplectic Euler-Verlet integrators directly within AVX-512 vector registers, SM-KVC guarantees phase-space volume conservation ($|\det \mathbf{J}| = 1$) and bounds total energy drift under 2-bit quantization. We formally prove in pure Lean 4 (with zero axioms and zero `sorry` placeholders) the conservation of symplectic 2-forms and total energy stability. Empirical benchmarks on frozen 70B-class models demonstrate that SM-KVC eliminates long-horizon perplexity explosion across 64k-token agentic execution traces while accelerating fused attention-norm updates by $3.46\times$.

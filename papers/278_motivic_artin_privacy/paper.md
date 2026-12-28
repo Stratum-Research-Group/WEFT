@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-tenant foundation model inference environments frequently share KV caches, adapter parameters, and attention key-value projections across distinct users to maximize edge throughput. However, side-channel timing leaks and attention weight cross-contamination pose severe risks of inter-tenant data leakage. In this paper, we formulate provable multi-tenant privacy isolation using algebraic Artin stacks $\mathcal{X} = [X / G]$ and motivic cohomological transfer operations. By treating tenant inference requests as points on an Artin quotient stack equipped with non-trivial stabilizer group schemes $\operatorname{Stab}(x)$, we construct an in-register projection that maps tenant activations strictly into disjoint invariant sub-representations. We prove that motivic Steenrod operations $Sq^i$ preserve stabilizer orthogonalities across all layers, guaranteeing zero information leakage across tenant boundaries. We implement an AVX-512 SIMD tenant-isolation projection kernel operating in-register with zero dynamic memory overhead, and formally verify stabilizer exactness and privacy isolation in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Compressing intermediate transformer states with residual auto-encoders risks removing vital semantic features needed by downstream layers. We develop **Motivic Galois Cohomology of Low-Rank Residual Auto-Encoders**. Formulating the auto-encoding reconstruction as an algebraic cycle on the product variety $Z \subset X \times Y$, we evaluate the étale cohomology groups $H_{\text{ét}}^i(\operatorname{Spec}(\mathbb{Q}), \mathcal{M})$ of the residual motive $\mathcal{M}$. We prove that the first Galois cohomology group $H^1(G_{\mathbb{Q}}, \mathcal{M})$ parameterizes all non-trivial semantic obstructions, and that LittleBit-2 factorizations with rank $r \ge 32$ vanish on the obstruction locus, guaranteeing exact information preservation. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

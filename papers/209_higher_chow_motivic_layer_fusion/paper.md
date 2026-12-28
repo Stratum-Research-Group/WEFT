@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Post-training weight merging and cross-layer fusion in deep foundation models typically introduce catastrophic fidelity degradation due to destructive phase interference across attention weight matrices. In this treatise, we present an asymmetric formulation of Spencer Bloch's higher Chow groups $\mathrm{CH}^p(X, n)$ and their motivic spectral sequences to govern layer fusion. By projecting adjacent transformer layers into the simplicial cycle complex $z^p(X, \bullet)$, cycle intersections with face boundaries measure semantic divergence directly. When boundary differentials vanish ($\partial z = 0$), higher Chow classes yield canonical, zero-loss linear combinations that preserve both intermediate activation dynamics and spectral energy bounds. We provide complete formal machine verification in pure Lean 4 (0 axioms, 0 `sorry`) and provide an AVX-512 in-register cycle fusion engine operating at $>12.4\text{ GB/s}$ merge throughput.

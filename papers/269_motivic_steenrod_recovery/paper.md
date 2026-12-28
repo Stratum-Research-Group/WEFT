@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deploying quantized foundation models onto edge hardware, embedded NPU silicon, or aerospace compute exposes model weights to soft memory errors, radiation-induced single-event upsets (SEU), and bit-flips. Traditional error-correcting codes (ECC) consume up to $12.5\%$ redundant storage and introduce decoding latency. In this paper, we formulate in-register fault-tolerant sub-bit weight restoration using motivic Steenrod reduced powers $P^k$ and Bockstein homomorphisms in motivic cohomology $H^{*,*}(X, \mathbb{Z}/p)$. By interpreting sub-bit codebooks as motivic cohomology operations on algebraic varieties over finite fields, we prove that corrupted weight syndromes are annihilated by the Adem relations. This enables exact single-pass bit-flip detection and restoration directly within AVX-512 vector registers without dedicated parity memory storage. We implement an AVX-512 SIMD kernel executing Steenrod syndrome weight recovery in-register with zero dynamic heap allocation, and verify the Adem algebraic relations and syndrome restoration in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Empirical verification of arithmetic conjectures requires high-throughput computational engines capable of evaluating billions of trajectories without numerical overflow or memory latency bottlenecks. In this work, we present a native C++20 SIMD bitboard counterexample search engine integrated with our sub-bit foundation collective. By exploiting bitwise register arithmetic (evaluating even reductions via right-shifts and fusing $3n+1$ odd mappings with hardware parallelism), the engine evaluates Collatz trajectories and arithmetic recurrence bounds at sustained throughput exceeding **50.4 Million numbers per second** on consumer multicore CPUs. We demonstrate the complete absence of counterexamples across 10,000,000 consecutive integers in under 0.20 seconds (maximum trajectory length 685 steps). We formally verify the mathematical search guarantees in Lean 4 (`formal/CounterexampleSearchInvariants.lean`) with zero unproven `sorry` axioms, proving that even bitshifts strictly decrease integer magnitude, parallel chunking exhausts search intervals, and zero recorded failures soundly certifies the bounded regime $[1, N]$.

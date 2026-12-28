@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Distributed sub-bit model adaptation across heterogeneous edge clusters (combining discrete NPUs, embedded GPUs, and vector CPUs) is severely bottlenecked by all-reduce gradient synchronization latency over low-bandwidth interconnects. In this paper, we present an asymmetric framework based on Edidin-Graham equivariant Chow rings $A_G^*(X)$ and Atiyah-Bott-Berline-Vergne equivariant localization on arithmetic schemes. By projecting gradient tensors onto torus-invariant representations under the group action $T = (\mathbb{C}^*)^k$, the Atiyah-Bott localization formula proves that global gradient integration over the entire parameter manifold $X$ reduces strictly to integrations over the isolated fixed-point locus $X^T$, weighted by the equivariant Euler class $e^T(\mathcal{N}_F)$ of the normal bundle. This eliminates 76.8% of multi-device communication overhead with exact mathematical gradient fidelity. We provide pure Lean 4 machine verification with 0 axioms and 0 `sorry`, alongside an AVX-512 localized gradient accumulator operating at $>21.5\text{ GB/s}$.

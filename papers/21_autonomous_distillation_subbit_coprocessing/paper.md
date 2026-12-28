@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deploying multi-billion parameter foundation models directly on resource-constrained consumer hardware demands continuous self-improving adaptation coupled with mathematically verifiable invariants. In this twenty-first report of the WEFT technical series, we introduce the **Autonomous Continuous Distillation and Sub-Bit Co-Processing Architecture**.

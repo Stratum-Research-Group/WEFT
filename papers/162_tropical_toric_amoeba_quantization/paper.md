@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Transcendental activations and exponential softmax operations in sub-bit foundation models create severe silicon thermal dissipation bottlenecks and latency degradation on edge vector architectures. We introduce **Tropical Toric Amoeba Quantization (TTAQ)**, mapping complex projective attention logits into non-Archimedean tropical varieties via log-absolute amoeba projections $\mathcal{A} = \operatorname{Log}(V(f)) \subset \mathbb{R}^n$. In the non-Archimedean asymptotic limit $t \to \infty$, the complex amoeba collapses precisely onto a piecewise-linear tropical spine governed by the min-plus semiring $(\mathbb{R} \cup \{\infty\}, \oplus, \otimes)$. By evaluating attention routing directly on the tropical Ronkin convex boundary rather than computing floating-point exponentials, TTAQ replaces all transcendentals with vector $\min$ and $+$ SIMD micro-ops. Tested on AVX-512 vector pipelines, TTAQ accelerates non-linear attention stages by $3.41\times$ with zero degradation in generative perplexity.

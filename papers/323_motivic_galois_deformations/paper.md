@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Knowledge distillation from 70B+ teacher models into sub-bit student models often suffers from semantic drift and mode collapse. We introduce **Motivic Galois Deformation Rings for Foundation Model Distillation**. Formulating the parameter evolution as a universal deformation functor $\operatorname{Def}_{\bar{\rho}}: \widehat{\mathcal{C}} \to \mathbf{Sets}$ over a complete Noetherian local ring $R_{\bar{\rho}}$, we show that the tangent space $t_{\operatorname{Def}} \cong H^1(G_k, \operatorname{Ad}(\bar{\rho}))$ classifies all infinitesimal parameter trajectories preserving the teacher's motivic Galois symmetries. Minimizing distillation loss along the obstruction-free tangent vectors guarantees that the student model retains the teacher's exact algebraic invariants. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

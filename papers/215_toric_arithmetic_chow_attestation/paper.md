@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge deployment of frozen foundation models creates severe vulnerability to malicious weight injection, adversarial bit-flip attacks, and parameter tampering during untrusted transit. In this paper, we present an asymmetric framework using Gillet-Soulé arithmetic Chow rings $\hat{\mathrm{CH}}^*( \mathcal{X} )$ defined over smooth Deligne-Mumford toric stacks to achieve zero-overhead, self-attesting weight containers. By encoding sub-bit tensor parameter partitions as torus-invariant arithmetic cycles $(Z, g_Z)$ paired with Green currents satisfying $\mathrm{dd}^c g_Z + \delta_Z = [\omega_Z]$, unauthorized modification of even a single weight coordinate violates the arithmetic intersection product $(\hat{Z}_1 \cdot \hat{Z}_2)_{\mathrm{Ar}} \in \mathbb{R}$. We prove algebraic intersection invariance, non-negativity of height attestation, and zero-error detection in pure Lean 4 with 0 axioms and 0 `sorry`, accompanied by an AVX-512 cryptographic parity attestation kernel operating at $>32.1\text{ GB/s}$.

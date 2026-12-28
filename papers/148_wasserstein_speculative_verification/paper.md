@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard speculative decoding employs point-wise rejection sampling over candidate output logits, which evaluates discrete token probabilities independently while ignoring geometry and semantic mass transfer. In this paper, we introduce **Asymmetric Optimal Transport Monge-Kantorovich Wasserstein Speculative Verification**, casting speculative token verification as an optimal transport problem between candidate draft measure $\mathbb{P}_{\text{draft}}$ and target verification measure $\mathbb{P}_{\text{target}}$. By formulating verification through the 1D Wasserstein-1 metric:

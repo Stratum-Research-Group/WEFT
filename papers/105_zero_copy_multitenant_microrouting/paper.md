@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deploying multi-tenant edge foundation intelligence requires serving concurrent user tasks with isolated domain specializations while strictly conserving DRAM and cache hierarchies. In this work, we introduce the Zero-Copy Multi-Tenant Micro-Routing architecture on heterogeneous silicon. Under this framework, immutable sub-bit foundation base weights ($W_0 \in \{-1, +1\}^{d_{\text{out}} \times d_{\text{in}}}$) are memory-mapped into shared virtual memory once across all processes. Multi-tenant specialization is executed via dynamic rank-1 micro-adapters ($\Delta W_k = \alpha_k \mathbf{u}_k \mathbf{v}_k^\top$) routed on a per-request basis through HTTP headers (`X-Weft-Adapter: <id>`). Projections are evaluated via bitboard AVX-512 VPOPCNTDQ acceleration on CPU and asynchronously scheduled through lock-free work-stealing queues. We formally verify that cascaded fixed-point accumulation error remains bounded by $\mathcal{O}(N \cdot \text{LSB})$ with zero non-standard axioms and zero `sorry` in Lean 4. Multi-tenant serving benchmarks demonstrate sub-45 microsecond adapter context switching, zero heap resident memory growth across concurrent worker threads, and linear scaling across diverse foundation architectures.

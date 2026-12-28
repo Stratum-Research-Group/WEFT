@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Linear state-space models (e.g., S4, Mamba) achieve linear-time sequence modeling by recurrently propagating an internal continuous hidden state $h_t = A h_{t-1} + B x_t$. In extreme multi-million token contexts, finite-precision accumulation causes state magnitude explosion or numerical underflow, destroying long-range token memory. In this paper, we establish an algebraic framework for sparse SSM recurrence grounded in asymmetric tropical toric geometry. We represent the recurrent state transitions as monomials in a polynomial ring, defining the tropical toric ideal $I_A = \langle x^u - x^v \mid A u = A v \rangle$. By computing graded Gröbner bases over the max-plus semiring $(\mathbb{R} \cup \{-\infty\}, \max, +)$, we prove that tropical polynomial division guarantees bounded hidden state dynamics without recurrent numerical saturation. We implement an AVX-512 SIMD kernel executing tropical state-space recurrence in-register with zero dynamic heap allocation, and verify the Gröbner term-order termination and state non-negativity in pure Lean 4.

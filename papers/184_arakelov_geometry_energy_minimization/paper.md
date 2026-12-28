@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Minimizing floating-point operations in deep foundation models fails to guarantee minimum battery consumption on edge devices because silicon thermal dissipation is fundamentally governed by arithmetic bit transitions and memory bus access heights rather than abstract FLOP counts. We introduce **Arakelov Energy Minimization (AEM)**, formalizing sub-bit weight tensors as arithmetic cycles on arithmetic varieties $\mathcal{X}$ regular, projective, and flat over $\operatorname{Spec}(\mathbb{Z})$. By evaluating the Gillet-Soulé **arithmetic Chow groups** $\widehat{CH}^p(\mathcal{X})$ with Green currents $g$ at Archimedean places:

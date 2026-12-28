@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge-deployed sub-bit foundation models operating in real-world environments face significant degradation when processing Out-of-Distribution (OOD) inputs. Under 1.58-bit ternary or 2-bit quantization, distribution shifts cause severe activation clipping and anomalous sign flips, leading to silent inference corruption. In this paper, we formulate a topological drift detection mechanism using Grothendieck's anabelian section conjecture in motivic étale homotopy. We show that the fundamental group exact sequence of an algebraic curve over a number field admits an arithmetic section $s: G_k \to \pi_1(X_{\bar{k}}) \rtimes G_k$ if and only if the evaluation point corresponds to a rational geometric point. By lifting quantization activations to étale fundamental group representations, the obstruction to the existence of an étale section measures OOD activation drift. We derive a non-linear section defect metric computable in $O(D)$ time per token, implement an AVX-512 SIMD detection engine, and formally prove section exactness and obstruction bounds in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern deep autoregressive foundation models rely on discrete residual connections $x_{l+1} = x_l + \mathcal{F}(x_l)$, which approximate forward Euler discretization of continuous dynamical systems. In ultra-deep architectures ($\ge 128$ layers) operating under aggressive sub-bit quantization, forward Euler integration suffers from severe energy dissipation or numerical divergence, causing representation collapse and perplexity degradation. In this work, we propose **Symplectic Integrator Residual Routing**, casting transformer hidden state propagation as a continuous-time Hamiltonian State-Space system over canonical position-momentum coordinates $(q_l, p_l) \in \mathbb{R}^{2d}$. By replacing dissipative skip connections with an explicit Störmer-Verlet leapfrog integrator, we formally prove in pure Lean 4 that the phase-space symplectic 2-form $d\omega = dq \wedge dp$ is strictly preserved ($|\det \mathbf{J}| = 1$) and numerical shadow energy drift is bounded to $\mathcal{O}(\Delta t^2)$ over arbitrarily deep networks. We implement an AVX-512 SIMD kernel that fuses leapfrog momentum updates and attention evaluation in 4 vector FMA cycles without intermediate state allocations. Empirical benchmarks show that symplectic residual routing eliminates vanishing/exploding representations across 256-layer models and improves long-context coherence while reducing inference latency by $1.31\times$.

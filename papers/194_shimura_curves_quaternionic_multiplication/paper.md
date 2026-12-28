@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Classical modular curves possess cusps corresponding to degenerations of elliptic curves into nodal cubics, introducing boundary singularities and numerical instability when weight matrices are parameterized along modular curves. We introduce **Quaternionic Shimura Quantization (QSQ)**, replacing modular curves with compact **Shimura curves** $X_B$ arising from indefinite quaternion division algebras $B$ over $\mathbb{Q}$. Because $B$ is a division algebra ($B \not\cong M_2(\mathbb{Q})$), the resulting arithmetic quotients $\Gamma \backslash \mathcal{H}$ are strictly compact Riemann surfaces possessing **no cusps**. Abelian surfaces parametrized by $X_B$ admit **quaternionic multiplication (QM)** by maximal orders $\mathcal{O}_B \subset B$. We prove that QM lattices induce rigid, non-degenerate discrete metric spaces on low-bit weight spaces, bounding arithmetic quantization distortion by:

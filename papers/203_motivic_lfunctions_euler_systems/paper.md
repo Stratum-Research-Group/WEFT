@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 First-order optimization algorithms (SGD, AdamW) in non-convex neural landscapes suffer from oscillation around saddle points, step-size divergence, and learning rate sensitivity. We introduce **Motivic Euler Optimization (MEO)**, formalizing optimization trajectories through **motivic $L$-functions** $L(M, s)$ and Kolyvagin-Kato **Euler systems**. By associating transformer layers with pure Grothendieck motives $M \in \operatorname{Mot}(k)$, parameter updates are governed by the special values of completed $L$-functions $\Lambda(M, s)$ and their functional equations:

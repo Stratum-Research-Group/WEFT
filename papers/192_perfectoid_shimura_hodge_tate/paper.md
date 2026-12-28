@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Distributed edge inference across heterogeneous neural coprocessors is severely constrained by synchronization barriers, gradient communication overhead, and numerical format friction. We introduce **Perfectoid Shimura Deconstruction (PSD)**, formulating distributed weight deconstruction across infinite $p$-power level structures within Scholze's framework of **perfectoid Shimura varieties** $\operatorname{Sh}_K(G, X)$. By passing to the infinite-level inverse limit $\operatorname{Sh}_{K^p} \sim \varprojlim_{K_p} \operatorname{Sh}_{K^p K_p}$ over the $p$-adic adeles $\mathbb{Q}_p$, the Shimura variety tilts into a geometric perfectoid space equipped with the **Hodge-Tate period morphism**:

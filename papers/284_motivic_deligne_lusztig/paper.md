@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Operating large language models on edge silicon exposes memory systems to hardware faults, cosmic-ray induced soft errors, and transient bit-flips in Key-Value (KV) cache tensors. Re-evaluating corrupted KV states requires re-running expensive multi-layer transformer forward passes across tens of thousands of tokens, destroying real-time response guarantees. In this paper, we formulate an in-register fault-tolerant KV storage scheme using Deligne-Lusztig varieties and motivic étale cohomology over finite fields $\mathbb{F}_q$. We represent KV cache blocks as elements in representations induced by the virtual characters $R_T^G(\theta)$ of reductive groups $G(\mathbb{F}_q)$. We prove that Deligne-Lusztig character orthogonality provides an exact algebraic parity syndrome that can detect and correct bit-flips in SIMD registers with zero memory reallocation. We implement an AVX-512 SIMD in-register parity generator and error corrector in native C++ and formally verify Deligne-Lusztig character orthogonality and bit-flip parity invariance in pure Lean 4.

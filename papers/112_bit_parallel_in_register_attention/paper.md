@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive inference on edge accelerators is frequently memory-bandwidth bound during attention computation. While block-paged sub-bit KV compaction (Paper 111) reduces KV-cache memory footprints by $7.4\times$, standard runtime systems re-expand quantized blocks into intermediate FP32 scratchpads in DRAM or L3 cache prior to matrix multiplication. In this paper, we introduce **Bit-Parallel In-Register Dequantization (Weft-BPA)**, a fused attention kernel architecture executing bit-parallel 2-bit unpack and dot product accumulation directly within SIMD vector registers without intermediate memory writes. Utilizing byte-shuffle permutation primitives (`vpshufb` on AVX-512 and `vtbl1_u8` on ARM NEON), Weft-BPA unpacks four 2-bit sub-bit values per byte into separate 8-bit integer accumulators, performing dot product reductions with native integer instructions (`_mm512_dpbusd_epi32`). We formally prove the distributivity, lane reduction associativity, and determinism of bit-parallel accumulation in Lean 4 without non-standard axioms. Empirical benchmarks demonstrate a **$2.84\times$ reduction in attention kernel latency** and a **$3.1\times$ increase in energy efficiency** relative to scratchpad-based dequantization baselines.

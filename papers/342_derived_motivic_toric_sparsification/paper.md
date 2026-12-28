@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Activation sparsification in ultra-low bitwidth neural networks induces singular algebraic varieties stratified by bitplane rank. We formulate **Derived Motivic Cohomological Operations on Singular Toric Varieties for Sub-Bit Activation Sparsification**, establishing that the derived category of coherent sheaves on singular toric varieties yields optimal activation pruning projections without losing gradient rank. We formally verify in pure Lean 4 with 0 axioms and 0 sorrys that the algebraic sparsity degrees are strictly non-negative and preserve positive channel bounds.

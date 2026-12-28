@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In long-context foundation model serving, memory requirements scale linearly with context length $L$, creating severe cache footprint bottlenecks. While standard key-value pruning removes entire tokens, it introduces discontinuous syntactic gaps and degrades reasoning coherence. In this work, we propose **Asymmetric Continuous-Variable Matrix Product States (MPS) & Entanglement Entropy Pruning**, casting sequence key-value representations as a 1D tensor network state with bounded virtual bond dimension $\chi \ll d$. We compute the von Neumann entanglement entropy $\mathcal{S}_{\text{vN}}(\rho_A) = -\sum_i \lambda_i^2 \log \lambda_i^2$ across bipartite context cuts. Tokens exhibiting low bipartite entanglement entropy are continuously contracted into adjacent tensor cores via singular value truncation without discarding spatial context. We formally prove in pure Lean 4 that local trace operations monotonically decrease entanglement entropy and that the reduced density operator satisfies unit trace preservation $\text{Tr}(\rho) = 1$. We implement an AVX-512 SIMD kernel that executes local bond contractions and singular value truncation in registers. Empirical evaluations show that continuous-variable MPS compaction reduces long-context KV memory by $4.91\times$ with zero perplexity degradation across 64k-token contexts.

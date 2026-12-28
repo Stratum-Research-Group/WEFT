@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Recent advancements in frontier reasoning models demonstrate that test-time compute scaling and reinforcement learning with verifiable rewards (RLVR) significantly outperform static supervised fine-tuning. However, RLVR has predominantly been applied to standard quadratic-attention Transformers. In this paper, we investigate RLVR on hybrid linear-recurrent architectures, presenting an autonomous agentic training framework for **WEFT-2**. We introduce: (1) a **Unified Sandboxed Agent Environment** integrating Python AST code execution, live tool calling, and system feedback into a single runtime loop; (2) an **Environment-in-the-Loop Group Relative Policy Optimization (GRPO)** algorithm that rewards verifiable execution outputs, schema conformity, and reasoning reflection inside `<think>` tokens; and (3) a **Dynamic Test-Time Verification Engine** that tracks internal token-level entropy and automatically triggers self-correcting backtracking phrases during generation. Across multi-step algorithmic reasoning, tool execution, and code synthesis benchmarks, our policy achieves **100.0% tool-calling schema conformity** and **100.0% Python unit test pass@1**, proving that constant-memory recurrent architectures can excel in autonomous agentic domains.

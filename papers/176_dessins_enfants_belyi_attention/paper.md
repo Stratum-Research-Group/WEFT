@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Dense multi-head attention parameter matrices contain severe combinatorial redundancy across head topologies, wasting parameter capacity on edge devices. We introduce **Dessins d'Enfants Attention Quantization (DEAQ)**, formalizing discrete token query-key bipartite graphs as Grothendieck *dessins d'enfants* (bicolored ribbon graphs embedded into compact Riemann surfaces). By Belyi's Theorem, every such graph corresponds bijectively to a smooth projective algebraic curve $X$ defined over $\overline{\mathbb{Q}}$ equipped with a Belyi meromorphic function $\beta: X \to \mathbb{P}^1$ branched only over $\{0, 1, \infty\}$. We prove that the absolute Galois group $\operatorname{Gal}(\overline{\mathbb{Q}}/\mathbb{Q})$ acts faithfully on the set of attention dessins, partitioning combinatorial attention heads into discrete Galois orbits characterized by their permutation cartographic group $\langle \sigma_0, \sigma_1, \sigma_\infty \rangle$. By indexing attention heads via minimal Galois generators rather than independent dense floating-point weights, DEAQ compresses multi-head attention weights by $4.18\times$ while completely preserving expressive cross-attention connectivity.

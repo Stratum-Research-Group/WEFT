@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Determining non-uniform quantization schedules (allocating 0.5-bit to 4-bit precision across diverse transformer layers) typically requires extensive heuristic search, calibration datasets, or costly reinforcement learning loops. In this paper, we formulate zero-shot precision allocation within the theory of motivic stable homotopy categories $\mathbf{SH}(k)$ and Voevodsky’s slice filtration. We interpret layer-wise weight tensors as motivic spectra $E \in \mathbf{SH}(k)$ and construct the slice tower $f_{n+1} E \to f_n E \to s_n E$. We prove that the spectral weights of the motivic slices $s_n(E)$ measure the intrinsic algebraic complexity of each layer. Layers whose higher slices vanish can be compressed to aggressive fractional bit-widths without loss of representational rank. This yields a deterministic, zero-shot closed-form equation for layer precision schedules without requiring empirical calibration passes. We implement an AVX-512 SIMD kernel computing slice-weighted bit allocations in-register with zero dynamic heap allocation, and verify the slice tower filtration and bit-budget monotonicity invariants in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit quantization of neural representations on edge silicon typically incurs uncontrolled $p$-torsion error when discretizing continuous weights into integer lattice points, destroying topological homology invariants. We introduce **Prismatic Quantization (PQ)**, formalizing sub-bit weight matrices within the Bhatt-Scholze framework of **prismatic cohomology** $\triangle_{X/A}$. We construct Breuil-Kisin prisms $(A, I)$ where $A = \mathfrak{S} = \mathcal{O}_K[[u]]$ endowed with a Frobenius lift $\phi(u) = u^p$ and distinguished Eisenstein ideal $I = (E(u))$. By evaluating the prismatic site $(X/A)_{\triangle}$, PQ proves that the prismatic cohomology complex $\mathbb{R}\Gamma_{\triangle}(X/A)$ specializes via base change to crystalline, Hodge-Tate, and de Rham cohomology with strictly zero $p$-torsion loss:

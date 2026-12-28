@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multimodal foundation models fuse heterogeneous modalities (vision patches, speech spectrograms, text tokens) into shared latent representations via cross-attention. Under aggressive sub-bit quantization, distinct modality geometries undergo non-isometric metric distortion, causing semantic drift, cross-modal hallucination, and alignment collapse. In this paper, we establish an algebraic framework for multi-modal cross-attention alignment using tropical geometry on metric graphs $\Gamma$ and their tropical Jacobian varieties $\operatorname{Jac}(\Gamma) = \mathbb{R}^g / H_1(\Gamma, \mathbb{Z})$. We prove that the tropical Abel-Jacobi map $\mu \colon \Gamma \to \operatorname{Jac}(\Gamma)$ preserves the tropical metric and maps multi-modal token sequences into flat real tori with bounded distortion under sub-bit quantization. This provides an exact, coordinate-free geometric alignment mechanism that prevents cross-modal embedding collapse. We realize this formulation via an AVX-512 SIMD kernel computing Abel-Jacobi tropical projections in-register with zero dynamic heap allocation, and verify the tropical metric preservation and divisor degree invariants in pure Lean 4.

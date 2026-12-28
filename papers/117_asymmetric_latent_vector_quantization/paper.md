@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-Head Latent Attention (MLA), popularized by the DeepSeek-V2 and DeepSeek-Coder-V2 model families, significantly compresses the standard Multi-Head Attention (MHA) Key-Value cache by projecting attention keys and values into a shared low-rank latent vector $\mathbf{c}_t^{KV} \in \mathbb{R}^{d_c}$ ($d_c = 512$) along with a decoupled Rotary Position Embedding (RoPE) key $\mathbf{k}_t^R \in \mathbb{R}^{d_R}$ ($d_R = 64$). However, standard inference runtimes decompress $\mathbf{c}_t^{KV}$ into full multi-head representations ($N_{\text{heads}} \times d_{\text{head}} = 16 \times 128 = 2048$) prior to attention score computation, inducing heavy memory bandwidth traffic. In this paper, we introduce **Fused Asymmetric Latent Cross-Attention (Weft-FusedMLA)**. By pre-absorbing the key uncompression projection matrix $\mathbf{W}^{UK}$ directly into query projections during query generation ($\tilde{\mathbf{q}}_i = \mathbf{q}_i \mathbf{W}^{UK}$), Weft-FusedMLA evaluates multi-head attention scores directly against 2-bit block-quantized latent vectors within SIMD vector registers without decompressing multi-head key matrices into DRAM or cache scratchpads. We formally prove projection associativity, latent/RoPE additivity, in-register scale distributivity, and dimension reduction bounds in pure Lean 4 without non-standard axioms. Benchmark results on AVX-512 edge hardware demonstrate a **$2.68\times$ reduction in attention kernel latency** and an **$11.8\times$ reduction in KV-cache memory traffic** relative to uncompressed FP16 MLA baselines.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Associative key-value memory retrieval under aggressive low-rank and sub-bit factorizations obeys tropical algebraic intersection bounds. We formulate **Tropical Intersection Theoretic Bounds on Multi-Query Associative Recall Capacity**, establishing that the degrees of stable tropical intersection cycles govern exact associative query recall over long sequence intervals. We prove that when key-value pairs are projected through low-rank factorizations $U V^\top$, the tropical valuation complex bounds associative retrieval capacity strictly above chance level. All structural invariants and algebraic degree bounds are formally machine-checked in pure Lean 4 with 0 non-standard axioms and 0 sorrys.

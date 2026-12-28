@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge deployment of large language models exposes weights to unauthorized parameter tampering, adversarial backdoors, and silent bitflip corruption. Traditional digital signatures require storing cryptographic hashes or certificates in external trust stores, incurring runtime overhead and leaving intermediate activations unprotected. We introduce **Brauer-Manin Weight Attestation (BMWA)**, formalizing foundation model weight manifolds as smooth projective arithmetic varieties $X$ over $\mathbb{Q}$. By embedding parameter tensors into the adelic points $X(\mathbb{A}_{\mathbb{Q}})$, BMWA exploits the **Brauer-Manin obstruction** to the Hasse principle. For any Brauer class $\mathcal{A} \in \operatorname{Br}(X) = H^2_{\text{ét}}(X, \mathbb{G}_m)$, global reciprocity enforces:

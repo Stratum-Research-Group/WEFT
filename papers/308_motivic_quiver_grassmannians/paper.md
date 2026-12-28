@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Parameter-efficient fine-tuning via Low-Rank Adaptation (LoRA) enables task-specific customization of foundation models. However, in edge multi-task deployments where multiple specialized adapters (e.g. coding, mathematical reasoning, translation) must be composed dynamically on top of a frozen sub-bit ($1.58$-bit ternary) base model, standard linear adapter merging ($\Delta W = \sum_i \lambda_i A_i B_i$) suffers from severe cross-task subspace interference and rank collapse. In this paper, we formulate **Asymmetric Motivic Cohomological Operations on Quiver Grassmannians** for sub-bit adapter dynamic composition. By mapping adapter rank decompositions to subrepresentations of a Dynkin quiver representation $M = \bigoplus_{i=1}^m M_i$ over an algebraically closed field, the quiver Grassmannian $\text{Gr}_{\mathbf{e}}(M)$ parameterizes sub-bit adapter submodules. We compute the motivic Hall algebra product $[M_1] \star [M_2]$ to govern adapter composition, proving that the Euler-Poincaré characteristic $\chi(\text{Gr}_{\mathbf{e}}(M))$ certifies orthogonal subspace separation between distinct adapter matrices under discrete quantization. We implement an AVX-512 SIMD kernel that fuses up to 8 low-rank adapters directly in vector registers during the base ternary GEMV pass without materializing combined weight tensors in RAM. Verified formally in pure Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders, our framework enables interference-free multi-adapter composition at zero memory allocation overhead on edge x86_64 cores.

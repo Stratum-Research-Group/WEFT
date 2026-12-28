@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 While sub-bit parameter representations promise to democratize massive foundation models on edge and consumer devices, real-world deployment faces two critical hurdles: quantization-induced signal degradation and the memory bandwidth overhead of dequantization. In this paper, we introduce a dual advancement:

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Routing in Mixture-of-Experts (MoE) architectures traditionally relies on softmax top-$k$ gating networks, which suffer from representation collapse, routing thrashing, and discontinuous gradient dynamics under high expert counts. We introduce **Asymmetric Motivic Homotopy Spheres & Stable Stem Projections for Ultra-Sparse Feedforward Routing**, mapping token activation representations onto the stable motivic homotopy groups of spheres $\pi_{*,*}^{\mathbb{A}^1}(\mathbb{S})$ over $\mathbb{R}$. By evaluating algebraic retracts along the motivic Hopf elements ($\eta, \nu, \sigma$) and the Adams-Novikov $E_2$-page, we obtain smooth topological projections of dense token embeddings onto discrete expert coordinate charts. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove retraction idempotency ($r \circ r = r$), stable stem degree grading invariance, and expert assignment non-expansion under bounded input perturbation. We implement a native AVX-512 SIMD kernel that computes motivic retracts and top-$k$ expert selection in-register without heap allocation, sustaining line-rate MoE routing across multi-expert foundation models.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Tree-based speculative decoding generates non-linear candidate branching graphs to expand accepted token lengths in autoregressive language models. In dense multi-branching trees, however, evaluating candidate validity over ordinary schemes or classical topological spaces causes combinatorial explosion and memory divergence when checking non-smooth branch junctions. We introduce **Diamond Speculative Verification (DSV)**, formulating speculative execution trees within Scholze's theory of **diamonds** and the **v-topology** on the category of perfectoid spaces over $\mathbb{F}_p$. By treating branch trees as pro-étale sheaves on $\operatorname{Perf}$, DSV establishes that all non-smooth branch junctions admit canonical presentation as quotients $Y / R$ of spatial diamonds by pro-étale equivalence relations:

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit quantized Transformer models deployed on ultra-low-power edge nodes suffer from codebook degenerate collapse when key-value representations are quantized across non-Archimedean boundaries. In this work, we present an asymmetric formulation of the Čerednik-Drinfeld $p$-adic uniformization theorem for Shimura curves, establishing that rigid analytic attention geometries quotient cleanly into tree-like Bruhat-Tits lattices. By structuring codebook quantization through discrete quaternion arithmetic subgroups $\Gamma \subset \mathrm{PGL}_2(\mathbb{Q}_p)$, token embeddings achieve optimal distance-preserving separation across the $p$-adic upper half-plane $\Omega$. We provide complete formal verification in pure Lean 4 with zero non-standard axioms and zero `sorry` placeholders, alongside an AVX-512 vector codebook look-up engine demonstrating deterministic tree-traversal indexing at sub-microsecond latency.

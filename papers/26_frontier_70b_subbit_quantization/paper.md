@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 As large language models scale past 70 billion parameters, serving costs and high-bandwidth memory (HBM) footprints present critical bottlenecks. While uniform post-training quantization degrades at ultra-low bitwidths ($<2.0$ bits per weight), we demonstrate that foundation model weight tensors exhibit steep spectral decay that can be decomposed via Polar Joint Iterative Quantization (Joint-ITQ) into low-rank bipolar sign bitboards paired with channel-wise scales. In this paper, we present the empirical scaling and formal mathematical characterization of streaming sub-bit quantization applied to Llama-3.3-70B-Instruct, Qwen-2.5-72B-Instruct, and Goedel-Prover-V2-32B. We uncover the **Scale Vector Dimensionality Scaling Law**: counter-intuitively, as matrix dimension $D$ increases, effective bits-per-weight (BPW) contracts toward zero ($\lim_{D \to \infty} \text{BPW} = 0$), enabling Llama-3.3-70B and Qwen-2.5-72B linear projection layers to compress down to $0.017$–$0.052$ BPW ($>600\times$ to $880\times$ factor reduction) while preserving $O(1)$ memory consumption via randomized low-rank projections. All mathematical invariants are formally verified in Lean 4.

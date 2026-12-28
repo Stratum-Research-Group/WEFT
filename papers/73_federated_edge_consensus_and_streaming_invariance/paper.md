@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge deployment of large language models is traditionally constrained by extreme GPU VRAM requirements and sequential execution bottlenecks. In this work, we demonstrate the architectural unification of high-dimensional foundation model deconstruction, multi-agent council deliberation, and streaming storage invariance. By deploying 14 sub-bit quantized foundation models ($> 454.58\text{ Billion parameters}$) simultaneously in $< 2.04\text{ GB}$ of host RAM, we establish a zero-cloud cooperative collective. We formalize and evaluate: (1) a 3-stage council deliberation pipeline (Thinker $\to$ Verifier $\to$ Synthesizer) achieving consensus across 134B parameters in $45.03\text{ ms}$; (2) a low-rank Multi-Head Latent Attention (MLA) KV compression scheme achieving an $8.0\times$ memory reduction ratio; (3) sequential streaming shard SVD factorization guaranteeing a strict $\ge 700\text{ GB}$ storage safety floor; and (4) gradient-free in-register neural self-repair achieving $100\%$ recovery against $5\%$ stochastic bit corruption. All four core structural theorems are verified in Lean 4 without non-standard axioms or unproven placeholders.

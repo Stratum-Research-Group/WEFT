@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Expanding the context window of autoregressive language models to extreme lengths ($S \ge 128\text{k}$ tokens) causes severe degradation in Rotary Position Embeddings (RoPE), primarily due to high-frequency phase drift and catastrophic attention blurring at unseen relative distances. Conventional interpolation techniques (e.g. YaRN, NTK-aware scaling) apply heuristic frequency dampening that distorts local attention resolution. In this paper, we establish an algebro-geometric foundation for RoPE context scaling using asymmetric tropical compactifications of the moduli space of algebraic curves $\overline{\mathcal{M}}_{g, n}$ and metric graphs. We prove that the skeleton of the Berkovich analytification $\Sigma(\mathcal{M}_{g, n}^{\text{an}})$ admits an isometric tropical identification with the moduli space of metric graphs $M_{g, n}^{\text{trop}}$. By mapping token position sequences to geodesics on metric graphs, tropical edge-length conservation guarantees an invariant, scale-free frequency schedule that prevents high-frequency phase drift while preserving high-resolution local attention dynamics. We implement a native AVX-512 SIMD tropical RoPE engine in C++ and formally verify metric graph length conservation and phase invariance in pure Lean 4.

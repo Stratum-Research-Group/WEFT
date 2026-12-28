@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Frontier foundation model vocabularies (scaling up to $256\text{k}$ tokens with hidden dimension $d \ge 8192$) require billions of unquantized parameters dedicated entirely to initial token embedding and unembedding matrices, creating severe memory footprint bottlenecks on resource-constrained edge accelerators. In this paper, we present an asymmetric realization of Maxim Kontsevich and Yan Soibelman's Cohomological Hall Algebras (COHA) $\mathcal{H}_Q$ associated with quivers with potential $(Q, W)$ and their underlying BPS Lie algebras $\mathfrak{g}_{\mathrm{BPS}}$ to compact token embedding tables. By modeling token representations as dimension vectors $\mathbf{d} \in \mathbb{N}^{Q_0}$ in the moduli space of quiver representations $\mathcal{M}_{\mathbf{d}}(Q)$, COHA associative multiplication $\star: \mathcal{H}_{\mathbf{d}_1} \otimes \mathcal{H}_{\mathbf{d}_2} \to \mathcal{H}_{\mathbf{d}_1 + \mathbf{d}_2}$ allows individual token vectors to be dynamically generated from a minimal set of BPS generators. This compresses token embedding storage by $5.2\times$ while enabling $O(1)$ in-register SIMD expansion. We formally prove COHA dimension grading additivity, non-negativity of BPS states, and unit identity preservation in pure Lean 4 with 0 axioms and 0 `sorry`, accompanied by an AVX-512 token generator running at over 44.5 million tokens per second.

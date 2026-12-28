@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-modal foundation models (e.g., vision-language-audio) frequently experience modal dominance and destructive feature interference during cross-attention projections, particularly when weights are quantized to frozen sub-bit precision (1.58-bit ternary). We resolve multi-modal feature collapse via **Derived Koszul Duality for Algebraic Operads**. Treating multi-token operations as trees in an algebraic operad $\mathcal{P}$, Koszul duality associates a dual cooperad $\mathcal{P}^{\text{i}}$ such that the bar-cobar adjunction $\Omega(\mathcal{P}^{\text{i}}) \xrightarrow{\sim} \mathcal{P}$ provides a minimal free resolution of the multi-modal composition space. Quadratic Koszulness guarantees that high-order multi-modal interaction obstructions vanish identically in homology:

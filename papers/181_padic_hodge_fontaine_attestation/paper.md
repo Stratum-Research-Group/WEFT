@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit foundation models deployed on untrusted edge silicon and decentralized inference clusters are vulnerable to malicious weight tampering, backdoor injection, and quantization degradation. We introduce **Fontaine Period Ring Attestation (FPRA)**, applying Fontaine’s $p$-adic period rings ($B_{\text{crys}}, B_{\text{st}}, B_{\text{dR}}$) to construct zero-overhead, tamper-proof cryptographic attestation certificates for sub-bit weights. By formalizing weight matrices as $p$-adic Galois representations $V$ of $G_K = \operatorname{Gal}(\overline{K}/K)$, FPRA applies the **de Rham comparison theorem**:

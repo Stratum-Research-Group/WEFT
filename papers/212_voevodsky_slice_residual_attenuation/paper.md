@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deep transformer models executing speculative decoding frequently encounter high-frequency numerical instabilities and residual gradient blowups when activations propagate through singular or degraded layer subspaces. In this work, we introduce an asymmetric framework based on Vladimir Voevodsky's motivic slice filtration on the motivic stable homotopy category $\mathcal{SH}(S)$ to govern layerwise residual attenuation. By projecting intermediate activation tensors onto effective slice functors $s_n: \mathcal{SH}(S) \to \mathcal{SH}(S)$, singular high-frequency noise components are isolated and extinguished while preserving fundamental weight homotopy invariants. We prove slice idempotence $s_n \circ s_n \cong s_n$ and orthogonality $s_n \circ s_m = 0$ ($n \ne m$) in pure Lean 4 without non-standard axioms or `sorry` placeholders, and implement an AVX-512 in-register residual attenuation kernel achieving $>14.8\text{ GB/s}$ throughput.

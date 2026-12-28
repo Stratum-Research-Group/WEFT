@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Memory-mapped out-of-core layer paging for trillion-parameter networks requires zero-copy virtual address translations across asynchronous NVMe buffers. We formulate **Derived Motivic Fiber Bundles for Zero-Copy Out-of-Core Sharded Layer Paging**, treating weight shard layers as sections of derived fiber bundles over the projective line $\mathbb{P}^1$. We prove that fiber paging capacity degrees remain strictly non-negative and preserve singular value rank bounds under zero host RAM overhead. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

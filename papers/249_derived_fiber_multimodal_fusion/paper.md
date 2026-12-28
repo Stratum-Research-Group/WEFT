@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-modal foundation models fuse heterogeneous feature manifolds (e.g., continuous vision patch embeddings and discrete language token representations) via linear projections or cross-attention. When feature submanifolds possess unequal intrinsic dimensions or non-transverse intersections, standard linear concatenation causes severe rank collapse, feature distortion, and out-of-distribution hallucinations. We introduce **Asymmetric Derived Fiber Products & Tor-Spectral Sequences for Zero-Loss Multimodal Embedding Fusion**, modeling multimodal feature spaces as derived algebraic schemes over a shared ambient representation scheme $M$. Multimodal fusion is formalized as the derived fiber product:

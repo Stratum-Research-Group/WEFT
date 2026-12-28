@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-turn conversational inference in foundation models suffers from severe attention degradation when encountering abrupt prompt transitions, system prompt insertions, or multi-modal token interruptions. In this paper, we formulate multi-turn attention routing within the geometric framework of derived intersection homology and perverse sheaves on stratified singular spaces. We model the token sequence as a filtered stratification $X_0 \subset X_1 \subset \dots \subset X_n = X$, where singular strata correspond to token boundary discontinuities. By defining the middle-perversity intersection complex $\mathbf{IC}_{\bar{p}}^\bullet(X, \mathbb{C})$, we construct micro-local vanishing cycles that bound attention entropy across stratum interfaces. We prove that perverse $t$-structure self-duality preserves attention conservation laws and prevents catastrophic attention dilution without empirical softmax scaling heuristics. We realize this formulation via a native AVX-512 SIMD kernel executing stratum-guided attention logit re-weighting with zero dynamic heap allocation, and verify all topological invariants in pure Lean 4.

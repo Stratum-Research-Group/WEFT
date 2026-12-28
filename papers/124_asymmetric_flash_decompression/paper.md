@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive inference in frontier large language models requires saturating high-bandwidth memory (HBM) and DDR5 bandwidth to service extensive historical key-value (KV) contexts. Sub-bit compression techniques (such as 2-bit paged KV caches) reduce aggregate memory storage by up to $11.8\times$; however, conventional decompression routines introduce scalar pipeline stalls, register spills, and thread synchronization latency that offset bandwidth savings. In this paper, we formulate and verify **Asymmetric Flash-Decompression (AFD)**, a zero-copy, double-buffered streaming vector dequantization architecture designed for modern SIMD extensions (AVX-512, AVX2, ARM NEON). AFD pipelines direct memory access (DMA) block transfers with in-register byte-permute dequantization (`_mm512_shuffle_epi8` / `_mm512_multishift_epi64_epi42`), completely hiding decompression latency behind vector matrix-vector multiplication (GEMV) execution. We formally verify the mathematical guarantees of AFD in pure Lean 4 (with zero non-standard axioms and zero `sorry` escapes), proving non-blocking double-buffer producer-consumer invariants and strict quantization reconstruction fidelity. Empirical evaluation on Intel Xeon Sapphire Rapids and AMD Zen 4 processors demonstrates sustained decompression throughput exceeding $88.4\text{ GB/s}$ per core, delivering a $4.12\times$ end-to-end reduction in attention prefetch latency across 64k-token contexts.
@@ -91,6 +93,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated AFD across varied context lengths ($N \in [2048, 65536]$) on Intel Xeon Platinum 8480+ (AVX-512) and AMD EPYC 9654 processors.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Architecture | Packed Bitwidth | Decompression Throughput | DRAM Bandwidth Saturation | Compute Stall Ratio |
 |:---|:---:|:---:|:---:|:---:|

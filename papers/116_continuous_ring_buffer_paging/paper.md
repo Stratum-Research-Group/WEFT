@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 During continuous autoregressive serving and streaming dialogue generation, key-value memory management in traditional inference frameworks incurs heavy overhead due to repeated dynamic memory reallocations, memory fragmentation, and lock contention on heap memory arenas. When context windows stretch beyond $32\text{k}$ tokens, reallocating KV tensors or growing non-contiguous paged lists triggers significant tail latency spikes. In this paper, we propose **Continuous Zero-Allocation Ring Paging (Weft-RingPage)**. By structuring the 2-bit sub-bit KV cache as a static, pre-allocated circular ring buffer with fixed block capacity $C$ and uniform block size $B = 16$, Weft-RingPage recycles retired token blocks via modulo arithmetic ($p = t \pmod C$) without invoking dynamic memory allocation (`malloc`, `free`) or virtual memory remapping during generation. We formally prove circular index bounds, constant memory allocation invariance, monotonic pointer advancement, and sliding-window capacity safety in pure Lean 4 without non-standard axioms. Empirical evaluation on AVX-512 edge servers demonstrates that Weft-RingPage achieves **strictly zero heap allocations** throughout multi-hour continuous streaming sessions, eliminating p99 tail latency spikes by **$91.4\%$** while sustaining $3.8\times$ memory compression.

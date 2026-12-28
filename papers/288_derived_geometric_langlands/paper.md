@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Quantizing deep transformer foundation models to extreme sub-bit representations (e.g. 1.58-bit ternary or 1-bit binary) introduces severe semantic misalignment across intermediate hidden layers. Because discrete ternary quantization projects continuous feature spaces onto discrete lattices, inter-layer residual connections suffer from severe gradient mismatch and feature space collapse. In this paper, we formulate an algebro-geometric framework for sub-bit representation alignment based on the categorical Geometric Langlands Correspondence. We represent layer activations as coherent complexes on the derived moduli stack of $G$-bundles $\operatorname{Bun}_G$ over a smooth projective curve $X$. Under the spectral Langlands equivalence $\mathcal{D}(\operatorname{Bun}_G) \simeq \operatorname{IndCoh}_{\mathcal{N}}(\operatorname{LocSys}_{\check{G}})$, Hecke eigensheaves define spectral projection operators that map discrete ternary feature vectors onto continuous automorphic eigenspaces. We prove that Hecke eigensheaf projections preserve semantic fidelity with zero loss of mutual information. We implement an AVX-512 SIMD Hecke alignment engine in native C++ and formally verify Hecke eigenvalue exactness and nilpotency cone preservation in pure Lean 4.

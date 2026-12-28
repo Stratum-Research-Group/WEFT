@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Large language models specialized for source code synthesis, repository-level refactoring, and automated vulnerability detection require precise syntactic fidelity. Subtle scalar quantization drift in feed-forward projection layers often triggers catastrophic syntax errors, including invalid Python indentation blocks, unclosed delimiter tokens, and scope leakages. In this work, we present the full-scale streaming polar sub-bit deconstruction of Alibaba's **Qwen2.5-Coder-32B-Instruct** across all 14 safetensors shards using the Weft Polar Joint-ITQ pipeline. We compress 32.76 Billion parameters across 450 dense linear projection operators, reducing 65.5 GB of raw FP16 weights into an edge-resident sub-bit bitboard GGUF artifact under **155.0 MB** (>420x compression factor) at an effective bitrate of **sub-0.038 BPW**. We formally verify Abstract Syntax Tree (AST) depth preservation and delimiter balance invariants in Lean 4 (`formal/CodingSyntaxInvariants.lean`), proving that lexical nesting indentation remains strictly monotonic and delimiter balance counters avoid drift under bounded operator perturbations.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Heterogeneous quantization schemes allocate variable bit-widths across depth, creating mixed motives with varying Hodge weights. We develop **Derived Motivic Hodge-Tate Structures for Layer-Wise Quantization Ensembles**. Treating the quantized network as an extension in the category $\mathcal{MT}(\mathbb{Q})$ of mixed Tate motives, each layer projection is parameterized by a pure Tate motive $\mathbb{Q}(n)$ whose Tate twists $n \in \mathbb{Z}$ govern singular value scaling. We prove that the extension group $\operatorname{Ext}_{\mathcal{MT}}^1(\mathbb{Q}(0), \mathbb{Q}(n))$ parameterizes all admissible layer-wise quantization boundaries, bounding inter-layer error accumulation by the arithmetic height of the motive. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 While Speculative Tree Decoding eliminates early chain rejection penalties by evaluating multiple candidate hypotheses simultaneously, traditional tree construction requires sequential autoregressive unrolling of the draft model to populate downstream nodes. This unrolling re-introduces kernel dispatch overhead and recurrent latency bubbles.

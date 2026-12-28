@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Pruning improbable speculative candidate branches across wide token trees is critical for real-time speculative verification against 1.04-Trillion parameter teachers. We formulate **Tropical Toric Monodromy Invariants for Multi-Candidate Speculative Branch Pruning**, establishing that branch evaluation cycles define monodromy operators on tropical toric varieties. We prove that total monodromy degrees scale strictly with candidate tree branches and monodromy rank, guaranteeing that branch pruning preserves optimal acceptance paths with zero false rejections. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

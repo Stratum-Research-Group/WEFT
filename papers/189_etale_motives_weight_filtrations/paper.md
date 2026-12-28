@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Hierarchical transformer attention relies on progressive dimensional reduction and non-linear feature projection across transformer depths. When activations and attention projections are compressed into sub-bit representations, conventional uniform dequantizers fail to preserve cross-layer spectral scales, producing catastrophic error propagation. We introduce **Étale Motivic Attention (EMA)**, formalizing quantized transformer layers within the triangulated category of **étale motives** $\operatorname{DM}_{\text{ét}}(S, \mathbb{Q})$ (Cisinski-Déglise) and Grothendieck-Deligne **$\ell$-adic weight filtrations** $W_\bullet$. By associating sub-bit quantization strata with mixed perverse $\ell$-adic sheaves $\mathcal{F} \in \operatorname{Perv}(X, \overline{\mathbb{Q}}_\ell)$, EMA proves that weights $\le w$ are strictly stable under push-forward and pullback operations:

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse attention mechanisms in high-throughput foundation model inference commonly rely on static geometric patterns (e.g., block-local and strided dilations), which fail to adapt to dynamically forming long-range semantic clusters. Dynamic sorting-based sparse masks, conversely, incur prohibitive latency and heap overheads on memory-bandwidth-constrained edge devices. We introduce **Asymmetric Tropical Compactifications & Wonderful Compactifications for Sparse Attention Masking**, formalizing the support geometry of attention scores through tropical compactifications of subvarieties in algebraic tori (Tevelev) and De Concini-Procesi wonderful models. In this framework, non-zero attention interactions correspond to intersections with boundary divisors of the compactification fan $\Sigma$. By projecting log-magnitude attention logits onto boundary strata, sparse attention masks are determined algebraically without runtime sorting. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove boundary stratification nesting, tropical fan support preservation, and monotonic sparsity ratio bounds. We implement an AVX-512 SIMD kernel that produces in-register bitmasks (`__mmask16`), enabling dynamic sparse attention evaluation with zero memory allocations.

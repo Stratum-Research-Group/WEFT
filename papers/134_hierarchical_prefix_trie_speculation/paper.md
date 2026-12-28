@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding leverages parallel draft token generation to break serial latency dependencies during autoregressive inference. When scaling draft budgets to wide candidate pools (e.g. 16 to 64 tokens across deep multi-head latent trees), evaluating target model cross-entropy loss and Softmax distributions across all proposed candidate branches introduces severe computational overhead. Crucially, the joint proposal probability of candidate sequences decays exponentially with path depth: $P(x_1, \dots, x_d) = \prod_{k=1}^d P(x_k \mid x_{<k})$. In this paper, we formulate **Hierarchical Prefix Trie Speculation (HPTS)**, an in-register speculative verification architecture that organizes candidate tokens into compact prefix tries and terminates verification along unpromising branches using fused in-register Softmax tail pruning. By tracking cumulative path probabilities and unnormalized log-partition bounds $\bar{Z}$ in AVX-512 vector registers, HPTS prunes low-probability sub-branches prior to multi-head key-value (KV) attention dot products. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the monotonic decay of prefix path probabilities ($P(\mathrm{child}) \le P(\mathrm{parent})$) and establish explicit total variation bounds under cumulative thresholding ($\epsilon \le 2\delta$). Empirical benchmarks on 70B-class models demonstrate a $41.8\%$ reduction in target verification latency and a $1.44\times$ end-to-end serving speedup on complex multi-turn coding benchmarks with zero regression in accepted token lengths.
@@ -108,6 +110,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated HPTS on an Intel Xeon Platinum 8480+ processor serving Llama-3.3-70B with a 32-token speculative candidate trie across HumanEval and GSM8K benchmarks.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Speculative Verification Strategy | Evaluated Nodes | Verification Latency | Mean Accepted Tokens ($\tau$) | Serving Speedup |
 |:---|:---:|:---:|:---:|:---:|

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Extending prompt context length to hundreds of thousands of tokens introduces massive KV cache memory footprints that saturate hardware memory capacity. Heuristic cache pruning and pooling methods degrade long-range multi-hop reasoning by discarding semantically vital token interactions. We present **Asymmetric Motivic Cohomological Operations on Singular Stacks for Zero-Copy KV Compaction**, modeling attention interaction trajectories as singular quotient stacks $\mathcal{X} = [X / G]$. By computing motivic intersection cohomology $IH^*(\mathcal{X})$ and Steenrod Bockstein operations $\beta$ on intersection complexes, our framework identifies persistent topological cycles corresponding to indispensable prompt anchors and core factual assertions. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove Bockstein nilpotence ($\beta \circ \beta = 0$), topological persistence monotonicity, and bounded context compression limits. We implement an AVX-512 SIMD kernel that executes in-register token selection and cache page compaction without physical data duplication, slashing memory usage while fully preserving cross-document multi-hop reasoning.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving long multi-turn conversations and multi-agent coordination pipelines creates pervasive key-value redundancy through duplicated system prompts, repeated tool definitions, and common dialogue preambles. Standard hash-based deduplication algorithms create memory aliasing hazards, cache fragmentation, and expensive lock contention. We introduce **Asymmetric Derived Non-Commutative Algebraic Geometry & Calabi-Yau Categories for In-Place KV Deduplication**, formalizing KV cache address spaces as smooth, proper derived Calabi-Yau differential graded categories $\mathcal{C}$ in the sense of Kontsevich. Pairwise semantic equivalence between KV sequences corresponds to derived Morita equivalences in $\text{Ho}(\text{dg-Cat})$. By evaluating non-commutative cyclic homology $HC_*(\mathcal{C})$, our framework derives an exact trace map that identifies redundant prompt token subgraphs and redirects page references in-place without physical data duplication. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove cyclic trace invariance under circular permutation, Morita projection idempotency ($p \circ p = p$), and non-negative memory reclaim bounds. We implement an AVX-512 SIMD kernel that executes vectorized trace comparisons and in-register pointer redirection at memory-bus line rate.

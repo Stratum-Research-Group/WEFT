@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard Euclidean key-value caches expand exponentially in volume when representing deeply nested syntactic dependencies, recursive code ASTs, or long-horizon agentic task graphs. Because tree-like graphs embed isometrically into hyperbolic spaces with constant negative curvature without dimensional distortion, we propose **Asymmetric Hyperbolic Riemannian Manifold KV-Cache Geometry**. We project key and query vectors into the Lorentz hyperboloid model $\mathbb{H}^d = \{x \in \mathbb{R}^{d+1} \mid \langle x, x \rangle_L = -1, x_0 > 0\}$ equipped with the pseudo-Riemannian Minkowski metric $\langle u, v \rangle_L = -u_0 v_0 + \sum_{i=1}^d u_i v_i$. Hyperbolic attention scores are computed directly via geodesic distances:

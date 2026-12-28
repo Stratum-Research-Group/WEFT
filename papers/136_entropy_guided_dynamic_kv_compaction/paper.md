@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive inference in frontier Large Language Models (LLMs) over extended context windows ($32\text{k}\text{--}128\text{k}$ tokens) is severely memory-bandwidth constrained. Existing sub-bit key-value (KV) cache compression systems apply uniform quantization bitwidths (e.g., uniform 2-bit or 4-bit) across all sequence positions indiscriminately. However, natural language and code generation exhibit high non-uniformity in token information content: predictable tokens (e.g., whitespace, punctuation, common syntax, closing brackets) possess minimal Shannon entropy ($H(t) \approx 0$), whereas branching logic, variable definitions, and decision tokens carry high information density ($H(t) \gg 0$). Uniform low-bit quantization degrades critical reasoning tokens, while uniform high-bit quantization bloats memory footprint. In this paper, we formulate **Entropy-Guided Dynamic KV Compaction (EG-KVC)**, an adaptive precision allocation architecture that dynamically modulates the bitwidth of cached KV tokens based on instantaneous predictive entropy. By computing in-register token entropy $H(t) = -\sum p_i \log p_i$ directly from the target model's output logits, EG-KVC allocates 4-bit precision to high-entropy tokens ($H \ge \tau$), 2-bit precision to intermediate tokens, and compresses predictable tokens into ultra-compact 1.5-bit ternary states ($\{-1, 0, +1\}$). We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the adherence of dynamic token allocations to aggregate memory budgets and the conservation of token counts under precision transitions. Benchmarks on 70B-class models demonstrate a $12.4\times$ reduction in KV cache memory relative to FP16, a $1.38\times$ decoding speedup over uniform 2-bit serving, and complete elimination of long-horizon perplexity degradation.
@@ -96,6 +98,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated EG-KVC on Llama-3.3-70B and Qwen-2.5-Coder-32B across 64k-token agentic coding traces on an Intel Xeon Platinum 8480+ CPU.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Compression Policy | Mean Bitwidth | KV Cache Footprint | Latency / Token | GSM8K Accuracy | HumanEval Pass@1 |
 |:---|:---:|:---:|:---:|:---:|:---:|

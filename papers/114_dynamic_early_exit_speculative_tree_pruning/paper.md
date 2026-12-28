@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative tree decoding enables target models to verify non-linear multi-branch candidate trees in a single forward evaluation. However, existing engines naively compute attention projections and activation layers across all nodes of the candidate DAG, even when an early root or intermediate branch node is rejected. Furthermore, for modern architectures employing Multi-Head Latent Attention (MLA)—such as DeepSeek-Coder-V2—standard implementations cache uncompressed multi-head states, defeating edge memory budgets. In this work, we introduce **Dynamic Early-Exit Speculative Tree Pruning (Weft-DEEP)** coupled with **MLA Sub-Bit Latent Compaction**. By evaluating token acceptance in-register during layer execution, Weft-DEEP dynamically zeroes attention masks for child subtrees of rejected nodes, bypassing downstream tensor computations. Simultaneously, MLA Key-Value vectors are retained in their compressed latent dimension ($d_c = 512$) and compacted to 2-bit polar sub-bit format ($144\text{ bytes/token}$), delivering an **$11.8\times$ total KV-cache memory reduction**. We formally verify computational monotonicity, prefix acceptance conservation, and latent memory bounds in pure Lean 4 without non-standard axioms. Benchmark results on AVX-512 show an additional **$1.47\times$ speedup** over unpruned tree verification, achieving an aggregate speculative throughput of **$4.18\times$** over autoregressive baselines.

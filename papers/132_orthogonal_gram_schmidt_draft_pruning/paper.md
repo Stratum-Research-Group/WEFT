@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding acceleration depends on the acceptance rate of candidate draft tokens proposed by lightweight draft heads. In tree-based and multi-branch speculative drafting (such as Medusa or Eagle), parallel prediction heads frequently propose highly correlated or collinear token trajectories that sample near-identical latent modes. This linear dependence results in severe verification inefficiency: the target model wastes valuable compute cycles validating duplicate semantic hypotheses. In this paper, we formulate **Orthogonal Gram-Schmidt Draft Pruning (OGS-DP)**, a geometric diversity steering framework for multi-token speculative generation. OGS-DP applies an in-register Modified Gram-Schmidt (MGS) orthogonalization process directly onto the latent activation vectors proposed by parallel draft heads prior to top-$k$ vocabulary projection. By projecting subsequent candidate branches onto the orthogonal complement of accepted prefix subspaces, OGS-DP eliminates collinear draft branches and guarantees maximum semantic diversity across candidate trees. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the exact orthogonality of the resulting projection vectors ($\langle \mathbf{u}_i, \mathbf{u}_j \rangle = 0$) and the preservation of target acceptance expectation. Empirical evaluation on AVX-512 hardware demonstrates a $34.8\%$ increase in speculative acceptance length ($\tau_{\mathrm{acc}}$ from 2.64 to 3.56 tokens/step) and a $1.49\times$ end-to-end decoding speedup on complex multi-turn coding and mathematical benchmarks.
@@ -101,6 +103,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated OGS-DP on Llama-3.3-70B and Qwen-2.5-Coder-32B speculative serving engines across GSM8K and HumanEval benchmarks on an Intel Xeon Platinum 8480+ CPU.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Speculative Drafting Method | Draft Branches | Mean Accepted Tokens / Step ($\tau_{\mathrm{acc}}$) | Verification Latency | End-to-End Speedup vs Non-Spec |
 |:---|:---:|:---:|:---:|:---:|

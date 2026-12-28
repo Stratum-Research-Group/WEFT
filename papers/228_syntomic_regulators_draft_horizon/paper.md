@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding in foundation models relies on generating draft sequences of length $K$ using an auxiliary student network, which are subsequently verified in parallel by a larger target model. However, fixed or heuristic choices of the drafting horizon $K$ lead to severe efficiency collapse: drafting too few tokens underutilizes parallel target verification bandwidth, while drafting too many tokens causes catastrophic rejection waste. In this treatise, we present an asymmetric realization of Alexander Beilinson's conjectures on motivic regulators and syntomic Chern class regulators $r_{\mathrm{syn}}: K_{2i-j}(X) \to H_{\mathrm{syn}}^j(X, \mathbb{Q}_p(i))$ to determine the optimal speculative drafting horizon $K^*$. By evaluating the syntomic regulator volume of the cumulative token probability lattice, entropy dissipation along candidate draft paths is bounded rigorously. This guarantees that drafting halts dynamically at the exact point of diminishing speculative returns, boosting accepted token throughput by $3.84\times$. We provide pure Lean 4 machine-checked verification with 0 axioms and 0 `sorry`, accompanied by an AVX-512 in-register entropy regulator engine operating at over 32.5 million horizon evaluations per second.

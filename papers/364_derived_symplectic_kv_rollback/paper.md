@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative candidate branch rejection in linear-recurrent transformers requires reverting associative states without recomputing prior tokens. We formulate **Derived Symplectic Reduction for Speculative KV State Rollback in Recurrent Transformers**, establishing that state snapshot checkpoints define symplectic leaves on the Poisson manifold of associative memories. We prove that rollback operations operate in $O(1)$ time and preserve total state capacity. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

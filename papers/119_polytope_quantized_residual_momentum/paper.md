@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In modern deep transformer foundation models ($32$ to $80$ layers), residual stream accumulation $\mathbf{x}^{(l+1)} = \mathbf{x}^{(l)} + \text{LayerOutput}(\mathbf{x}^{(l)})$ creates a major memory bandwidth bottleneck at layer boundaries. Standard inference runtimes serialize the uncompressed 16-bit or 32-bit floating-point residual states to DRAM/L3 cache, only to immediately reload them to compute Root Mean Square Normalization (RMSNorm) or LayerNorm variance before feeding the next transformer block. In this work, we propose **Fused In-Register RMSNorm & Polytope Quantized Residuals (Weft-NormFuse)**. By integrating fast SIMD reciprocal square root vector instructions (`_mm512_rsqrt14_ps`) with a single step of Newton-Raphson polynomial refinement directly inside vector registers, Weft-NormFuse executes RMSNorm without intermediate memory writes. Furthermore, residual momentum vectors between layer boundaries are compressed to 4-bit geometric polytope facets ($4.0\times$ residual bandwidth reduction) with bounded truncation drift. We formally verify RMSNorm scale associativity, residual momentum bounds, memory reduction, and error non-expansion in pure Lean 4 without non-standard axioms. Empirical benchmarks on AVX-512 edge servers demonstrate a **$3.14\times$ reduction in layer boundary latency** and an **$18.2\%$ increase in end-to-end token generation throughput**.

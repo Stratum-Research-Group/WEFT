@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern extreme-quantization architectures, such as 1.58-bit ternary networks (BitNet b1.58) and sparse Mixture-of-Experts (MoE), require linear operations over trinary alphabets $\{-1, 0, +1\}$. Naive bitboard implementations cannot represent the zero element without inflating word bit-depth to 2 bits, incurring a $100\%$ bandwidth tax over binary bitboards. In this work, we present an AVX-512 VPOPCNTDQ masked ternary GEMV kernel that packs trinary matrices into dual 1-bit bitboards: a nonzero sparsity mask $\mathbf{M}_{\text{nz}}$ and a polarity sign mask $\mathbf{M}_{\text{sign}}$. By executing vector bitwise AND-masking alongside vector population counts (`_mm512_andnot_si512` and `_mm512_popcnt_epi64`), the kernel evaluates ternary matrix-vector products at $541.06\text{ GFLOPs/s}$ equivalent on an AMD Ryzen 5 7600X processor. We formally prove exact ternary popcount decomposition, mask disjointness, and sparsity-bounded FLOP limits in Lean 4 without non-standard axioms.

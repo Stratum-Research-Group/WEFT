@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern Mixture-of-Experts (MoE) architectures with Multi-Head Latent Attention (MLA) and fine-grained expert division achieve state-of-the-art coding and reasoning performance, but their extensive routing weight footprint (e.g., 64 routed experts + 2 shared experts per layer) poses severe memory bandwidth barriers for local deployment. In this work, we report the complete, 100% full-model deconstruction of **DeepSeek-Coder-V2-Lite-Instruct** (15.7 Billion parameters, 5,209 linear layers) across all 4 safetensors shards using the Weft Polar Joint-ITQ pipeline. We compress 29.26 GB of raw FP16 weights into 322.8 MB of bipolar bitboards and rank-64 scales, achieving an effective compression rate of **0.1685 BPW** (94.9x compression factor). We consolidate the factorized model into a standalone 318.0 MB GGUF container, yielding a cold-load latency of **1.656 seconds** and an autoregressive generation throughput of **22.36 tokens/second** on commodity CPU hardware with 100% numerical layer health. Furthermore, we formalize **Polytope MoE Routing** in the Lean 4 proof assistant, proving machine-verified stability bounds showing that tokens with facet margin $\Delta > 2\epsilon$ maintain strictly invariant expert assignments under sub-bit low-rank quantization.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Ultra-deep sub-bit foundation models ($>100$ quantized layers) suffer from catastrophic gradient vanishing and representation collapse due to non-trivial null-spaces in linearized transfer operators. We introduce **Topological Obstruction Quantization (TOQ)**, applying the Atiyah-Singer Index Theorem to elliptic differential operators $\mathcal{D}_E$ defined on Clifford vector bundles over the state manifold $M$. We prove that the analytical index $\operatorname{ind}(\mathcal{D}_E) = \dim \ker \mathcal{D}_E - \dim \operatorname{coker} \mathcal{D}_E$ is strictly determined by the topological Chern character $\operatorname{ch}(E)$ and the $\widehat{A}$-genus:

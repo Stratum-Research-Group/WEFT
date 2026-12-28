@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Linear sequence recurrence models with geometric decay factors exhibit varying memory retention across variable context windows. We present the **Motivic Galois Cohomology of Factorized Linear Recurrence under Variable Context Windows**, establishing that the étale cohomology groups of factorized recurrence matrices are topologically bounded across arbitrary sequence lengths $S \in [1, \infty)$. We formally prove in pure Lean 4 with 0 axioms and 0 sorrys that total recurrence capacity remains non-negative and scales monotonically with context horizon and state dimensions without state blowup.

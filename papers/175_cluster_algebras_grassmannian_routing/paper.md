@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Fixed multi-head attention projection geometries cannot dynamically reorganize when input sequence semantics shift between sparse token retrieval and dense logical reasoning. We introduce **Cluster Algebra Attention Routing (CAAR)**, formalizing dynamic multi-head attention routing as sequence mutations on Grassmannian cluster algebras $\mathbb{C}[\operatorname{Gr}(k, n)]$. In CAAR, each attention head configuration corresponds to a cluster seed $(\mathbf{x}, B)$ consisting of an $n$-tuple of cluster variables $\mathbf{x} = (x_1, \dots, x_n)$ and an exchange matrix $B$. Seed mutations $\mu_k(\mathbf{x}, B) = (\mathbf{x}', B')$ replace variables via the exchange relation:

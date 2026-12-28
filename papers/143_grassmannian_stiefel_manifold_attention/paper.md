@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard linear projection layers in transformer multi-head attention allow unconstrained column vectors, resulting in subspace collapse, ill-conditioned query-key Gram matrices, and severe degradation under sub-2-bit quantization. In this paper, we propose **Asymmetric Grassmannian Stiefel Manifold Optimization**, constraining multi-head projection matrices to the compact Stiefel manifold $\text{St}(k, d) = \{X \in \mathbb{R}^{d \times k} \mid X^T X = \mathbf{I}_k\}$ and Grassmannian quotient manifold $\text{Gr}(k, d) = \text{St}(k, d) / \mathcal{O}(k)$. We develop an explicit branchless Cayley retraction that advances tangent vectors along geodesic submanifolds without requiring costly matrix inversions or polar decompositions:

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern transformer architectures executing on modern host silicon are heavily bottlenecked by high-bandwidth memory (HBM) latency and intermediate tensor materialization during self-attention score normalization. While sub-bit quantization (1-bit, 1.58-bit ternary) compresses linear projections by orders of magnitude via VPOPCNTDQ bitboards, downstream attention operations risk negating these efficiency gains if intermediate attention logits must be repeatedly spilt to DRAM. In this paper, we introduce a vectorized, numerically stable SIMD Softmax kernel tailored for AVX-512 F/DQ registers on AMD Zen 4 microarchitectures, establishing foundational invariants for streaming Flash-Attention. We present the mathematical structure of in-register max-subtraction and partial exponential reduction, formally verify four normalization and positivity invariants in Lean 4 without non-standard axioms or `sorry`, and validate mathematical soundness against standard numerical baselines.

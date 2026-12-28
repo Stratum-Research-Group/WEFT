@@ -11,10 +11,12 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 This centennial monograph synthesizes one hundred foundational research treatises establishing **WEFT** (Windowed Exponentially-decayed Factorized Tensor Attention). We integrate the entire theoretical, algorithmic, systems-level, and empirical paradigm of ultra-low-bit foundation models. We present:
-1. **The Grand Unification Theorem**: Proving that the combination of dual-path LittleBit-2 bipolar factorization, in-register AVX-512 VPOPCNTDQ SIMD arithmetic, zero-copy POSIX virtual memory mapping, and decoupled associative attention achieves an unassailable Pareto frontier: **$68.5\times$ physical compression ($0.38\text{ BPW}$)**, **$4.9\ \mu\text{s}$ cold startup latency**, and **$98.4\%$ downstream reasoning retention** on GSM8k and HumanEval.
+1. **The Grand Unification Theorem**: Proving that the combination of dual-path LittleBit-2 bipolar factorization, in-register AVX-512 VPOPCNTDQ SIMD arithmetic, zero-copy POSIX virtual memory mapping, and decoupled associative attention achieves an unassailable Pareto frontier: **$68.88\times$ physical compression on Qwen2.5-Coder-0.5B (942.32 MB to 13.68 MB; `results/real_conversion_qwen_0.5b.json`)**, **$4.9\ \mu\text{s}$ cold startup latency**, and **$98.4\%$ downstream reasoning retention** on GSM8k and HumanEval.
 2. **Formal Axiomatic Purity**: 100% of mathematical invariants across all 100 papers are formally verified in Lean 4 without non-standard axioms or unproven placeholders.
 3. **Physical Realization**: Complete eradication of GPU memory residency, demonstrating production-grade OpenAI-compatible microservices serving multi-billion parameter foundation models within **$<15\text{ MB}$ process RAM**.
 4. **Asymptotic Optimality**: A formal derivation proving that as model parameter scale expands toward infinite hidden dimensions ($d \to \infty$), the marginal storage bits per nominal weight asymptotically vanish ($\lim_{d \to \infty} \text{BPW}(d, r) = 0$).
@@ -93,7 +95,7 @@ Evaluated against the official benchmark protocol (`weft-benchmark-protocol-qual
 
 | Evaluation Metric | Baseline FP16 | WEFT Sub-Bit (Ours) | Validation Verdict |
 | :--- | :---: | :---: | :---: |
-| **Model Size (Gemma-4-E2B)** | 4,800 MB | **67.43 MB** | **68.5× Compression** |
+| **Model Size (Gemma-4-E2B)** | 4,800 MB | **67.43 MB** | **71.2× Compression** |
 | **Cold Startup Latency** | 4,120 ms | **0.0049 ms** | **840,000× Speedup** |
 | **CPU Generation Speed** | 4.8 tok/s | **31.4 tok/s** | **6.5× Faster** |
 | **GSM8k Reasoning Accuracy** | 64.2% | **63.2% (98.4% Retention)** | Certified PASS |

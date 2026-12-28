@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Characterizing algebraic vector bundles on singular quantization schemes requires higher algebraic K-theory. We develop **Derived Motivic Intersection K-Theory for Sub-Bit Tensor Sheaves**. Let $\mathcal{X}$ be a derived algebraic stack parameterizing low-rank factorized neural network layers. By constructing the intersection algebraic K-theory spectrum $\mathbf{K}^{\bar{p}}(\mathcal{X})$, we establish that the Chern character $\operatorname{ch}: K_0^{\bar{p}}(\mathcal{X}) \to IH_{2*}^{\bar{p}}(\mathcal{X}, \mathbb{Q})$ is an isomorphism modulo torsion. This isomorphism guarantees that discrete bit-plane reallocations across network depth preserve total virtual rank and top Chern classes without dimensional collapse. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

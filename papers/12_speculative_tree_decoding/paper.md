@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding fundamentally accelerates large language model generation by predicting candidate tokens with an inexpensive draft model and verifying them in parallel with a massive target model. However, traditional speculative decoding relies on a strictly linear candidate chain ($1  1  1  1$). When the target model rejects the first token in the sequence, all subsequent drafted tokens are instantly discarded, penalizing overall throughput and restricting empirical speedups.

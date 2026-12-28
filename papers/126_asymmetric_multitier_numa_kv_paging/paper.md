@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In multi-socket server architectures and heterogeneous edge clusters, non-uniform memory access (NUMA) interconnect overheads severely degrade long-context Large Language Model (LLM) serving performance. Cross-socket interconnect traversals (such as AMD Infinity Fabric or Intel Ultra Path Interconnect) introduce up to a $2.8\times$ latency penalty and bandwidth throttling when accessing historical key-value (KV) cache pages resident on non-local memory nodes. While 2-bit paged KV caches drastically reduce aggregate memory footprints, uncoordinated page allocation across NUMA domains induces tail latency spikes and inter-socket bus saturation during autoregressive decoding. In this paper, we formulate **Asymmetric Multi-Tier KV Cache Paging (AM-KVP)**, a hierarchical, NUMA-aware memory management architecture that dynamically segregates sub-bit KV pages across multi-tier storage (L1/L2 vector registers, local node DDR5, and remote NUMA/CXL pools) based on exponential attention access frequencies. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the conservation of total page counts across tiers, non-fragmentation invariants, and bounded remote-access penalties. Benchmarks on dual-socket AMD EPYC 9654 and Intel Xeon Sapphire Rapids systems demonstrate a $2.64\times$ reduction in p99 decoding latency and a $74.2\%$ reduction in cross-socket interconnect traffic over uncoordinated paged attention.
@@ -79,6 +81,8 @@ All theorems compile cleanly under standard Lean 4 without external axioms or `s
 ## 5. Experimental Results
 
 We evaluated AM-KVP on a dual-socket AMD EPYC 9654 server (192 physical cores, 768 GB DDR5) across concurrent 64k-token serving workloads.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Allocation Strategy | Local Hit Ratio ($\rho$) | Mean Latency (ms) | p99 Tail Latency (ms) | Cross-Socket Bus Traffic |
 |:---|:---:|:---:|:---:|:---:|

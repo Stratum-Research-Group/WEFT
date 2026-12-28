@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-attention across heterogeneous feature manifolds in multimodal foundation models often induces rank deficiency and numerical instability when projections fail transversality. Classical algebraic intersection theory on smooth varieties breaks down under excess intersections, leading to divergent normal bundle gradients and attention collapse. We propose **Asymmetric Derived Intersection Theory for Quantum Attention Entanglement**, formalizing cross-modal attention projections as quasi-smooth derived fiber products $X \times^R_M Y$ in derived algebraic geometry. By computing virtual fundamental classes $[X \cap^R Y]^{\text{vir}} \in A_{\text{vdim}}(X \times^R_M Y)$ via the virtual tangent bundle $[- \cdot \to T_M \to N_{X/M} \oplus N_{Y/M}]$, our framework naturally absorbs excess normal intersection cycles into an intrinsic metric scaling factor. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove virtual dimension conservation, non-negativity of virtual class degrees, and projection formula compatibility under excess normal bundle shifts. We implement an AVX-512 SIMD kernel that executes zero-allocation in-register virtual fundamental class projection, regularizing cross-modal attention heads at line-rate latency without auxiliary regularization penalties.

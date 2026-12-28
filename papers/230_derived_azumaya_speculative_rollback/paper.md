@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding engines must constantly unroll and invalidate candidate key-value states when draft token hypotheses are rejected by the target verifier. However, conventional KV rollback implementations either require expensive deep copies of cache states or leave orphaned, dangling activation buffers that cause memory leakage and cache fragmentation over long generation runs. In this treatise, we present an asymmetric framework using Bertrand Toën's derived Azumaya algebras and derived Brauer groups $\mathrm{Br}_{\mathrm{der}}(X)$ to construct mathematically zero-leak speculative rollback mechanisms. By classifying KV cache transaction states as derived Azumaya algebras on algebraic stacks, rejected speculative hypotheses correspond to topological obstruction classes $\alpha \in H_{\text{ét}}^2(X, \mathbb{G}_m)$. The Brauer-Manin obstruction cancellation theorem guarantees that reverting to the checkpoint state annihilates the obstruction class identically, returning the cache to its exact pre-speculative topology without persistent memory leaks. We formally verify Brauer class cancellation, stack pointer reversibility, and capacity conservation in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register transactional cache rollback kernel operating at over 48.6 million rollbacks per second.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Adaptive multi-bit precision routing (allocating $1.5$, $2$, or $3$ bits per tensor block) in polar foundation models typically suffers from non-convex allocation instability and quantization rate-distortion boundary violations. We introduce **Motivic Precision Routing (MPR)**, formulating precision allocation through motivic cohomology groups $H^{p, q}_M(X, \mathbb{Z})$ and higher Chow groups $CH^p(X, 2p - q)$ on algebraic schemes of model weights. By evaluating the Beilinson regulator map:

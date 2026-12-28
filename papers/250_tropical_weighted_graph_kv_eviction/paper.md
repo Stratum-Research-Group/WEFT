@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In long-context retrieval-augmented generation (RAG) and multi-document reasoning tasks, key-value caches become saturated with irrelevant context from completed document spans. Conventional eviction policies prune tokens uniformly across documents, fragmenting active conversational context and causing document cross-contamination. We present **Asymmetric Tropical Moduli of Weighted Graphs & Tropical Splitting for Dynamic KV Cache Eviction**, formalizing multi-document conversational histories as metric weighted graphs $(\Gamma, \ell, w)$ in the tropical moduli space $\mathcal{M}_{g,n}^{\text{trop}}$. By computing tropical vertex splittings along metric bridge edges separating distinct document clusters, our framework isolates completed document subgraphs from active query paths. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove bridge edge separability, metric weight additivity across connected components, and bounded memory reclamation. We implement an AVX-512 SIMD kernel that executes vectorized cluster thresholding and in-register page deallocation without memory compaction latency.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Quantizing dynamic activations across heterogeneous sub-bit bitplanes induces polyhedral degenerations in tensor representation manifolds. We formulate **Derived Toric Degenerations for Multi-Scale Sub-Bit Activation Quantization**, establishing that toric degenerations preserve non-negative quantization degree invariants across dense channel dimensions and bitplane counts. We prove that the total quantization capacity remains strictly bounded, preventing gradient saturation and rank collapse during low-bit forward evaluations. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

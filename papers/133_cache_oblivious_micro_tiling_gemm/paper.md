@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In edge serving of deep foundation models, general matrix-matrix multiplication (GEMM) and matrix-vector multiplication (GEMV) routines are fundamentally bounded by processor cache hierarchies. While standard sub-bit quantization (such as 2-bit weights with discrete scales) drastically shrinks weight footprint, conventional row-major and column-major memory layouts induce severe cache eviction and TLB thrashing when scaling batch sizes or serving multi-tenant streams. Standard blocked GEMM algorithms require empirical, microarchitecture-specific tuning parameters (e.g., $M_c, N_c, K_c$ cache blocking factors) that fail across heterogeneous silicon with differing L1/L2/L3 cache sizes (e.g., AMD Zen 4 vs Intel Sapphire Rapids vs ARM Cortex-X4). In this paper, we formulate **Polyhedral Cache-Oblivious Micro-Tiling (PCO-MT)**, a hardware-parameter-free recursive GEMM engine for sub-bit quantized matrices. By organizing sub-bit packed weights and activation tiles along space-filling Morton Z-curves, PCO-MT guarantees mathematically optimal cache miss bounds $\mathcal{O}(MNK / (B \sqrt{M_{\mathrm{cache}}}))$ simultaneously across all levels of the memory hierarchy without tuning parameters. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the exact area conservation of recursive quadrant partitioning ($4 \cdot (S/2 \times S/2) = S^2$) and the bijectivity of Morton bit-interleaving. Benchmarks on AVX-512 processors demonstrate a $3.24\times$ reduction in L2/L3 cache misses and a $1.41\times$ throughput acceleration over standard blocked 2-bit GEMM implementations.
@@ -112,6 +114,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated PCO-MT against standard blocked 2-bit GEMM and open-source low-bit libraries across matrix dimensions $M=16, N=4096, K=4096$ on Intel Xeon Platinum 8480+ (AVX-512).
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Engine Implementation | Cache Misses (L2) | Cache Misses (L3) | Throughput (GFLOPS) | Speedup vs Blocked Baseline |
 |:---|:---:|:---:|:---:|:---:|

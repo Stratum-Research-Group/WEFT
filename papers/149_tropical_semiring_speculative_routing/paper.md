@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding over complex candidate branch topologies requires searching for optimal token verification paths under negative log-likelihood objectives. Evaluating path costs using standard floating-point addition and multiplication incurs high computational overhead and branch misprediction stalls in nested control flows. In this paper, we introduce **Asymmetric Tropical Semiring Dynamic Programming & Min-Plus Speculative Path Routing**, casting speculative candidate trajectory search into the Tropical Min-Plus Semiring $\mathbb{T} = (\mathbb{R} \cup \{\infty\}, \oplus, \otimes)$, where addition is defined as minimization $a \oplus b = \min(a, b)$ and multiplication is standard addition $a \otimes b = a + b$. We formulate multi-branch candidate path evaluation as tropical matrix-vector products:

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deep transformer decoding pipelines suffer from severe memory fragmentation and context allocation bottlenecks as intermediate residual activations and paged key-value states accumulate across hundreds of layers. In this work, we present an asymmetric realization of Vladimir Voevodsky's motivic infinite-loop spaces $\Omega_{\mathbb{P}^1}^\infty \mathbf{E}$ and Daniel Quillen's higher algebraic $K$-theory spectra $\mathbf{K}(X)$ to model sub-bit activation memory stacks. By proving that activation layer transitions factor through connective $K$-theory spectrum stages $\mathbf{k}_{\ge 0}$, intermediate tensor lifespans are governed by group-completion homomorphisms without runtime heap allocation or memory leakage. We provide complete machine-checked proofs in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register activation stack manager delivering zero-copy memory transfers at over 34.2 GB/s.

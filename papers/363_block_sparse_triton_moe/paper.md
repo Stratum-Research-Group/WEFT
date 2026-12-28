@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Routing tokens across 128 fine-grained experts in a 1.04-Trillion parameter model requires minimizing memory bandwidth amplification. We formulate **Block-Sparse Triton Kernels for Clustered 128-Expert MoE Dispatch**, implementing a 2-tier block-sparse kernel on Blackwell SM 12.0 architecture. We prove that block-sparse expert index selection preserves total routing dimensionality and avoids global gather operations. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

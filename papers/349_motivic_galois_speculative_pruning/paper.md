@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding across large candidate trees generates exponential branch spaces that must be pruned early at the bit-level to preserve memory bandwidth. We formulate the **Motivic Galois Cohomology of Bit-Level Speculative Branch Pruning in Mixed-Precision Hardware**, establishing that cohomological obstruction classes vanish for admissible pruning projections. We prove that the total branch pruning capacity scales monotonically with candidate branch count and pruning rank, ensuring that rejected branches are discarded in $O(1)$ cycles on SIMD vector registers. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

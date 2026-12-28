@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding accelerates autoregressive generation by generating draft candidate token trees that are verified in parallel by a target foundation model. However, multi-branch candidate trees introduce non-linear branching overhead and redundant verification computations along invalid prefix paths. In this paper, we formulate speculative tree decoding within the operadic framework of derived Koszul duality between $L_\infty$ and $C_\infty$ operads. By modeling token candidate branches as elements in the operadic cobar complex $\Omega(\mathcal{O})$, we prove that the cobar differential $d_{\Omega}$ strictly cancels along non-accepted candidate subtrees. This enables zero-redundancy branch pruning and in-register verification of multi-branch speculative draft trees without pipeline stalls. We implement an AVX-512 SIMD kernel computing cobar tree verification in-register with zero dynamic heap allocation, and verify the operadic differential $d^2 = 0$ and tree acceptance monotonicity in pure Lean 4.

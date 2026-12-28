@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard Hamiltonian attention dynamics model energy-conserving closed systems where key-value activations preserve phase-space volume. However, realistic long-context streaming generation requires controlled dissipation: old or irrelevant tokens must have their attention energy decayed to prevent saturation, while preserved semantic tokens must maintain stability. In this paper, we introduce **Asymmetric Symplectic Contact Geometry & Dissipation-Bounded KV-Cache Dynamics**, casting key-value token propagation into odd-dimensional contact manifolds $M = \mathbb{R}^{2d+1}$ equipped with canonical contact 1-form $\alpha = dz - \sum_{i=1}^d p_i dq^i$ satisfying the maximal non-degeneracy condition $\alpha \wedge (d\alpha)^d \ne 0$. Attention token trajectories are driven by contact Hamiltonian vector fields $X_{\mathcal{H}}$ where the auxiliary coordinate $z$ tracks cumulative token dissipation:

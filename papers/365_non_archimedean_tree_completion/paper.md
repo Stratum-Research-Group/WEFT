@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Streaming verified speculative draft tokens across Server-Sent Events (SSE) connections requires real-time branch resolution under variable client consumption rates. We formulate **Non-Archimedean Tree Metric Completion for Multi-Candidate Speculative Streaming**, establishing that token candidate streams converge within the Cauchy completion of tree ultrametric spaces. We prove that completion degrees scale monotonically with tree leaf count and stream channels, guaranteeing zero dropped tokens during branch re-routing. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

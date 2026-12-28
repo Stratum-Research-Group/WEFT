@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Over the course of twenty-four canonical technical investigations, the WEFT project has established an alternative computing paradigm for foundation artificial intelligence: bypassing the memory bandwidth wall by replacing bloated, dense floating-point representations with mathematically verified, low-rank binary factorizations and autonomous co-processing.

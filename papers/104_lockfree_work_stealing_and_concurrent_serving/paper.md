@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Real-world deployment of edge foundation models requires serving multiple concurrent client requests without unbounded thread overhead, context-switching penalties, or heap fragmentation. In this paper, we formulate and implement a multi-threaded work-stealing concurrency architecture for zero-copy memory-mapped sub-bit foundation models. By decoupling incoming HTTP socket connections from execution worker pools, token forward evaluations are dynamically partitioned across available AMD Zen 4 cores with localized vector cache affinity. Worker threads evaluate bit-parallel AVX-512 VPOPCNTDQ linear projections while sharing read-only memory-mapped base parameter buffers. Empirical concurrency testing confirms sustained zero-heap growth under simultaneous high-frequency client streams, delivering $< 15\text{ ms}$ token dispatch latencies across concurrent multi-tenant workloads.

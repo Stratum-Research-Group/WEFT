@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Uniform pruning of multi-head attention projections causes topological fragmentation of the representation space, inducing catastrophic forgetting in sub-bit models. We introduce **Motivic Moduli Attention Pruning (MMAP)**, formalizing multi-head attention projections as points in the moduli stack of principal bundles $\operatorname{Bun}_G(X)$ over an algebraic curve $X$. By evaluating the motivic class $[\operatorname{Bun}_G(X)] \in K_0(\operatorname{Var}_k)$ via Harder-Narasimhan (HN) canonical stratification:

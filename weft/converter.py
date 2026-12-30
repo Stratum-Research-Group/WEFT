@@ -231,8 +231,8 @@ def factorize_linear_layer(
         # FIX 15(a): Re-derive l_scale from the unpacked stored bitboards in residual/raw space
         layer.u_packed[p].data.copy_(u_packed)
         layer.v_packed[p].data.copy_(v_packed)
-        U_b_stored = layer.unpack_bitboard(layer.u_packed[p], rank).to(torch.float32)
-        V_b_stored = layer.unpack_bitboard(layer.v_packed[p], rank).to(torch.float32)
+        U_b_stored = layer.unpack_bitboard(layer.u_packed[p], rank).to(device=device, dtype=torch.float32)
+        V_b_stored = layer.unpack_bitboard(layer.v_packed[p], rank).to(device=device, dtype=torch.float32)
 
         target_normed = (residual / g) / h
         G = torch.matmul(U_b_stored.t(), U_b_stored) * torch.matmul(V_b_stored.t(), V_b_stored)
@@ -247,9 +247,9 @@ def factorize_linear_layer(
         layer.scale_g[p].data.copy_(g.squeeze(0).to(torch.float16))
 
         # Subtract reconstructed approximation using stored scales so path p+1 sees the true residual
-        l_f = layer.scale_l[p].data.to(torch.float32)
-        h_f = layer.scale_h[p].data.to(torch.float32).unsqueeze(1)
-        g_f = layer.scale_g[p].data.to(torch.float32).unsqueeze(0)
+        l_f = layer.scale_l[p].data.to(device=device, dtype=torch.float32)
+        h_f = layer.scale_h[p].data.to(device=device, dtype=torch.float32).unsqueeze(1)
+        g_f = layer.scale_g[p].data.to(device=device, dtype=torch.float32).unsqueeze(0)
         W_p = (h_f * (torch.matmul(U_b_stored * l_f.unsqueeze(0), V_b_stored.t()))) * g_f
         residual = residual - W_p
 

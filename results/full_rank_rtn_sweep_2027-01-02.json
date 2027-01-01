@@ -1,0 +1,55 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "seqlen": 512,
+  "eval_windows": 128,
+  "scheme": "per-output-channel symmetric RTN (FP16 scale per row), embed/lm_head/norms kept FP16",
+  "fp16": {
+    "ppl": 19.08018617479344,
+    "mean_nll": 2.9486504235612903,
+    "eff_bpw": 16.0,
+    "comp_ratio": 1.0
+  },
+  "sweep": [
+    {
+      "bits": 2,
+      "eff_bpw": 2.0135989010989013,
+      "comp_ratio": 7.94597175796439,
+      "ppl": 20915679.389762823,
+      "mean_nll": 16.856009645704653,
+      "delta_nll_vs_fp16": 13.907359222143363
+    },
+    {
+      "bits": 3,
+      "eff_bpw": 3.0135989010989013,
+      "comp_ratio": 5.3092666028533655,
+      "ppl": 189204.02244040114,
+      "mean_nll": 12.150581195629739,
+      "delta_nll_vs_fp16": 9.20193077206845
+    },
+    {
+      "bits": 4,
+      "eff_bpw": 4.013598901098901,
+      "comp_ratio": 3.9864471747835313,
+      "ppl": 44.81506624158948,
+      "mean_nll": 3.802544382920237,
+      "delta_nll_vs_fp16": 0.8538939593589467
+    },
+    {
+      "bits": 6,
+      "eff_bpw": 6.013598901098901,
+      "comp_ratio": 2.660636378172183,
+      "ppl": 20.011943124805846,
+      "mean_nll": 2.996329251567445,
+      "delta_nll_vs_fp16": 0.04767882800615464
+    },
+    {
+      "bits": 8,
+      "eff_bpw": 8.0135989010989,
+      "comp_ratio": 1.9966060439842988,
+      "ppl": 19.011406651990885,
+      "mean_nll": 2.9450391491331933,
+      "delta_nll_vs_fp16": -0.0036112744280969444
+    }
+  ],
+  "open_question": "Why pure FP16 truncated-SVD PPL is non-monotone (12.25 -> 14.38 -> 14.35) across ranks 128, 256, 384 while both weight-space and FP16 output-space errors are strictly monotone."
+}

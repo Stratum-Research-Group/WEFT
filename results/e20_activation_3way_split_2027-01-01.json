@@ -1,0 +1,447 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "calib_tokens": 8192,
+  "ridge_fracs": [
+    0.001,
+    0.01,
+    0.1
+  ],
+  "results": {
+    "64": {
+      "1e-03": [
+        {
+          "group": "q_proj",
+          "vacuous": false,
+          "cap_frob": 0.2354579285382559,
+          "cap_frob_unquant": 0.5713810742236323,
+          "cap_opt_unquant": 0.882724014164014,
+          "quant_loss": 0.3359231456853764,
+          "obj_gain": 0.31134293994038176,
+          "cond_Z_mean": 95819.28336588542
+        },
+        {
+          "group": "k_proj",
+          "vacuous": false,
+          "cap_frob": 0.39588923745643606,
+          "cap_frob_unquant": 0.8976553746122109,
+          "cap_opt_unquant": 0.9789969616115043,
+          "quant_loss": 0.5017661371557749,
+          "obj_gain": 0.08134158699929339,
+          "cond_Z_mean": 95819.28336588542
+        },
+        {
+          "group": "v_proj",
+          "vacuous": false,
+          "cap_frob": 0.3343561917133043,
+          "cap_frob_unquant": 0.697606874129657,
+          "cap_opt_unquant": 0.8965329009311097,
+          "quant_loss": 0.3632506824163528,
+          "obj_gain": 0.19892602680145266,
+          "cond_Z_mean": 95819.28336588542
+        },
+        {
+          "group": "o_proj",
+          "vacuous": false,
+          "cap_frob": 0.1469776510625046,
+          "cap_frob_unquant": 0.41462479378078165,
+          "cap_opt_unquant": 0.8113117093375726,
+          "quant_loss": 0.26764714271827705,
+          "obj_gain": 0.3966869155567909,
+          "cond_Z_mean": 159301.9132080078
+        },
+        {
+          "group": "gate_proj",
+          "vacuous": false,
+          "cap_frob": 0.17621799094643786,
+          "cap_frob_unquant": 0.6629275285998415,
+          "cap_opt_unquant": 0.8481714638910982,
+          "quant_loss": 0.48670953765340363,
+          "obj_gain": 0.1852439352912567,
+          "cond_Z_mean": 144586.02876790366
+        },
+        {
+          "group": "up_proj",
+          "vacuous": false,
+          "cap_frob": 0.09156711468102952,
+          "cap_frob_unquant": 0.16979247230645275,
+          "cap_opt_unquant": 0.6100434769338141,
+          "quant_loss": 0.07822535762542324,
+          "obj_gain": 0.44025100462736133,
+          "cond_Z_mean": 144586.02876790366
+        },
+        {
+          "group": "down_proj",
+          "vacuous": false,
+          "cap_frob": 0.06443414071608107,
+          "cap_frob_unquant": 0.22409639956951824,
+          "cap_opt_unquant": 0.5914420410038593,
+          "quant_loss": 0.15966225885343716,
+          "obj_gain": 0.3673456414343411,
+          "cond_Z_mean": 751069.3489583334
+        }
+      ],
+      "1e-02": [
+        {
+          "group": "q_proj",
+          "vacuous": false,
+          "cap_frob": 0.2346526776140313,
+          "cap_frob_unquant": 0.5703117422011544,
+          "cap_opt_unquant": 0.8777037698526747,
+          "quant_loss": 0.33565906458712313,
+          "obj_gain": 0.3073920276515203,
+          "cond_Z_mean": 20480.569295247395
+        },
+        {
+          "group": "k_proj",
+          "vacuous": false,
+          "cap_frob": 0.3957312140957217,
+          "cap_frob_unquant": 0.8974239864579562,
+          "cap_opt_unquant": 0.9782343617131715,
+          "quant_loss": 0.5016927723622344,
+          "obj_gain": 0.08081037525521528,
+          "cond_Z_mean": 20480.569295247395
+        },
+        {
+          "group": "v_proj",
+          "vacuous": false,
+          "cap_frob": 0.3341641474529358,
+          "cap_frob_unquant": 0.6979937040154117,
+          "cap_opt_unquant": 0.89384470283241,
+          "quant_loss": 0.3638295565624759,
+          "obj_gain": 0.1958509988169983,
+          "cond_Z_mean": 20480.569295247395
+        },
+        {
+          "group": "o_proj",
+          "vacuous": false,
+          "cap_frob": 0.14675895104141193,
+          "cap_frob_unquant": 0.41434449978998583,
+          "cap_opt_unquant": 0.8048343337452355,
+          "quant_loss": 0.2675855487485739,
+          "obj_gain": 0.39048983395524967,
+          "cond_Z_mean": 24291.37204996745
+        },
+        {
+          "group": "gate_proj",
+          "vacuous": false,
+          "cap_frob": 0.17568946137873165,
+          "cap_frob_unquant": 0.6606608403019328,
+          "cap_opt_unquant": 0.8447587587900717,
+          "quant_loss": 0.4849713789232012,
+          "obj_gain": 0.18409791848813883,
+          "cond_Z_mean": 20394.351603190105
+        },
+        {
+          "group": "up_proj",
+          "vacuous": false,
+          "cap_frob": 0.09117204902140545,
+          "cap_frob_unquant": 0.16958438280007138,
+          "cap_opt_unquant": 0.6040445153239622,
+          "quant_loss": 0.07841233377866592,
+          "obj_gain": 0.4344601325238908,
+          "cond_Z_mean": 20394.351603190105
+        },
+        {
+          "group": "down_proj",
+          "vacuous": false,
+          "cap_frob": 0.06440155050329689,
+          "cap_frob_unquant": 0.2237265986013165,
+          "cap_opt_unquant": 0.5877932931154223,
+          "quant_loss": 0.15932504809801962,
+          "obj_gain": 0.3640666945141058,
+          "cond_Z_mean": 94836.07767740886
+        }
+      ],
+      "1e-01": [
+        {
+          "group": "q_proj",
+          "vacuous": false,
+          "cap_frob": 0.22738929452954845,
+          "cap_frob_unquant": 0.5605320415634306,
+          "cap_opt_unquant": 0.8336049968466597,
+          "quant_loss": 0.33314274703388214,
+          "obj_gain": 0.27307295528322906,
+          "cond_Z_mean": 2412.3468119303384
+        },
+        {
+          "group": "k_proj",
+          "vacuous": false,
+          "cap_frob": 0.39421666670723554,
+          "cap_frob_unquant": 0.8952057074826785,
+          "cap_opt_unquant": 0.9711991070417106,
+          "quant_loss": 0.5009890407754429,
+          "obj_gain": 0.07599339955903217,
+          "cond_Z_mean": 2412.3468119303384
+        },
+        {
+          "group": "v_proj",
+          "vacuous": false,
+          "cap_frob": 0.33244425341860045,
+          "cap_frob_unquant": 0.7012573459683945,
+          "cap_opt_unquant": 0.8708850785778628,
+          "quant_loss": 0.36881309254979405,
+          "obj_gain": 0.16962773260946828,
+          "cond_Z_mean": 2412.3468119303384
+        },
+        {
+          "group": "o_proj",
+          "vacuous": false,
+          "cap_frob": 0.14479116036152348,
+          "cap_frob_unquant": 0.41172773780162997,
+          "cap_opt_unquant": 0.7486148434496679,
+          "quant_loss": 0.26693657744010646,
+          "obj_gain": 0.3368871056480379,
+          "cond_Z_mean": 2694.8019994099936
+        },
+        {
+          "group": "gate_proj",
+          "vacuous": false,
+          "cap_frob": 0.1706672505955675,
+          "cap_frob_unquant": 0.639120139870923,
+          "cap_opt_unquant": 0.8125357071170004,
+          "quant_loss": 0.46845288927535544,
+          "obj_gain": 0.17341556724607743,
+          "cond_Z_mean": 2819.2016957600913
+        },
+        {
+          "group": "up_proj",
+          "vacuous": false,
+          "cap_frob": 0.0876601734418907,
+          "cap_frob_unquant": 0.16767712914887778,
+          "cap_opt_unquant": 0.5510711728076706,
+          "quant_loss": 0.08001695570698708,
+          "obj_gain": 0.3833940436587928,
+          "cond_Z_mean": 2819.2016957600913
+        },
+        {
+          "group": "down_proj",
+          "vacuous": false,
+          "cap_frob": 0.06408927789721118,
+          "cap_frob_unquant": 0.2202639478463028,
+          "cap_opt_unquant": 0.5544269025778538,
+          "quant_loss": 0.15617466994909163,
+          "obj_gain": 0.334162954731551,
+          "cond_Z_mean": 10043.317586263021
+        }
+      ]
+    },
+    "128": {
+      "1e-03": [
+        {
+          "group": "q_proj",
+          "vacuous": false,
+          "cap_frob": 0.3265139945494219,
+          "cap_frob_unquant": 0.7316497337806914,
+          "cap_opt_unquant": 0.9369269444411629,
+          "quant_loss": 0.4051357392312695,
+          "obj_gain": 0.20527721066047144,
+          "cond_Z_mean": 95819.28336588542
+        },
+        {
+          "group": "k_proj",
+          "vacuous": true,
+          "cap_frob": 0.5330157488176531,
+          "cap_frob_unquant": 0.9999999994806171,
+          "cap_opt_unquant": 1.000012634601051,
+          "quant_loss": 0.466984250662964,
+          "obj_gain": 1.2635120433812652e-05,
+          "cond_Z_mean": 95819.28336588542
+        },
+        {
+          "group": "v_proj",
+          "vacuous": true,
+          "cap_frob": 0.515378095109091,
+          "cap_frob_unquant": 0.9999999994466658,
+          "cap_opt_unquant": 1.0000158752081807,
+          "quant_loss": 0.4846219043375748,
+          "obj_gain": 1.5875761514849707e-05,
+          "cond_Z_mean": 95819.28336588542
+        },
+        {
+          "group": "o_proj",
+          "vacuous": false,
+          "cap_frob": 0.2336455689083278,
+          "cap_frob_unquant": 0.5612638338665427,
+          "cap_opt_unquant": 0.9040464091788175,
+          "quant_loss": 0.3276182649582149,
+          "obj_gain": 0.34278257531227485,
+          "cond_Z_mean": 159301.9132080078
+        },
+        {
+          "group": "gate_proj",
+          "vacuous": false,
+          "cap_frob": 0.2181066898912428,
+          "cap_frob_unquant": 0.7123056926518276,
+          "cap_opt_unquant": 0.8915915041365151,
+          "quant_loss": 0.4941990027605848,
+          "obj_gain": 0.17928581148468747,
+          "cond_Z_mean": 144586.02876790366
+        },
+        {
+          "group": "up_proj",
+          "vacuous": false,
+          "cap_frob": 0.14127751021696547,
+          "cap_frob_unquant": 0.2686081343172165,
+          "cap_opt_unquant": 0.7157220811331536,
+          "quant_loss": 0.127330624100251,
+          "obj_gain": 0.44711394681593714,
+          "cond_Z_mean": 144586.02876790366
+        },
+        {
+          "group": "down_proj",
+          "vacuous": false,
+          "cap_frob": 0.11657176451105862,
+          "cap_frob_unquant": 0.3221033392499217,
+          "cap_opt_unquant": 0.7022107839225987,
+          "quant_loss": 0.20553157473886308,
+          "obj_gain": 0.38010744467267704,
+          "cond_Z_mean": 751069.3489583334
+        }
+      ],
+      "1e-02": [
+        {
+          "group": "q_proj",
+          "vacuous": false,
+          "cap_frob": 0.3257169059149177,
+          "cap_frob_unquant": 0.7307505687191275,
+          "cap_opt_unquant": 0.9330756049999169,
+          "quant_loss": 0.40503366280420977,
+          "obj_gain": 0.20232503628078946,
+          "cond_Z_mean": 20480.569295247395
+        },
+        {
+          "group": "k_proj",
+          "vacuous": true,
+          "cap_frob": 0.532906846472195,
+          "cap_frob_unquant": 0.9999999994805745,
+          "cap_opt_unquant": 1.0000130927298876,
+          "quant_loss": 0.4670931530083795,
+          "obj_gain": 1.309324931308975e-05,
+          "cond_Z_mean": 20480.569295247395
+        },
+        {
+          "group": "v_proj",
+          "vacuous": true,
+          "cap_frob": 0.5152089765242255,
+          "cap_frob_unquant": 0.999999999446686,
+          "cap_opt_unquant": 1.0000155843505114,
+          "quant_loss": 0.48479102292246057,
+          "obj_gain": 1.558490382536082e-05,
+          "cond_Z_mean": 20480.569295247395
+        },
+        {
+          "group": "o_proj",
+          "vacuous": false,
+          "cap_frob": 0.23349559008103493,
+          "cap_frob_unquant": 0.5613845321530144,
+          "cap_opt_unquant": 0.8981566729823954,
+          "quant_loss": 0.3278889420719795,
+          "obj_gain": 0.336772140829381,
+          "cond_Z_mean": 24291.37204996745
+        },
+        {
+          "group": "gate_proj",
+          "vacuous": false,
+          "cap_frob": 0.217613972279885,
+          "cap_frob_unquant": 0.7103524716160748,
+          "cap_opt_unquant": 0.8884047293101246,
+          "quant_loss": 0.49273849933618985,
+          "obj_gain": 0.17805225769404975,
+          "cond_Z_mean": 20394.351603190105
+        },
+        {
+          "group": "up_proj",
+          "vacuous": false,
+          "cap_frob": 0.14088412861041535,
+          "cap_frob_unquant": 0.2685891226903295,
+          "cap_opt_unquant": 0.7094451279451998,
+          "quant_loss": 0.12770499407991412,
+          "obj_gain": 0.4408560052548703,
+          "cond_Z_mean": 20394.351603190105
+        },
+        {
+          "group": "down_proj",
+          "vacuous": false,
+          "cap_frob": 0.11652651189121704,
+          "cap_frob_unquant": 0.3218929500248625,
+          "cap_opt_unquant": 0.6984175343277501,
+          "quant_loss": 0.20536643813364547,
+          "obj_gain": 0.3765245843028876,
+          "cond_Z_mean": 94836.07767740886
+        }
+      ],
+      "1e-01": [
+        {
+          "group": "q_proj",
+          "vacuous": false,
+          "cap_frob": 0.3185329574144851,
+          "cap_frob_unquant": 0.7225504774834498,
+          "cap_opt_unquant": 0.9002218790462977,
+          "quant_loss": 0.4040175200689647,
+          "obj_gain": 0.17767140156284789,
+          "cond_Z_mean": 2412.3468119303384
+        },
+        {
+          "group": "k_proj",
+          "vacuous": true,
+          "cap_frob": 0.5318620241685812,
+          "cap_frob_unquant": 0.999999999480166,
+          "cap_opt_unquant": 1.0000134148861834,
+          "quant_loss": 0.46813797531158485,
+          "obj_gain": 1.3415406017402987e-05,
+          "cond_Z_mean": 2412.3468119303384
+        },
+        {
+          "group": "v_proj",
+          "vacuous": true,
+          "cap_frob": 0.5136963073636452,
+          "cap_frob_unquant": 0.9999999994468677,
+          "cap_opt_unquant": 1.0000153969107735,
+          "quant_loss": 0.48630369208322244,
+          "obj_gain": 1.5397463905775233e-05,
+          "cond_Z_mean": 2412.3468119303384
+        },
+        {
+          "group": "o_proj",
+          "vacuous": false,
+          "cap_frob": 0.23215261987047278,
+          "cap_frob_unquant": 0.562296262598522,
+          "cap_opt_unquant": 0.8485278895580505,
+          "quant_loss": 0.3301436427280492,
+          "obj_gain": 0.28623162695952853,
+          "cond_Z_mean": 2694.8019994099936
+        },
+        {
+          "group": "gate_proj",
+          "vacuous": false,
+          "cap_frob": 0.21293633947772905,
+          "cap_frob_unquant": 0.6917993725636391,
+          "cap_opt_unquant": 0.8582222970419088,
+          "quant_loss": 0.47886303308591005,
+          "obj_gain": 0.16642292447826967,
+          "cond_Z_mean": 2819.2016957600913
+        },
+        {
+          "group": "up_proj",
+          "vacuous": false,
+          "cap_frob": 0.13739388963359658,
+          "cap_frob_unquant": 0.26836678235418326,
+          "cap_opt_unquant": 0.6542952875817379,
+          "quant_loss": 0.13097289272058668,
+          "obj_gain": 0.3859285052275547,
+          "cond_Z_mean": 2819.2016957600913
+        },
+        {
+          "group": "down_proj",
+          "vacuous": false,
+          "cap_frob": 0.11610039326187432,
+          "cap_frob_unquant": 0.3199028744638129,
+          "cap_opt_unquant": 0.6639014120512132,
+          "quant_loss": 0.20380248120193856,
+          "obj_gain": 0.34399853758740034,
+          "cond_Z_mean": 10043.317586263021
+        }
+      ]
+    }
+  }
+}

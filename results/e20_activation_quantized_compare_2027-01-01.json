@@ -1,0 +1,137 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "calib_tokens": 8192,
+  "ridge_frac": 0.01,
+  "ranks": {
+    "64": [
+      {
+        "group": "q_proj",
+        "vacuous": false,
+        "cap_frob": 0.2346526776140313,
+        "cap_opt_quant": 0.3912225936174396,
+        "delta_quant": 0.1565699160034083,
+        "cap_opt_unquant": 0.8777037698526747,
+        "quant_retention": 0.44573420675076686
+      },
+      {
+        "group": "k_proj",
+        "vacuous": false,
+        "cap_frob": 0.3957312140957217,
+        "cap_opt_quant": 0.460686783549262,
+        "delta_quant": 0.06495556945354031,
+        "cap_opt_unquant": 0.9782343617131715,
+        "quant_retention": 0.470937028568968
+      },
+      {
+        "group": "v_proj",
+        "vacuous": false,
+        "cap_frob": 0.3341641474529358,
+        "cap_opt_quant": 0.4424033331328528,
+        "delta_quant": 0.10823918567991697,
+        "cap_opt_unquant": 0.89384470283241,
+        "quant_retention": 0.49494429147587676
+      },
+      {
+        "group": "o_proj",
+        "vacuous": false,
+        "cap_frob": 0.14675895104141193,
+        "cap_opt_quant": 0.39338483965817544,
+        "delta_quant": 0.24662588861676352,
+        "cap_opt_unquant": 0.8048343337452355,
+        "quant_retention": 0.48877740817490845
+      },
+      {
+        "group": "gate_proj",
+        "vacuous": false,
+        "cap_frob": 0.17568946137873165,
+        "cap_opt_quant": 0.3447591981290928,
+        "delta_quant": 0.16906973675036113,
+        "cap_opt_unquant": 0.8447587587900717,
+        "quant_retention": 0.40811556499619295
+      },
+      {
+        "group": "up_proj",
+        "vacuous": false,
+        "cap_frob": 0.09117204902140545,
+        "cap_opt_quant": 0.2836536858227709,
+        "delta_quant": 0.19248163680136543,
+        "cap_opt_unquant": 0.6040445153239622,
+        "quant_retention": 0.4695906984117574
+      },
+      {
+        "group": "down_proj",
+        "vacuous": false,
+        "cap_frob": 0.06440155050329689,
+        "cap_opt_quant": 0.24837410847182462,
+        "delta_quant": 0.18397255796852774,
+        "cap_opt_unquant": 0.5877932931154223,
+        "quant_retention": 0.4225534918157913
+      }
+    ],
+    "128": [
+      {
+        "group": "q_proj",
+        "vacuous": false,
+        "cap_frob": 0.3257169059149177,
+        "cap_opt_quant": 0.4351715182167541,
+        "delta_quant": 0.1094546123018364,
+        "cap_opt_unquant": 0.9330756049999169,
+        "quant_retention": 0.46638398419685706
+      },
+      {
+        "group": "k_proj",
+        "vacuous": true,
+        "cap_frob": 0.532906846472195,
+        "cap_opt_quant": 0.533555627611282,
+        "delta_quant": 0.0006487811390869513,
+        "cap_opt_unquant": 1.0000130927298876,
+        "quant_retention": 0.5335486420030303
+      },
+      {
+        "group": "v_proj",
+        "vacuous": true,
+        "cap_frob": 0.5152089765242255,
+        "cap_opt_quant": 0.5149171826277896,
+        "delta_quant": -0.00029179389643585463,
+        "cap_opt_unquant": 1.0000155843505114,
+        "quant_retention": 0.5149091581029882
+      },
+      {
+        "group": "o_proj",
+        "vacuous": false,
+        "cap_frob": 0.23349559008103493,
+        "cap_opt_quant": 0.4410330409040503,
+        "delta_quant": 0.2075374508230154,
+        "cap_opt_unquant": 0.8981566729823954,
+        "quant_retention": 0.49104243632635675
+      },
+      {
+        "group": "gate_proj",
+        "vacuous": false,
+        "cap_frob": 0.217613972279885,
+        "cap_opt_quant": 0.3604690475744096,
+        "delta_quant": 0.14285507529452462,
+        "cap_opt_unquant": 0.8884047293101246,
+        "quant_retention": 0.40574868152078125
+      },
+      {
+        "group": "up_proj",
+        "vacuous": false,
+        "cap_frob": 0.14088412861041535,
+        "cap_opt_quant": 0.34606415756581904,
+        "delta_quant": 0.2051800289554037,
+        "cap_opt_unquant": 0.7094451279451998,
+        "quant_retention": 0.48779552347923144
+      },
+      {
+        "group": "down_proj",
+        "vacuous": false,
+        "cap_frob": 0.11652651189121704,
+        "cap_opt_quant": 0.310528708673802,
+        "delta_quant": 0.19400219678258496,
+        "cap_opt_unquant": 0.6984175343277501,
+        "quant_retention": 0.4446175724564191
+      }
+    ]
+  }
+}

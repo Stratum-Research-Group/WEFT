@@ -1,0 +1,121 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "command": ".venv/bin/python scripts/eval_e20_zopt_ppl.py",
+  "seqlen": 512,
+  "eval_windows": 128,
+  "calib_tokens": 8192,
+  "ridge_frac": 0.01,
+  "adaptive_rank": false,
+  "ranks": {
+    "64": {
+      "all_frob": {
+        "mean_nll": 13.021473953635258,
+        "ppl": 452016.495960049,
+        "predicted_tokens": 65408
+      },
+      "all_zopt": {
+        "mean_nll": 11.646460471554512,
+        "ppl": 114286.12731043331,
+        "predicted_tokens": 65408,
+        "delta_nll_vs_frob": -1.375013482080746
+      },
+      "swaps": [
+        {
+          "target": "score",
+          "groups": [
+            "q_proj",
+            "k_proj"
+          ],
+          "ppl": 447386.9640818119,
+          "mean_nll": 13.011179190559163,
+          "delta_nll_vs_frob": -0.010294763076094782
+        },
+        {
+          "target": "value",
+          "groups": [
+            "v_proj",
+            "o_proj"
+          ],
+          "ppl": 89496.47954191738,
+          "mean_nll": 11.401954568762136,
+          "delta_nll_vs_frob": -1.6195193848731222
+        },
+        {
+          "target": "mlp",
+          "groups": [
+            "gate_proj",
+            "up_proj",
+            "down_proj"
+          ],
+          "ppl": 612580.6399815552,
+          "mean_nll": 13.325435869847725,
+          "delta_nll_vs_frob": 0.30396191621246693
+        },
+        {
+          "target": "k_proj_only",
+          "groups": [
+            "k_proj"
+          ],
+          "ppl": 435688.67606949044,
+          "mean_nll": 12.984683221566934,
+          "delta_nll_vs_frob": -0.03679073206832406
+        }
+      ]
+    },
+    "128": {
+      "all_frob": {
+        "mean_nll": 12.835426868057997,
+        "ppl": 375279.6904150148,
+        "predicted_tokens": 65408
+      },
+      "all_zopt": {
+        "mean_nll": 12.244902325236401,
+        "ppl": 207918.6809432845,
+        "predicted_tokens": 65408,
+        "delta_nll_vs_frob": -0.5905245428215959
+      },
+      "swaps": [
+        {
+          "target": "score",
+          "groups": [
+            "q_proj",
+            "k_proj"
+          ],
+          "ppl": 363664.1401141375,
+          "mean_nll": 12.803986028682463,
+          "delta_nll_vs_frob": -0.031440839375534324
+        },
+        {
+          "target": "value",
+          "groups": [
+            "v_proj",
+            "o_proj"
+          ],
+          "ppl": 297137.7585491858,
+          "mean_nll": 12.601951143746273,
+          "delta_nll_vs_frob": -0.2334757243117238
+        },
+        {
+          "target": "mlp",
+          "groups": [
+            "gate_proj",
+            "up_proj",
+            "down_proj"
+          ],
+          "ppl": 781852.6583104498,
+          "mean_nll": 13.569421585292032,
+          "delta_nll_vs_frob": 0.7339947172340349
+        },
+        {
+          "target": "k_proj_only",
+          "groups": [
+            "k_proj"
+          ],
+          "ppl": 373341.79040349094,
+          "mean_nll": 12.830249607213089,
+          "delta_nll_vs_frob": -0.005177260844908105
+        }
+      ]
+    }
+  }
+}

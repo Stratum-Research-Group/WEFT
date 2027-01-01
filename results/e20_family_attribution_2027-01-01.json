@@ -1,0 +1,128 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "seqlen": 512,
+  "max_windows": 128,
+  "adaptive_rank": false,
+  "rank_64": {
+    "base_rank": 64,
+    "all_1p": {
+      "mean_nll": 11.582124922840096,
+      "ppl": 107164.99368464493,
+      "predicted_tokens": 65408
+    },
+    "all_2p": {
+      "mean_nll": 13.021473953635258,
+      "ppl": 452016.495960049,
+      "predicted_tokens": 65408
+    },
+    "total_gap_nats": 1.439349030795162,
+    "sum_family_dnll": 1.69913342320989,
+    "sum_share_of_gap": 1.180487419560224,
+    "families": [
+      {
+        "family": "score",
+        "groups": [
+          "q_proj",
+          "k_proj"
+        ],
+        "params": 22020096,
+        "added_bits": 5455872.0,
+        "ppl": 106656.12956653666,
+        "mean_nll": 11.57736519591449,
+        "delta_nll": -0.004759726925605889,
+        "share_of_gap": -0.003306860826505993,
+        "delta_nll_per_mbit": -0.000872404434269332
+      },
+      {
+        "family": "value",
+        "groups": [
+          "v_proj",
+          "o_proj"
+        ],
+        "params": 22020096,
+        "added_bits": 5455872.0,
+        "ppl": 312569.8746194886,
+        "mean_nll": 12.652583321946475,
+        "delta_nll": 1.0704583991063785,
+        "share_of_gap": 0.7437100913007935,
+        "delta_nll_per_mbit": 0.1962029899356837
+      },
+      {
+        "family": "mlp",
+        "groups": [
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "params": 313786368,
+        "added_bits": 33251328.0,
+        "ppl": 201906.4345683696,
+        "mean_nll": 12.215559673869214,
+        "delta_nll": 0.6334347510291174,
+        "share_of_gap": 0.44008418908593644,
+        "delta_nll_per_mbit": 0.01904990835340824
+      }
+    ]
+  },
+  "rank_128": {
+    "base_rank": 128,
+    "all_1p": {
+      "mean_nll": 11.532400015515591,
+      "ppl": 101966.54166016851,
+      "predicted_tokens": 65408
+    },
+    "all_2p": {
+      "mean_nll": 12.835426868057997,
+      "ppl": 375279.6904150148,
+      "predicted_tokens": 65408
+    },
+    "total_gap_nats": 1.3030268525424056,
+    "sum_family_dnll": 1.266240062079083,
+    "sum_share_of_gap": 0.9717682023271079,
+    "families": [
+      {
+        "family": "score",
+        "groups": [
+          "q_proj",
+          "k_proj"
+        ],
+        "params": 22020096,
+        "added_bits": 9830400.0,
+        "ppl": 100522.29442813381,
+        "mean_nll": 11.518134816985308,
+        "delta_nll": -0.01426519853028374,
+        "share_of_gap": -0.01094773949013418,
+        "delta_nll_per_mbit": -0.0014511310353885643
+      },
+      {
+        "family": "value",
+        "groups": [
+          "v_proj",
+          "o_proj"
+        ],
+        "params": 22020096,
+        "added_bits": 9830400.0,
+        "ppl": 242512.92882351865,
+        "mean_nll": 12.398810302674654,
+        "delta_nll": 0.8664102871590629,
+        "share_of_gap": 0.6649212834475079,
+        "delta_nll_per_mbit": 0.08813581208893463
+      },
+      {
+        "family": "mlp",
+        "groups": [
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "params": 313786368,
+        "added_bits": 59867136.0,
+        "ppl": 154275.46063137692,
+        "mean_nll": 11.946494988965895,
+        "delta_nll": 0.4140949734503039,
+        "share_of_gap": 0.31779465836973425,
+        "delta_nll_per_mbit": 0.006916899673475341
+      }
+    ]
+  }
+}

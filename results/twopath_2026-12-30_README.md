@@ -28,3 +28,4 @@ All three runs used `weft.converter.factorize_linear_layer` with FIX 17's `torch
 - **Path mechanism isolated:** at fixed rank 64, adding a second path makes PPL **4.22× worse** (`107,164.99` → `452,016.50`); at fixed 1 path, raising rank to 128 makes it **4.9% better** (`107,164.99` → `101,966.54`).
 - **Per-path accounting verified clean:** `u_packed`, `v_packed`, `scale_h`, `scale_l`, and `scale_g` are all per-path `nn.ParameterList`s indexed by `p`, and `reconstruct_weight()` matches `converter.py:253`.
 - Relative Frobenius error is saturated (`0.9125`–`0.9486`) and cannot discriminate this effect.
+- **Reproducibility note:** `r128p2` reads `375,311.58` in `e20_alpha_and_r128_2027-01-01.json` and `375,279.69` in `e20_attribution_fixed_rank_128_2027-01-01.json` (`~0.00009 nats` apart), so identical configs are slightly non-bit-identical across runs.

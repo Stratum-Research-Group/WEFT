@@ -1,0 +1,49 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "command": ".venv/bin/python scripts/eval_e20_mlp_twosided_ppl.py",
+  "seqlen": 512,
+  "eval_windows": 128,
+  "calib_tokens": 8192,
+  "ridge_frac": 0.01,
+  "adaptive_rank": false,
+  "ranks": {
+    "64": {
+      "all_frob": {
+        "mean_nll": 13.021473953635258,
+        "ppl": 452016.495960049,
+        "predicted_tokens": 65408
+      },
+      "mlp_twosided": {
+        "mean_nll": 13.889403729522765,
+        "ppl": 1076691.7780475938,
+        "predicted_tokens": 65408,
+        "delta_nll_vs_frob": 0.8679297758875073
+      },
+      "gate_up_twosided": {
+        "mean_nll": 13.808063902733611,
+        "ppl": 992581.0024115093,
+        "predicted_tokens": 65408,
+        "delta_nll_vs_frob": 0.786589949098353
+      }
+    },
+    "128": {
+      "all_frob": {
+        "mean_nll": 12.835426868057997,
+        "ppl": 375279.6904150148,
+        "predicted_tokens": 65408
+      },
+      "mlp_twosided": {
+        "mean_nll": 12.864059082449298,
+        "ppl": 386180.0855206396,
+        "predicted_tokens": 65408,
+        "delta_nll_vs_frob": 0.028632214391301147
+      },
+      "gate_up_twosided": {
+        "mean_nll": 12.57078290218943,
+        "ppl": 288019.3378537422,
+        "predicted_tokens": 65408,
+        "delta_nll_vs_frob": -0.26464396586856687
+      }
+    }
+  }
+}

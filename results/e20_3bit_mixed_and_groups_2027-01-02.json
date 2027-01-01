@@ -1,0 +1,53 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "command": ".venv/bin/python scripts/eval_3bit_mixed_and_groups.py",
+  "seqlen": 512,
+  "eval_windows": 128,
+  "calib_tokens": 8192,
+  "gates": {
+    "qat_gate_nats": 1.0,
+    "quality_preserving_nats": 0.2
+  },
+  "fp16": {
+    "ppl": 19.08018617479344,
+    "mean_nll": 2.9486504235612903
+  },
+  "arms": [
+    {
+      "arm": "gptq_3b_g32",
+      "eff_bpw": 3.5,
+      "comp_ratio": 4.571428571428571,
+      "ppl": 41.63942961785767,
+      "mean_nll": 3.729047545714854,
+      "delta_nll_vs_fp16": 0.7803971221535639,
+      "gate": "PASS_QAT"
+    },
+    {
+      "arm": "gptq_3b_g16",
+      "eff_bpw": 4.0,
+      "comp_ratio": 4.0,
+      "ppl": 30.829443861309404,
+      "mean_nll": 3.4284702028547014,
+      "delta_nll_vs_fp16": 0.47981977929341113,
+      "gate": "PASS_QAT"
+    },
+    {
+      "arm": "gptq_mp_vo4_g128",
+      "eff_bpw": 3.1865384615384613,
+      "comp_ratio": 5.021122510561256,
+      "ppl": 67.91286374376006,
+      "mean_nll": 4.218225467928235,
+      "delta_nll_vs_fp16": 1.269575044366945,
+      "gate": "ABOVE_1.0"
+    },
+    {
+      "arm": "gptq_mp_vo4_g64",
+      "eff_bpw": 3.3115384615384613,
+      "comp_ratio": 4.831591173054588,
+      "ppl": 45.24631265504556,
+      "mean_nll": 3.8121211785392983,
+      "delta_nll_vs_fp16": 0.8634707549780081,
+      "gate": "PASS_QAT"
+    }
+  ]
+}

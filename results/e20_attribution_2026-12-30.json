@@ -1,0 +1,115 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "seqlen": 512,
+  "max_windows": 128,
+  "adaptive_rank": false,
+  "fp16": {
+    "mean_nll": 2.9486504235612903,
+    "ppl": 19.08018617479344,
+    "predicted_tokens": 65408
+  },
+  "r128p1_base": {
+    "mean_nll": 11.532400015515591,
+    "ppl": 101966.54166016851,
+    "predicted_tokens": 65408
+  },
+  "r64p2_full": {
+    "mean_nll": 13.021473953635258,
+    "ppl": 452016.495960049,
+    "predicted_tokens": 65408
+  },
+  "total_gap_nats": 1.4890739381196667,
+  "groups": [
+    {
+      "group": "q_proj",
+      "count": 24,
+      "params": 19267584,
+      "bits_p1": 6242304.0,
+      "bits_p2": 6930432.0,
+      "added_bits": 688128.0,
+      "ppl": 102286.84141798159,
+      "mean_nll": 11.535536316276296,
+      "delta_nll_vs_r128p1": 0.0031363007607048132,
+      "share_of_total_gap": 0.0021062088862190335,
+      "delta_nll_per_mbit": 0.004557728737538384
+    },
+    {
+      "group": "k_proj",
+      "count": 24,
+      "params": 2752512,
+      "bits_p1": 3588096.0,
+      "bits_p2": 3981312.0,
+      "added_bits": 393216.0,
+      "ppl": 102138.9734973074,
+      "mean_nll": 11.534089650193305,
+      "delta_nll_vs_r128p1": 0.0016896346777137694,
+      "share_of_total_gap": 0.001134688234385031,
+      "delta_nll_per_mbit": 0.004296963189986596
+    },
+    {
+      "group": "v_proj",
+      "count": 24,
+      "params": 2752512,
+      "bits_p1": 3588096.0,
+      "bits_p2": 3981312.0,
+      "added_bits": 393216.0,
+      "ppl": 225456.67913470653,
+      "mean_nll": 12.325883309201952,
+      "delta_nll_vs_r128p1": 0.7934832936863607,
+      "share_of_total_gap": 0.5328703117914578,
+      "delta_nll_per_mbit": 2.017932367162986
+    },
+    {
+      "group": "o_proj",
+      "count": 24,
+      "params": 19267584,
+      "bits_p1": 6242304.0,
+      "bits_p2": 6930432.0,
+      "added_bits": 688128.0,
+      "ppl": 140194.8154495086,
+      "mean_nll": 11.85078827322346,
+      "delta_nll_vs_r128p1": 0.31838825770786805,
+      "share_of_total_gap": 0.21381628511335973,
+      "delta_nll_per_mbit": 0.4626875489848808
+    },
+    {
+      "group": "gate_proj",
+      "count": 24,
+      "params": 104595456,
+      "bits_p1": 19955712.0,
+      "bits_p2": 22167552.0,
+      "added_bits": 2211840.0,
+      "ppl": 125532.33161520488,
+      "mean_nll": 11.740318626806927,
+      "delta_nll_vs_r128p1": 0.20791861129133515,
+      "share_of_total_gap": 0.13962947437914675,
+      "delta_nll_per_mbit": 0.0940025550181456
+    },
+    {
+      "group": "up_proj",
+      "count": 24,
+      "params": 104595456,
+      "bits_p1": 19955712.0,
+      "bits_p2": 22167552.0,
+      "added_bits": 2211840.0,
+      "ppl": 128091.4777996386,
+      "mean_nll": 11.760499957956213,
+      "delta_nll_vs_r128p1": 0.22809994244062182,
+      "share_of_total_gap": 0.15318241532630394,
+      "delta_nll_per_mbit": 0.10312678242577303
+    },
+    {
+      "group": "down_proj",
+      "count": 24,
+      "params": 104595456,
+      "bits_p1": 19955712.0,
+      "bits_p2": 22167552.0,
+      "added_bits": 2211840.0,
+      "ppl": 101520.3118013637,
+      "mean_nll": 11.528014173712982,
+      "delta_nll_vs_r128p1": -0.004385841802609036,
+      "share_of_total_gap": -0.0029453485756034876,
+      "delta_nll_per_mbit": -0.00198289288674092
+    }
+  ]
+}

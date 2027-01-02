@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving multiple concurrent reasoning agents and distinct task contexts on edge hardware creates severe KV cache fragmentation and frequent memory eviction cascades. Classical memory management fails to provide topological partition boundaries without physical memory duplication. We introduce **Asymmetric Tropical Moduli of Toric Curves & Tropical Convexity for Multi-Task KV Partitioning**, modeling memory address spaces as tropical polyhedra over the max-plus semiring $(\mathbb{R} \cup \{-\infty\}, \max, +)$. By evaluating the tropical moduli space of metric graphs $\mathcal{M}_{g,n}^{\text{trop}}$, we partition continuous token cache blocks into disjoint tropical convex hulls. We formally prove in pure Lean 4 (zero non-standard axioms, zero `sorry`) that tropical convex combinations are closed, metric graph paths preserve additive metric triangle inequalities, and tropical hyperplane separation guarantees non-interfering page allocations across tenant domains. We implement an AVX-512 SIMD kernel that executes in-register max-plus projections (`_mm512_max_ps`, `_mm512_add_ps`), eliminating page-table fragmentation and achieving line-rate multi-task KV routing.

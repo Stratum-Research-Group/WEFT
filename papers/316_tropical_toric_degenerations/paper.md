@@ -11,9 +11,11 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
-Maintaining large context windows in transformer architectures incurs significant memory overhead from activation and Key-Value states. We formulate **Tropical Toric Degenerations for Transformer State Compression**. Let $X \subset (\mathbb{C}^*)^n$ be an algebraic subvariety representing the manifold of valid internal attention representations. Under a 1-parameter degeneration $t \to 0$, the amoeba $\operatorname{Log}_t(X)$ converges to a polyhedral complex: the tropical variety $\operatorname{Trop}(X)$. By projecting attention key-value states onto the tropical fan $\Sigma \subset N_{\mathbb{R}}$ associated with the toric degeneration, the dynamic range of intermediate states is compressed into piecewise-linear integer coordinates without loss of attention routing accuracy. All structural invariants are formally proven in pure Lean 4 with 0 axioms and 0 `sorry`s.
+Maintaining large context windows in transformer architectures incurs significant memory overhead from activation and Key-Value states. We formulate **Tropical Toric Degenerations for Transformer State Compression**. Let $X \subset (\mathbb{C}^*)^n$ be an algebraic subvariety representing the manifold of valid internal attention representations. Under a 1-parameter degeneration $t \to 0$, the amoeba $\operatorname{Log}_t(X)$ converges to a polyhedral complex: the tropical variety $\operatorname{Trop}(X)$. By projecting attention key-value states onto the tropical fan $\Sigma \subset N_{\mathbb{R}}$ associated with the toric degeneration, the dynamic range of intermediate states is compressed into piecewise-linear integer coordinates; no attention-routing accuracy benchmark for the tropical projection is committed in this repository. All structural invariants are formally proven in pure Lean 4 with 0 axioms and 0 `sorry`s.
 
 ---
 

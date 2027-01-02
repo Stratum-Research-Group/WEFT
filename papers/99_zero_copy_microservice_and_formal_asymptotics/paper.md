@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern microservice serving systems for large language models face severe deployment overheads: multi-gigabyte memory footprints per instance, idle power consumption, and fragile multi-language runtime dependencies. In this paper, we bridge operating-system level zero-copy virtual memory paging with a standalone, zero-dependency C++20 HTTP/SSE inference daemon (`build/weft-server`) and pure Lean 4 machine-checked asymptotic invariants (`formal/ZeroMemoryAsymptotics.lean`). We empirically demonstrate:

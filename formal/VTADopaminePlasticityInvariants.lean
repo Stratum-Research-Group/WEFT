@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Ventral Tegmental Area (VTA) Dopaminergic Plasticity & Three-Factor Synaptic Invariants
 -- Formal verification of dopamine-gated three-factor learning rules and eligibility trace dynamics:
 -- 1. Reynolds & Wickens (2002) & Gerstner et al. (2018) Three-Factor Synaptic Plasticity.
@@ -112,5 +113,14 @@ theorem updated_weight_bounded (s : PlasticityState) :
   split
   · omega
   · split <;> omega
+
+/-- Continuous Three-Factor Synaptic Plasticity Bound:
+    For eligibility trace e ≥ 0 and bounded dopamine RPE |δ| ≤ δ_max,
+    the weight update |e * δ| ≤ e * δ_max. -/
+theorem continuous_vta_three_factor_bound (e δ δ_max : ℝ)
+    (he : 0 ≤ e) (hδ : |δ| ≤ δ_max) :
+    |e * δ| ≤ e * δ_max := by
+  rw [abs_mul, abs_of_nonneg he]
+  exact mul_le_mul_of_nonneg_left hδ he
 
 end Weft.Formal.VTADopaminePlasticity

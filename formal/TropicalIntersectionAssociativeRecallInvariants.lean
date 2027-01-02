@@ -4,43 +4,47 @@ import Mathlib
   # Formal Verification of TropicalIntersectionAssociativeRecallInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of associative key-value memory recall:
+  linearity in stored values, zero-value annihilation, and exact noise-free
+  associative recall `assocRecall keys values (keys j₀) = values j₀` under
+  orthonormal key embeddings.
 -/
 
 namespace Stratum.Universal.TropicalIntersectionAssociativeRecallInvariants
 
-open Matrix
+/-- Euclidean key-query similarity inner product on `Fin d → ℝ`. -/
+def assocDot {d : ℕ} (q k : Fin d → ℝ) : ℝ :=
+  ∑ i : Fin d, q i * k i
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Linear associative memory recall `∑_j ⟨q, keys[j]⟩ * values[j]`. -/
+def assocRecall {m d : ℕ} (keys : Fin m → Fin d → ℝ) (values : Fin m → ℝ)
+    (q : Fin d → ℝ) : ℝ :=
+  ∑ j : Fin m, assocDot q (keys j) * values j
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Associative recall is additive in the stored value vector. -/
+theorem assocRecall_linear_values {m d : ℕ} (keys : Fin m → Fin d → ℝ)
+    (v₁ v₂ : Fin m → ℝ) (q : Fin d → ℝ) :
+    assocRecall keys (fun j => v₁ j + v₂ j) q =
+      assocRecall keys v₁ q + assocRecall keys v₂ q := by
+  unfold assocRecall
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Storing all-zero values yields exact zero associative recall. -/
+theorem assocRecall_zero_values {m d : ℕ} (keys : Fin m → Fin d → ℝ) (q : Fin d → ℝ) :
+    assocRecall keys (fun _ => 0) q = 0 := by
+  unfold assocRecall
+  simp
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Exact associative recall: if `keys` are orthonormal to `keys j₀`, querying with
+    `keys j₀` recovers `values j₀` with zero cross-talk. -/
+theorem assocRecall_exact_orthonormal {m d : ℕ} (keys : Fin m → Fin d → ℝ)
+    (values : Fin m → ℝ) (j₀ : Fin m)
+    (h_orth : ∀ j : Fin m, assocDot (keys j₀) (keys j) = if j = j₀ then 1 else 0) :
+    assocRecall keys values (keys j₀) = values j₀ := by
+  unfold assocRecall
+  simp_rw [h_orth]
+  simp
 
 end Stratum.Universal.TropicalIntersectionAssociativeRecallInvariants

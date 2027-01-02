@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -55,5 +57,20 @@ theorem scaled_hypercube_energy_pos (d s : Nat) (hd : d > 0) (hs : s > 0) :
 theorem residual_error_triangle (err_trunc err_itq : Nat) :
     err_trunc ≤ err_trunc + err_itq := by
   omega
+
+/-- Exact squared Euclidean norm of every `d`-dimensional bipolar hypercube vertex `{-1, +1}^d`. -/
+theorem hypercube_norm_sq_real {d : ℕ} (b : Fin d → Bool) :
+    ∑ i : Fin d, (if b i then (1 : ℝ) else -1) ^ 2 = (d : ℝ) := by
+  have h_pt : ∀ i : Fin d, (if b i then (1 : ℝ) else -1) ^ 2 = 1 := fun i => by
+    cases b i <;> norm_num
+  simp_rw [h_pt]
+  simp [Finset.sum_const, nsmul_eq_mul]
+
+/-- Exact norm invariance under 2D orthogonal ITQ Givens rotation. -/
+theorem orthogonal_2d_norm_invariant (x y c s : ℝ) (h_orth : c ^ 2 + s ^ 2 = 1) :
+    (c * x - s * y) ^ 2 + (s * x + c * y) ^ 2 = x ^ 2 + y ^ 2 := by
+  calc (c * x - s * y) ^ 2 + (s * x + c * y) ^ 2
+      = (c ^ 2 + s ^ 2) * (x ^ 2 + y ^ 2) := by ring
+    _ = x ^ 2 + y ^ 2 := by rw [h_orth, one_mul]
 
 end Weft.OrthonormalityBounds

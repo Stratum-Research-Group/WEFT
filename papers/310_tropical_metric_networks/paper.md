@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Large-scale transformer inference over distributed edge clusters is bottlenecked by KV cache network serialization latency and bandwidth asymmetry across heterogeneous Wi-Fi/mesh interconnects. We introduce **Tropical Moduli of Metric Networks**, an algebraic formulation for peer-to-peer attention sharding that optimizes communication topology via min-plus tropical algebra. Let $\Gamma = (V, E, \ell)$ be a metric graph representing the edge cluster with edge lengths $\ell(e)$ proportional to latency. The moduli space $M_{0, n}^{\mathrm{trop}}(\Gamma)$ of metric network degenerations provides an explicit piecewise-linear embedding where routing costs correspond to tropical distances:

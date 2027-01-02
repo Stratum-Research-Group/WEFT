@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 While autoregressive model weights can be compressed down to $0.18$–$0.54$ bits per weight (BPW), scaling inference to long-context regimes ($128\text{K}$ tokens) causes Key-Value (KV) cache memory consumption to rapidly eclipse static parameter weights. In this work, we introduce **Sub-Bit PagedAttention**, combining low-rank bipolar bitboard factorizations with paged memory management.

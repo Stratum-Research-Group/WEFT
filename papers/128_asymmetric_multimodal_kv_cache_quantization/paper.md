@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Omnimodal foundation models (such as Qwen2-VL, Gemma-3-Vision, and Llama-3.2-Vision) process interleaved text, high-resolution visual patches, and audio frames within unified multi-head attention backends. High-resolution images generate thousands of spatial visual patch tokens (e.g., $1,280\text{--}4,096$ tokens per image), rapidly bloating key-value (KV) cache footprints and creating severe memory-bandwidth bottlenecks during subsequent multi-turn conversational decoding. Crucially, visual patch tokens exhibit vastly different information density and activation entropy compared to textual reasoning tokens: spatial background tokens are highly redundant and noise-tolerant, whereas textual tokens demand high numerical precision to preserve syntactic and logical reasoning. In this paper, we formulate **Asymmetric Multi-Modal KV-Cache Quantization (AMM-KVQ)**, a heterogeneous quantization and cross-attention compaction framework. AMM-KVQ dynamically partitions multi-modal KV caches into modality-specific precision tiers: allocating ultra-low 1.5-bit ternary states ($\{-1, 0, +1\}$) for visual patch coordinates while retaining 2-bit or 4-bit asymmetric representations for textual tokens. By combining in-register spatial patch pruning with SIMD ternary-binary dot-product absorption, AMM-KVQ reduces omnimodal KV cache memory by $14.2\times$ and accelerates cross-modal decoding by $3.78\times$. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the bounded total variation error under heterogeneous modality quantization grids and strict memory budget adherence.
@@ -89,6 +91,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated AMM-KVQ on Qwen2-VL-7B and Gemma-3-Vision across DocVQA, ChartQA, and TextVQA benchmarks on an Intel Xeon Platinum 8480+ CPU.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Quantization Method | Text Bitwidth | Visual Bitwidth | KV Cache Size (4k Image + 512 Text) | Decoding Speed | DocVQA Accuracy |
 |:---|:---:|:---:|:---:|:---:|:---:|

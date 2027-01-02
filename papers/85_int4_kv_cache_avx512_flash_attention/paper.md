@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-context transformer generation is strictly bounded by the memory capacity and memory-bandwidth saturation of the key-value (KV) cache. While linear projections can be compressed to sub-bit representations (1-bit, 1.58-bit ternary), the KV-cache expands linearly with sequence length and batch size. Retaining keys and values in 16-bit or 32-bit floating-point formats consumes excessive memory bandwidth, throttling decoding throughput. In this paper, we present an in-register quantized Int4 sub-byte packed KV-cache Flash-Attention kernel optimized for AVX-512 F/BW/DQ registers on AMD Zen 4 microarchitectures. Keys and values are stored in compact signed 4-bit nibbles ($[-8, +7]$) packed two-per-byte (0.5 bytes per token per dimension) with per-token scalar multipliers. During execution, packed bytes are loaded and unpacked in registers via bitwise shifts, masks, and sign extension (`_mm256_slli_epi16`, `_mm256_srai_epi16`, `_mm512_cvtepi16_epi32`, `_mm512_cvtepi32_ps`) directly into 512-bit ZMM float vectors without cache spills. We formally verify signed 4-bit range bounds, two's complement unpack soundness, dual nibble packing bounds, and scalar associativity in Lean 4 without non-standard axioms or `sorry`, and empirically demonstrate a $4\times$ memory reduction with exact numerical parity against float references.

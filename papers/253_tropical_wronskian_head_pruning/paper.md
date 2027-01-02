@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-head attention mechanisms in modern foundation transformers exhibit severe parameter and computational redundancy, where distinct query-key-value projection heads frequently map tokens into linearly dependent subspace representations. Classical magnitude or gradient pruning techniques require empirical heuristic thresholds and risk catastrophic degradation of generative perplexity. In this paper, we establish an algebro-geometric framework for attention head pruning grounded in asymmetric tropical algebraic geometry. By representing multi-head activation trajectories as sections of divisor classes on tropical metric graphs $\Gamma$, we formulate the Tropical Wronskian determinant over max-plus linear series $\mathfrak{g}_d^r$. We prove that attention heads evaluate to vanishing tropical Wronskian minors if and only if their underlying feature transformations form a linearly dependent tropical sub-sheaf, providing an exact, non-empirical algebraic criterion for dynamic head elimination. We implement an AVX-512 SIMD kernel computing tropical Wronskian valuations in-register with zero dynamic memory allocation, and formally verify the algebraic independence and pruning invariants in pure Lean 4.

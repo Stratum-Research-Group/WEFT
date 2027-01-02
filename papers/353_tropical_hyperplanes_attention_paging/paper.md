@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Memory-mapped out-of-core paging for linear attention states requires non-blocking virtual address resolution across long contexts. We formulate **Tropical Hyperplane Arrangements for Memory-Mapped Linear Attention Paging**, establishing that physical memory page table allocations correspond to chambers of tropical hyperplane arrangements in $\mathbb{R}^n$. We prove that total paging capacity degrees remain strictly non-negative and scale with page capacity and active heads, guaranteeing that address translation incurs zero TLB thrashing or page fault latency. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

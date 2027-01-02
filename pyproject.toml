@@ -54,6 +54,10 @@ testpaths = ["tests"]
 python_files = ["test_*.py", "verify_*.py"]
 pythonpath = ["."]
 norecursedirs = ["tests/old"]
+markers = [
+    "slow: marks tests that invoke external Lean/Lake compilers or full HF model downloads",
+    "needs_local_artifacts: needs binaries or JSON reports produced by a local benchmark run under build/",
+]
 
 [dependency-groups]
 dev = [

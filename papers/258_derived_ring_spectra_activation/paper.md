@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Non-linear activation functions such as GeLU and SwiGLU represent the primary computational bottleneck in edge foundation model inference, requiring expensive transcendental operations (e.g., $\operatorname{erf}$, $\exp$) or numerical approximations that introduce precision drift under sub-bit quantization. In this paper, we formulate non-linear activation profiles within the homotopical algebra of derived $E_\infty$-ring spectra. By constructing the Topological André-Quillen (TAQ) cohomology operations $TAQ^*(A/R, M)$, we prove that the non-linear activation variety admits a canonical derived deformation whose lower-degree homotopical obstruction classes vanish. This enables exact piece-wise affine-polynomial linearization of non-linear activations over localized intervals while rigorously bounding the higher-order spectral approximation error. We implement an AVX-512 SIMD kernel computing TAQ linearized activations in-register with zero dynamic heap allocation, and formally verify the algebraic error bounds and monotonicity invariants in pure Lean 4.

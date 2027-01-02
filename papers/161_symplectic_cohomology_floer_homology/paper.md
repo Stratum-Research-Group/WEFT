@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-horizon autoregressive sequence modeling ($>128\text{k}$ tokens) on edge hardware suffers from cumulative hidden state drift and temporal phase decay, destroying multi-hop causal coherence. We introduce **Floer State Preservation (FSP)**, formulating recurrent sequence evolution as the gradient flow of a symplectic action functional $\mathcal{A}_H(\gamma) = \int_\gamma p\,dq - H\,dt$ on loop spaces of hidden representations. By discretizing Hamiltonian trajectory loops into persistent critical orbit complexes, we construct an in-register Floer chain complex $(CF_*(M, H), \partial_{\text{Floer}})$. We prove that the resulting graded symplectic cohomology groups $HF_*(M, H) = \ker \partial_{\text{Floer}} / \operatorname{im} \partial_{\text{Floer}}$ satisfy $\partial_{\text{Floer}}^2 = 0$ and remain topologically invariant under non-adiabatic bounded quantization noise. Implemented via AVX-512 vector micro-kernels with zero-allocation cyclic state registers, FSP eliminates long-context retrieval drift by $3.91\times$ and reduces state re-synchronization overhead to zero.

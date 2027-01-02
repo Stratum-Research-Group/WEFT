@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit foundation models deployed in multilingual and domain-specific edge environments experience severe degradation when processing Out-of-Vocabulary (OOV) tokens, rare technical terminology, and unseen Unicode sequences. Quantized embedding layers (e.g. 1.58-bit ternary tables) lack the representation density required to map unknown token n-grams without catastrophic hash collisions and semantic drift. In this paper, we formulate a geometric generalization framework using Shimura varieties and motivic automorphic representations. We model the embedding lookup space as the set of complex points $\operatorname{Sh}_K(G, X) = G(\mathbb{Q}) \backslash (X \times G(\mathbb{A}_f) / K)$ of a Shimura variety associated with a reductive group $G$. By treating sub-word n-gram features as elements in an automorphic vector bundle, we prove that the action of the Hecke algebra $\mathbb{T} = \bigotimes_p \mathcal{H}(G(\mathbb{Q}_p) // K_p)$ on étale cohomology groups $H^i(\operatorname{Sh}_K, \mathcal{L})$ projects arbitrary continuous token sequences into canonical automorphic orbits. We show that Hecke projection guarantees isometric semantic embedding synthesis for OOV tokens with zero memory allocation. We implement an AVX-512 SIMD Hecke synthesis engine in native C++ and formally prove Hecke algebra commutativity and embedding isometry in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Parallel verification of speculative tokens over unbounded continuous draft horizons requires bounded polyhedral geometry. We formulate **Tropical Toric Degenerations for Continuous Speculative Draft Verification**, proving that tropical degeneration of probability manifolds into toric polyhedral complexes bounds the total verification complexity by the product of draft horizon and verification polyhedra plus boundary divisors. All algebraic stability theorems are formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

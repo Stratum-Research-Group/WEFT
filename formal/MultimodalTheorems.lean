@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-!
   # Formal Verification of Multimodal Cross-Modal Projection Invariants in Lean 4
 
@@ -29,3 +31,10 @@ theorem sensory_capacity_monotonic (g_max h_max r : Nat) :
   dsimp [projected_vision_energy]
   have h_le : r ≤ r + 1 := Nat.le_succ r
   exact Nat.mul_le_mul_left (g_max * h_max) h_le
+
+/-- Cross-modal inner-product L1 envelope over `Fin d → ℝ`. -/
+theorem cross_modal_alignment_bound {d : ℕ} (v t : Fin d → ℝ) :
+    |∑ i : Fin d, v i * t i| ≤ ∑ i : Fin d, |v i| * |t i| := by
+  calc |∑ i : Fin d, v i * t i|
+      ≤ ∑ i : Fin d, |v i * t i| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i : Fin d, |v i| * |t i| := by simp_rw [abs_mul]

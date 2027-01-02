@@ -4,6 +4,7 @@ Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nicholas Charles Mynhardt
 -/
+import Mathlib
 
 set_option linter.unusedVariables false
 
@@ -48,5 +49,12 @@ theorem adapter_superposition_stable (norm_W norm_delta threshold : Nat)
 theorem retention_roundtrip_sound (x : Nat) :
     x - x = 0 := by
   exact Nat.sub_self x
+
+/-- 5. Continuous Exponential Retention Decay:
+    A retention factor γ ∈ [0, 1] preserves non-negativity and contracts magnitude. -/
+theorem continuous_retention_contraction (γ x : ℝ)
+    (hγ0 : 0 ≤ γ) (hγ1 : γ ≤ 1) (hx : 0 ≤ x) :
+    γ * x ≤ x := by
+  nlinarith
 
 end Weft.DeepRetention

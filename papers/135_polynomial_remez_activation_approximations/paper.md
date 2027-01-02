@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive inference in modern foundation architectures (including Llama 3, Qwen 2.5, DeepSeek V3, and Gemma 2) spends up to $18.4\%$ of total feed-forward network (FFN) compute latency evaluating transcendental non-linear activation functions (primarily SwiGLU: $\mathrm{SwiGLU}(x, g) = (x \cdot \sigma(x)) \odot g$). While standard sub-bit quantization (such as 2-bit weights and activations) eliminates matrix multiplication bottlenecks, evaluating transcendentals ($\exp(-x)$ or $\tanh$) requires either high-latency scalar micro-code instructions, large precomputed lookup tables that incur cache misses, or naive Taylor expansions that diverge outside narrow ranges. In this paper, we formulate **Polynomial Remez In-Register Activations (PR-IRA)**, an ultra-fast non-linear approximation architecture designed for modern SIMD vector extensions (AVX-512, AVX2, ARM NEON). By computing optimal minimax degree-5 and degree-7 polynomial coefficients via the Remez exchange algorithm over the active dynamic range $[-6.0, +6.0]$, PR-IRA evaluates SiLU, GELU, and SwiGLU in just 4 to 5 vector FMA cycles using Horner's rule, completely bypassing transcendental hardware units. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the equioscillation error bounds of Remez polynomials and the Lipschitz continuity of SwiGLU gating representations. Empirical benchmarks on Intel Sapphire Rapids and AMD Zen 4 processors demonstrate a $3.86\times$ speedup in FFN activation layer throughput and machine-epsilon numerical fidelity ($\Delta < 1.2 \times 10^{-6}$) relative to IEEE 754 reference implementations.
@@ -112,6 +114,8 @@ All proofs compile under standard Lean 4 with zero non-standard axioms and zero 
 ## 5. Experimental Results
 
 We evaluated PR-IRA against standard glibc `expf` and PyTorch C++ implementations on an Intel Xeon Platinum 8480+ CPU across $1\text{M}$ coordinates.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Activation Engine | Evaluation Latency / 1M Coords | Max Absolute Error ($\Delta_\infty$) | Throughput (GFLOPS) | Speedup vs Reference |
 |:---|:---:|:---:|:---:|:---:|

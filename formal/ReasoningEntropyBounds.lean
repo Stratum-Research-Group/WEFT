@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -59,5 +61,12 @@ theorem perturbed_entropy_upper_bound (H_base delta log_vocab : Nat) :
 theorem reasoning_entropy_subadditive (H1 H2 : Nat) :
     H1 + H2 ≥ H1 ∧ H1 + H2 ≥ H2 := by
   omega
+
+/-- Continuous Shannon entropy term non-negativity: `-p * log(p) ≥ 0` on `(0, 1]`. -/
+theorem shannon_term_nonneg (p : ℝ) (hp0 : 0 < p) (hp1 : p ≤ 1) :
+    0 ≤ -(p * Real.log p) := by
+  have hlog : Real.log p ≤ 0 := Real.log_nonpos (le_of_lt hp0) hp1
+  have hmul : p * Real.log p ≤ 0 := mul_nonpos_of_nonneg_of_nonpos (le_of_lt hp0) hlog
+  linarith
 
 end Weft.ReasoningEntropyBounds

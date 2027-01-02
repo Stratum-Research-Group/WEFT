@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Dynamic sub-bit precision allocation schedules allow foundation models to compute sensitive token dimensions with higher bit precision (e.g. 2-bit or 4-bit) while allocating ultra-low bit budgets (e.g. 1-bit or 1.58-bit ternary) to redundant channels. However, existing precision schedulers rely on empirical magnitude thresholds that lack algebraic guarantees, causing unexpected numerical rank loss and activation clipping. In this paper, we formulate a commutative algebraic theory of dynamic bit-slicing using tropical toric ideals $I_A$ and graded Betti numbers $\beta_{i, j}(S/I_A)$. We represent the multi-channel quantization schedule as an affine semigroup ring $k[A]$, where the tropical variety $\operatorname{Trop}(V(I_A))$ describes the space of admissible bit allocations. We prove that the minimal free resolution of the tropical coordinate ring yields an exact lower bound on coordinate precision: the projective dimension $\operatorname{pdim}(S/I_A)$ precisely characterizes the minimal number of bit-plane slices required to preserve representation rank. We implement an AVX-512 SIMD bit-slicing precision scheduler in native C++ and formally prove graded Betti number bounds and syzygy module exactness in pure Lean 4.

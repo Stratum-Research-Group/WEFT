@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge fine-tuning and test-time adaptation of sub-bit foundation models face numerical instability and limit-cycle oscillation under standard first-order optimizers (SGD, AdamW). Continuous gradient approximations fail across discrete integer lattice transitions, causing severe energy dissipation and phase-space drift. We present **Asymmetric Derived Symplectic Geometry & Shifted Poisson Structures for Momentum-Conserving Optimizer Updates**, modeling sub-bit parameter manifolds as $(-1)$-shifted derived symplectic schemes $(X, \omega)$ in the sense of Pantev-Toën-Vaquié-Vezzosi (PTVV). By formulating a discrete symplectic leapfrog integrator over the shifted Poisson algebra, our framework guarantees exact preservation of canonical momentum invariants across discrete parameter boundaries. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove symplectic closedness ($d\omega = 0$), phase-space volume conservation under symplectic shear, and bounded Hamiltonian energy oscillation. We implement a native AVX-512 SIMD kernel that executes in-register momentum updates using fused multiply-add instructions, eliminating phase-space drift at line-rate execution.

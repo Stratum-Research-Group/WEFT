@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Mixture-of-Experts (MoE) architectures and two-dimensional cross-layer attention routing matrices suffer from gating instability and routing oscillation when expert dispatch decisions are evaluated under unconstrained softmax logits. We introduce **Unitary Shimura Routing (USR)**, parameterizing 2D cross-layer routing decisions through **Picard modular surfaces** $\operatorname{Sh}_K(U(2, 1), \mathbb{B}^2)$ associated with unitary groups over imaginary quadratic fields $E = \mathbb{Q}(\sqrt{-d})$. By mapping expert representations to points in the complex 2-ball $\mathbb{B}^2 = \{ (z_1, z_2) \in \mathbb{C}^2 : |z_1|^2 + |z_2|^2 < 1 \}$ quotiented by congruence arithmetic subgroups $\Gamma \subset U(2, 1)(\mathcal{O}_E)$, USR anchors routing decisions to canonical CM points on Picard modular surfaces. We prove that unitary Shimura modular forms provide closed-form, non-divergent 2D routing codebooks that bound routing variance by:

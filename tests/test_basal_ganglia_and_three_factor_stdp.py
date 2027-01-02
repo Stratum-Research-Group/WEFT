@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_three_factor_stdp_triton import compute_three_factor_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/corticostriatal_switching_report.json",
+    "build/weft-bench-basal-ganglia",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_three_factor_stdp_step():
     w_curr = 0.5
     e_curr = 0.8

@@ -57,7 +57,7 @@ def X1 (x y u v : Bool) : Int :=
 
 def run_lean_self_improvement_benchmark() -> Dict[str, Any]:
     print("======================================================================")
-    print("=== Lean 4 Formal Verification & Self-Correction Benchmark (ETH/RSI) ==")
+    print("=== Lean 4 Formal Verification & Self-Correction Benchmark (Eigenstate Thermalization Hypothesis / RSI) ==")
     print("======================================================================")
 
     loop = LeanSelfCorrectionLoop(max_iterations=4)

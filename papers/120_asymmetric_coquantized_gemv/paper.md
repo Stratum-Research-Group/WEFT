@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Linear projection matrix-vector multiplications (GEMV) in transformer architectures ($W_{qkv}, W_o, W_{\text{gate}}, W_{\text{up}}, W_{\text{down}}$) constitute over $75\%$ of compute cycles during autoregressive token generation. While sub-bit weight compression reduces weight storage to sub-bit levels ($0.38\text{ BPW}$), existing runtime engines continue to feed 32-bit floating-point dynamic activation vectors into matrix multiply kernels, requiring expensive mixed-precision type conversions and high memory bandwidth traffic. In this paper, we propose **Asymmetric Activation-Weight Co-Quantized GEMV (Weft-CoQuantGEMV)**. By dynamically quantizing input activations to 2-bit discrete levels in-register and pairing them with 2-bit sub-bit polar weights, the core GEMV reduces entirely to integer dot products and pre-computed row-sum compensations:

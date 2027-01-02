@@ -10,6 +10,7 @@
 - **Drop-in `nn.MultiheadAttention` Interface:** Accepts `(query, key, value)` or single sequence `x` with standard shapes `(B, T, D)`.
 - **$O(1)$ Memory per Token Decode:** Eliminates growing key-value cache during autoregressive generation.
 - **Formal Verification:** Built upon singlet non-crossing partition algebra proven in Lean 4 (`formal/NetworkStatements.lean`).
+- **Complexity Context (`0.LeanMathlibs_proofed @ f17225e`):** SULA's singlet/uncrossing factorization sits alongside verified subexponential-time, polynomial-space exact $k$-SAT counting (`openai-math/378_The_Exponential_Time_Hypothesis_is_False`, `SubexponentialSAT.exact_count_and_sat`) and Euclidean tensor-price / Valiant hierarchy separations (`openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_`). Note: Lean's kernel verifies the formal proofs in those AI-written formalizations; statement-to-paper correspondence is a reader's check.
 
 ## Quick Start
 

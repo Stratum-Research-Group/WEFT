@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Recursive sub-bit neural network transformations accumulate unbounded quantization phase drift across deep residual streams. We introduce **D-Brane K-Theory Quantization (DBKQ)**, formalizing sub-bit weight matrices and activation vectors as Ramond-Ramond (RR) charges in topological K-theory $K(X) = K^0(X) \oplus K^1(X)$. By evaluating the Chern character isomorphism $\operatorname{ch}: K(X) \otimes \mathbb{Q} \xrightarrow{\sim} H^{\text{even}}(X, \mathbb{Q})$ and invoking Bott periodicity $K(X) \cong K(X \times S^2)$, DBKQ proves that quantized charge vectors take values in a discrete topological lattice $\Lambda_K \subset H^*(X, \mathbb{Z})$. This eliminates cumulative phase drift by mapping continuous residual updates to exact, discrete K-theory charge updates. Executed via native AVX-512 vector micro-ops, DBKQ bounds multi-pass error accumulation by $3.45\times$ and ensures 100% stable recursive autoregressive generation.

@@ -42,6 +42,11 @@ def test_fused_crossed_extensor_kernel():
     assert torch.all(mn_ce > 150.0)
     assert torch.all(mn_cf == 0.0)
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-crossed-extensor')), reason="needs local build artifact: build/weft-bench-crossed-extensor")
 def test_crossed_extensor_avx2_binary():
     bin_path = Path("build/weft-bench-crossed-extensor")
     assert bin_path.exists()

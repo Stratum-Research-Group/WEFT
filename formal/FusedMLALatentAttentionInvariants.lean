@@ -4,43 +4,65 @@ import Mathlib
   # Formal Verification of FusedMLALatentAttentionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Multi-Head Latent Attention (MLA):
+  KV-cache element compression relative to standard MHA, and linearity /
+  homogeneity / zero-preservation of the latent down-projection operator.
 -/
 
 namespace Stratum.Universal.FusedMLALatentAttentionInvariants
 
-open Matrix
+/-- Architectural dimensions for Multi-Head Latent Attention (MLA) vs MHA. -/
+structure MLAConfig where
+  numHeads : ℕ
+  headDim : ℕ
+  latentDim : ℕ
+  seqLen : ℕ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Standard MHA KV-cache element count (`2 * seqLen * numHeads * headDim`). -/
+def mhaCacheElems (cfg : MLAConfig) : ℕ :=
+  2 * cfg.seqLen * cfg.numHeads * cfg.headDim
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Compressed MLA latent KV-cache element count (`seqLen * latentDim`). -/
+def mlaLatentElems (cfg : MLAConfig) : ℕ :=
+  cfg.seqLen * cfg.latentDim
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Fused MLA down-projection `W_dkv * x` into latent dimension `r`. -/
+def mlaDownProject {d r : ℕ} (W_dkv : Fin r → Fin d → ℝ) (x : Fin d → ℝ) (j : Fin r) : ℝ :=
+  ∑ i : Fin d, W_dkv j i * x i
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- MLA latent cache is at most MHA cache whenever `latentDim ≤ 2 * numHeads * headDim`. -/
+theorem mla_kv_compression_le_mha (cfg : MLAConfig)
+    (h_dim : cfg.latentDim ≤ 2 * cfg.numHeads * cfg.headDim) :
+    mlaLatentElems cfg ≤ mhaCacheElems cfg := by
+  unfold mlaLatentElems mhaCacheElems
+  calc
+    cfg.seqLen * cfg.latentDim
+        ≤ cfg.seqLen * (2 * cfg.numHeads * cfg.headDim) := Nat.mul_le_mul_left cfg.seqLen h_dim
+    _ = 2 * cfg.seqLen * cfg.numHeads * cfg.headDim := by ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- MLA latent down-projection is additive in the input hidden state. -/
+theorem mlaDownProject_linear_add {d r : ℕ} (W_dkv : Fin r → Fin d → ℝ)
+    (x y : Fin d → ℝ) (j : Fin r) :
+    mlaDownProject W_dkv (fun i => x i + y i) j =
+      mlaDownProject W_dkv x j + mlaDownProject W_dkv y j := by
+  unfold mlaDownProject
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  ring
+
+/-- MLA latent down-projection is homogeneous under scalar multiplication. -/
+theorem mlaDownProject_linear_smul {d r : ℕ} (W_dkv : Fin r → Fin d → ℝ)
+    (c : ℝ) (x : Fin d → ℝ) (j : Fin r) :
+    mlaDownProject W_dkv (fun i => c * x i) j = c * mlaDownProject W_dkv x j := by
+  unfold mlaDownProject
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  ring
+
+/-- Zero hidden state maps to exact zero in the MLA latent space. -/
+theorem mlaDownProject_zero {d r : ℕ} (W_dkv : Fin r → Fin d → ℝ) (j : Fin r) :
+    mlaDownProject W_dkv (fun _ => 0) j = 0 := by
+  unfold mlaDownProject
+  simp
 
 end Stratum.Universal.FusedMLALatentAttentionInvariants

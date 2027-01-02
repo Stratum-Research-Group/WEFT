@@ -4,6 +4,11 @@ against production WeftAttention (Sliding-Window + Gated Low-Rank Recurrence)
 as well as the early prototype on GPU.
 """
 
+import argparse
+import datetime
+import json
+import os
+import subprocess
 import time
 import torch
 import torch.nn as nn
@@ -68,16 +73,37 @@ class StructuredAttention(nn.Module):
         return self.out_proj(local_out + global_out)
 
 
-def benchmark():
+def _git_info():
+    commit = None
+    dirty = None
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        status = subprocess.check_output(
+            ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        dirty = bool(status)
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return commit, dirty
+
+
+def benchmark(seed: int = 42, output_path: str = "benchmarks/results/attention_benchmark.json"):
     if not torch.cuda.is_available():
         print("CUDA not available.")
         return
+
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
 
     device = torch.device("cuda:0")
     d_model = 1024
     n_heads = 16
     batch_size = 1
     dtype = torch.float16
+    warmup = 5
+    iters = 20
 
     seq_lengths = [1024, 2048, 4096, 8192, 16384, 32768]
     struct_layer = StructuredAttention(d_model=d_model, n_heads=n_heads, window_size=256, rank=32).to(device=device, dtype=dtype)
@@ -93,15 +119,18 @@ def benchmark():
     weft_layer = WeftAttention(weft_cfg, layer_idx=0).to(device=device, dtype=dtype)
     weft_layer.eval()
 
-    print(f"Device: {torch.cuda.get_device_name(0)}")
-    print(f"Config: d_model={d_model}, n_heads={n_heads}, batch_size={batch_size}, dtype={dtype}")
+    device_name = torch.cuda.get_device_name(0)
+    print(f"Device: {device_name}")
+    print(f"Config: d_model={d_model}, n_heads={n_heads}, batch_size={batch_size}, dtype={dtype}, seed={seed}")
     print(f"{'Seq Length':>10} | {'SDPA (ms)':>10} | {'SDPA Mem':>10} | {'Struct (ms)':>12} | {'Struct Mem':>12} | {'WEFT (ms)':>10} | {'WEFT Mem':>10}")
     print("-" * 90)
+
+    rows = []
 
     for seq_len in seq_lengths:
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats()
-        
+
         q = torch.randn(batch_size, n_heads, seq_len, d_model // n_heads, device=device, dtype=dtype)
         k = torch.randn(batch_size, n_heads, seq_len, d_model // n_heads, device=device, dtype=dtype)
         v = torch.randn(batch_size, n_heads, seq_len, d_model // n_heads, device=device, dtype=dtype)
@@ -111,14 +140,12 @@ def benchmark():
         sdpa_time = None
         sdpa_mem = None
         try:
-            # Warmup
-            for _ in range(5):
+            for _ in range(warmup):
                 _ = F.scaled_dot_product_attention(q, k, v)
             torch.cuda.synchronize()
 
             torch.cuda.reset_peak_memory_stats()
             t0 = time.perf_counter()
-            iters = 20
             for _ in range(iters):
                 _ = F.scaled_dot_product_attention(q, k, v)
             torch.cuda.synchronize()
@@ -136,13 +163,12 @@ def benchmark():
         struct_mem = None
         try:
             with torch.no_grad():
-                for _ in range(5):
+                for _ in range(warmup):
                     _ = struct_layer(x)
                 torch.cuda.synchronize()
 
                 torch.cuda.reset_peak_memory_stats()
                 t0 = time.perf_counter()
-                iters = 20
                 for _ in range(iters):
                     _ = struct_layer(x)
                 torch.cuda.synchronize()
@@ -160,13 +186,12 @@ def benchmark():
         weft_mem = None
         try:
             with torch.no_grad():
-                for _ in range(5):
+                for _ in range(warmup):
                     _ = weft_layer(x)
                 torch.cuda.synchronize()
 
                 torch.cuda.reset_peak_memory_stats()
                 t0 = time.perf_counter()
-                iters = 20
                 for _ in range(iters):
                     _ = weft_layer(x)
                 torch.cuda.synchronize()
@@ -186,6 +211,57 @@ def benchmark():
 
         print(f"{seq_len:>10} | {s_time_str:>10} | {s_mem_str:>10} | {st_time_str:>12} | {st_mem_str:>12} | {w_time_str:>10} | {w_mem_str:>10}")
 
+        rows.append({
+            "seq_len": seq_len,
+            "sdpa_ms": round(sdpa_time, 4) if sdpa_time != -1 else None,
+            "sdpa_peak_mb": round(sdpa_mem, 2) if sdpa_mem != -1 else None,
+            "struct_ms": round(struct_time, 4) if struct_time != -1 else None,
+            "struct_peak_mb": round(struct_mem, 2) if struct_mem != -1 else None,
+            "weft_ms": round(weft_time, 4) if weft_time != -1 else None,
+            "weft_peak_mb": round(weft_mem, 2) if weft_mem != -1 else None,
+        })
+
+    if output_path:
+        commit, dirty = _git_info()
+        payload = {
+            "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "git_commit": commit,
+            "git_dirty": dirty,
+            "device": device_name,
+            "torch_version": torch.__version__,
+            "cuda_version": torch.version.cuda,
+            "seed": seed,
+            "config": {
+                "d_model": d_model,
+                "n_heads": n_heads,
+                "batch_size": batch_size,
+                "dtype": str(dtype),
+                "window_size": 256,
+                "struct_rank": 32,
+                "weft_num_state_heads": 4,
+                "weft_state_rank": 16,
+                "warmup": warmup,
+                "iters": iters,
+            },
+            "results": rows,
+        }
+        out_dir = os.path.dirname(output_path)
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+            f.write("\n")
+        print(f"Wrote results to {output_path}")
+
 
 if __name__ == "__main__":
-    benchmark()
+    parser = argparse.ArgumentParser(description="Benchmark SDPA, StructuredAttention, and WeftAttention.")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42)")
+    parser.add_argument(
+        "--output",
+        type=str,
+        default="benchmarks/results/attention_benchmark.json",
+        help="Path to write JSON results (pass empty string to skip writing)",
+    )
+    args = parser.parse_args()
+    benchmark(seed=args.seed, output_path=args.output)

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In deep foundation models, feed-forward network (FFN) layers account for over $65\%$ of parameter count and inference memory bandwidth. While sub-bit quantization compresses weight matrices to $1.58$ bits, loading activation vectors into vector execution registers still consumes substantial bus energy. In this paper, we develop the theory of **Asymmetric Tropical Toric Degenerations of Grassmannians** for dynamic sub-bit activation channel sparsification. By degenerating the Grassmannian variety $\text{Gr}(k, n)$ into a union of toric varieties associated with regular matroid subdivisions and Gelfand-Serganova strata, the tropical Plücker relations provide an in-register linear programming filter. We prove that the tropical Plücker valuation predicts negligible activation coordinates prior to full GEMV projection with zero false negative prunings on salient tokens. We implement an AVX-512 SIMD kernel that computes tropical matroidal support masks across 512-bit vector registers, sparsifying up to $50\%$ of dense activation channels dynamically. Verified formally in pure Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders, our kernel accelerates edge FFN layer evaluation by $1.74\times$ while strictly preserving 100% downstream task perplexity.

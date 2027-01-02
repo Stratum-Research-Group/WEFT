@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-branch speculative draft trees generate complex verification geometries across target LLM logits. We formulate **Tropical Hyperplane Arrangements for Non-Linear Speculative Tree Verification**, modeling acceptance boundaries as tropical hyperplane arrangements in the min-plus semiring. We prove that the total number of connected acceptance chambers is strictly bounded by the product of tree branches and draft depth plus boundary divisors, ensuring linear-time parallel verification on vector hardware. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

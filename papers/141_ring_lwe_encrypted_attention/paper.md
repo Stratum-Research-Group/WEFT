@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Privacy-preserving client-edge inference requires executing foundation model attention over encrypted user prompts without revealing raw activations or embedding geometries. Homomorphic encryption based on the Ring Learning With Errors (Ring-LWE) problem offers mathematical confidentiality, but polynomial multiplication in cyclotomic quotient rings $\mathcal{R}_q = \mathbb{Z}_q[X] / (X^N + 1)$ introduces prohibitive latency and memory expansion. In this paper, we introduce **Asymmetric Ring-LWE Lattice Cryptographic Inference**, co-designing 2-bit sub-bit attention with in-register Number Theoretic Transform (NTT) ring multiplication. By mapping key and query vectors into negacyclic polynomial rings with prime modulus $q \equiv 1 \pmod{2N}$, we formally prove in pure Lean 4 that polynomial multiplication bounded by canonical norm $\|\mathbf{a} \cdot \mathbf{b}\| \le N \|\mathbf{a}\|_\infty \|\mathbf{b}\|_\infty$ limits ciphertext noise growth to strictly sub-critical levels across 32,768 tokens. We implement an AVX-512 SIMD NTT kernel with in-register Montgomery and Barrett modular reductions that evaluates encrypted attention dot products in under $4.2\text{ ms}$. Benchmark results demonstrate zero-plaintext leakage with a $3.72\times$ speedup over standard SEAL/HElib homomorphic libraries.

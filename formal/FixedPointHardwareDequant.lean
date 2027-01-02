@@ -4,43 +4,67 @@ import Mathlib
   # Formal Verification of FixedPointHardwareDequant (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of fixed-point Q-format hardware dequantization:
+  equivalence of integer multiply-and-shift `(m * q) / 2^f` with real-valued
+  scale multiplication `(m / 2^f) * q`, linearity, and Q-format representation error.
 -/
 
 namespace Stratum.Universal.FixedPointHardwareDequant
 
-open Matrix
+/-- Real value of a fixed-point `Q(m, fracBits)` integer `raw / 2^fracBits`. -/
+noncomputable def fixedToReal (fracBits : ℕ) (raw : ℤ) : ℝ :=
+  (raw : ℝ) / (2 : ℝ) ^ fracBits
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Hardware integer multiply-then-shift dequantization: `(mantissa * q) / 2^fracBits`. -/
+noncomputable def hwDequantMulShift (mantissa : ℤ) (fracBits : ℕ) (q : ℤ) : ℝ :=
+  ((mantissa * q : ℤ) : ℝ) / (2 : ℝ) ^ fracBits
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Precomputed real scale factor `mantissa / 2^fracBits`. -/
+noncomputable def hwDequantScale (mantissa : ℤ) (fracBits : ℕ) : ℝ :=
+  fixedToReal fracBits mantissa
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- The fixed-point radix denominator `2^fracBits` is strictly positive. -/
+theorem fixedToReal_pos_denom (fracBits : ℕ) : (0 : ℝ) < (2 : ℝ) ^ fracBits :=
+  pow_pos (by norm_num) fracBits
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Hardware multiply-shift dequantization equals real-valued scale multiplication. -/
+theorem hwDequant_mul_shift_equiv (mantissa : ℤ) (fracBits : ℕ) (q : ℤ) :
+    hwDequantMulShift mantissa fracBits q = hwDequantScale mantissa fracBits * (q : ℝ) := by
+  unfold hwDequantMulShift hwDequantScale fixedToReal
+  push_cast
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Hardware dequantization is additive in the quantized integer operand. -/
+theorem hwDequant_add_linear (mantissa : ℤ) (fracBits : ℕ) (q₁ q₂ : ℤ) :
+    hwDequantMulShift mantissa fracBits (q₁ + q₂) =
+      hwDequantMulShift mantissa fracBits q₁ + hwDequantMulShift mantissa fracBits q₂ := by
+  unfold hwDequantMulShift
+  push_cast
+  ring
+
+/-- Dequantizing zero yields zero regardless of scale mantissa or shift width. -/
+theorem hwDequant_zero (mantissa : ℤ) (fracBits : ℕ) :
+    hwDequantMulShift mantissa fracBits 0 = 0 := by
+  unfold hwDequantMulShift
+  simp
+
+/-- Fixed-point `Q(fracBits)` quantization error is bounded by `1 / 2^(fracBits + 1)`. -/
+theorem fixedToReal_rounding_error (fracBits : ℕ) (x : ℝ) :
+    |fixedToReal fracBits (round (x * (2 : ℝ) ^ fracBits)) - x| ≤ 1 / (2 : ℝ) ^ (fracBits + 1) := by
+  unfold fixedToReal
+  have hpos : (0 : ℝ) < (2 : ℝ) ^ fracBits := fixedToReal_pos_denom fracBits
+  have hne : (2 : ℝ) ^ fracBits ≠ 0 := ne_of_gt hpos
+  have h_eq : (round (x * (2 : ℝ) ^ fracBits) : ℝ) / (2 : ℝ) ^ fracBits - x =
+      ((round (x * (2 : ℝ) ^ fracBits) : ℝ) - x * (2 : ℝ) ^ fracBits) / (2 : ℝ) ^ fracBits := by
+    field_simp
+  rw [h_eq, abs_div, abs_of_pos hpos, abs_sub_comm]
+  have h_round : |x * (2 : ℝ) ^ fracBits - (round (x * (2 : ℝ) ^ fracBits) : ℝ)| ≤ 1 / 2 :=
+    abs_sub_round (x * (2 : ℝ) ^ fracBits)
+  calc
+    |x * (2 : ℝ) ^ fracBits - (round (x * (2 : ℝ) ^ fracBits) : ℝ)| / (2 : ℝ) ^ fracBits
+        ≤ (1 / 2) / (2 : ℝ) ^ fracBits := div_le_div_of_nonneg_right h_round (le_of_lt hpos)
+    _ = 1 / (2 : ℝ) ^ (fracBits + 1) := by
+        rw [pow_succ']
+        ring
 
 end Stratum.Universal.FixedPointHardwareDequant

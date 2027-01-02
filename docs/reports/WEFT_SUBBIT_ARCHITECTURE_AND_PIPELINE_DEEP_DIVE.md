@@ -1,5 +1,10 @@
 # WEFT Sub-Bit Architecture, Streaming Deconstruction & Fleet Pipeline: Comprehensive Deep Dive
 
+> **Provenance note (added 2026-12-22).** Performance and compression figures in this document
+> (including `100x–600x` compression, `1.08–1.58` BPW, `< 1.2 GB` DRAM, `< 45 ns` IPC, and `0.03` PPL)
+> are **unverified prose/design claims** written during document generation — not measured by any
+> reproducible run from the 2026-11-27/28 session.
+
 **Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0**
 
 ---

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse Mixture-of-Experts (MoE) foundation models (e.g. Mixtral-8x7B) achieve high parameter capacity by routing individual tokens to a sparse subset of $E$ specialized expert networks. However, standard top-$k$ gating routers frequently suffer from catastrophic expert collapse, where a small subset of experts receives all token traffic while others remain starved and idle. Current remedies rely on auxiliary load-balancing loss penalties during training, which degrade model reasoning capacity and cannot adapt to dynamic edge workloads. In this paper, we develop the theory of **Asymmetric Tropical Moduli of Weighted Stable Hypergraphs** for gradient-free MoE load balancing. By representing expert token allocation as a metric dual hypergraph $\mathcal{H}_w$ with edge weights corresponding to token affinity scores, the moduli space $\mathcal{M}_{\mathcal{H}}^{\text{trop}}$ forms a polyhedral cone complex governed by min-plus tropical capacity inequalities. We prove that the tropical projection retracts over-saturated expert routing assignments onto adjacent boundary cells, guaranteeing strictly balanced expert utilization with zero auxiliary loss and zero routing entropy degradation. We implement this framework as an AVX-512 SIMD routing kernel that evaluates balanced expert assignments across 8 or 16 experts in under $0.5$ microseconds. Verified formally in pure Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders, our kernel eliminates expert starvation and boosts MoE edge generation throughput by $1.48\times$.

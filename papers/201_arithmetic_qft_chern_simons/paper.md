@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-head attention mechanisms suffer from internal gauge drift where non-commuting rotations between query, key, and value matrices degrade sub-bit representation sparsity. We introduce **Arithmetic Chern-Simons Attention (ACSA)**, formalizing multi-head attention gauge fields through Minhyong Kim's **arithmetic quantum field theory** (AQFT) on arithmetic 3-manifolds $\operatorname{Spec} \mathcal{O}_K$. By treating primes $\mathfrak{p} \subset \mathcal{O}_K$ as knots embedded in an arithmetic 3-manifold, ACSA associates inter-head attention connections with non-abelian gauge connections $A \in H^1(\operatorname{Spec} \mathcal{O}_K, G)$. We evaluate the **arithmetic Chern-Simons functional**:

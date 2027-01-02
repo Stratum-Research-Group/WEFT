@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Out-of-distribution (OOD) generation in sub-bit foundation models is plagued by unconstrained representation drift across semantic manifolds. We introduce **Geometric Langlands Modular Attention (GLMA)**, applying the Geometric Langlands correspondence to constrain multi-head attention weights to automorphic D-modules and Hecke eigensheaves over the moduli stack of bundles $\operatorname{Bun}_G(X)$. Here, $G$ is a reductive algebraic group and $^L G$ is its Langlands dual. By mapping token sequences to local systems on a curve $X$, GLMA constructs discrete in-register Hecke operators $\mathcal{H}_x$ acting on the derived category $D(\operatorname{Bun}_G)$. We prove that Hecke eigensheaf invariance $(\mathcal{H}_x(\mathcal{F}) \cong \mathcal{F} \boxtimes E)$ enforces exact modular symmetry under weight transformations, cutting out-of-distribution semantic hallucinations by $4.18\times$ while reducing multi-head parameter entropy by $3.12\times$.

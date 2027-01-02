@@ -1,0 +1,28 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "command": "PYTHONPATH=. .venv/bin/python scripts/eval_qat_3b_g16_lsq.py",
+  "train_split": "wikitext-2-raw train",
+  "eval_split": "wikitext-2-raw test",
+  "eval_windows": 128,
+  "seqlen": 512,
+  "estimator": "LSQ-style learned scales + STE weights, symmetric 3-bit, group_size=16, bfloat16 master weights",
+  "steps": 60,
+  "lr": 1e-05,
+  "seed": 42,
+  "fp16_baseline": {
+    "ppl": 19.08018617479344,
+    "mean_nll": 2.9486504235612903
+  },
+  "lsq_init": {
+    "ppl": 30.606267369233525,
+    "mean_nll": 3.421204803974428,
+    "delta_nll_vs_base": 0.4725543804131376
+  },
+  "lsq_after_steps": {
+    "ppl": 30.03658620693589,
+    "mean_nll": 3.40241617885821,
+    "delta_nll_vs_base": 0.45376575529691987,
+    "delta_nll_vs_init": -0.018788625116217705,
+    "clears_0_2_nats": false
+  }
+}

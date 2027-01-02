@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard multi-head attention pipelines require projecting high-dimensional activation tensors $X \in \mathbb{R}^{B \times S \times D}$ into intermediate Query ($Q$), Key ($K$), and Value ($V$) representations in DRAM before executing the attention reduction phase. In sub-bit foundation architectures, materializing full-precision or uncompressed floating-point activations between projection and attention creates an unnecessary memory traffic bottleneck. In this paper, we introduce a fused sub-bit ternary Flash-Attention kernel natively accelerated for AMD Zen 4 (AVX-512 VPOPCNTDQ) and modern vector microarchitectures (`subbit_ternary_flash_attention_avx512`). Our kernel projects inputs directly into $Q, K, V$ via 1.58-bit ternary bitboards (packed non-zero and sign masks) within L1/L2 cache and immediately performs online softmax Flash-Attention reduction, eliminating intermediate tensor allocations in DRAM. Furthermore, we certify the dual-bitboard inner product bounds and in-register causal index containment in Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders. Empirical benchmarks demonstrate up to $2.8\times$ lower end-to-end latency compared to unfused projection and attention pipelines.

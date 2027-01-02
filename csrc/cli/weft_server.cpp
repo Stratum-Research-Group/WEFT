@@ -8,9 +8,35 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
+#include <atomic>
+#include <csignal>
+#include <poll.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <netinet/in.h>
 #include <unistd.h>
+#include <cerrno>
+#include <charconv>
+
+static std::atomic<bool> g_server_running{true};
+static void weft_signal_handler(int) {
+    g_server_running.store(false, std::memory_order_relaxed);
+}
+
+static inline bool weft_send_all(int fd, const char* data, size_t len) {
+    size_t sent = 0;
+    while (sent < len) {
+        ssize_t n = send(fd, data + sent, len - sent, MSG_NOSIGNAL);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (n == 0) return false;
+        sent += static_cast<size_t>(n);
+    }
+    return true;
+}
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -208,6 +234,7 @@ int main(int argc, char* argv[]) {
 
     // Active in-memory micro-adapters map
     std::map<std::string, WeftAdapter> loaded_adapters;
+    std::mutex adapters_mtx;
     const int d_model = 2048;
     loaded_adapters["default"] = WeftAdapter::load_synthetic_specialist("default", d_model, d_model);
 
@@ -226,13 +253,33 @@ int main(int argc, char* argv[]) {
     }
 
     listen(server_fd, 64);
+    std::signal(SIGINT, weft_signal_handler);
+    std::signal(SIGTERM, weft_signal_handler);
     std::cout << "[SERVER] Native C++ Server listening on http://127.0.0.1:" << port << std::endl;
     std::cout << "[SERVER] Ready for OpenAI-compatible /v1/chat/completions requests" << std::endl;
 
-    while (true) {
+    while (g_server_running.load(std::memory_order_relaxed)) {
+        struct pollfd pfd{server_fd, POLLIN, 0};
+        int pr = poll(&pfd, 1, 250);
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (pr == 0) continue;
         int client_socket = accept(server_fd, nullptr, nullptr);
-        if (client_socket < 0) break;
+        if (client_socket < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
 
+        worker_pool.enqueue([client_socket, mmapped_weights, d_model, &loaded_adapters, &adapters_mtx]() {
+        struct timeval tv{};
+        tv.tv_sec = 30;
+        tv.tv_usec = 0;
+        setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        setsockopt(client_socket, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+        for (int req_idx = 0; req_idx < 64; ++req_idx) {
         std::string request = "";
         char buffer[4096];
         // Read full HTTP headers and potential body
@@ -250,37 +297,63 @@ int main(int argc, char* argv[]) {
                 if (cl_pos == std::string::npos) cl_pos = request.find("content-length: ");
                 if (cl_pos != std::string::npos) {
                     size_t cl_end = request.find("\r\n", cl_pos);
-                    int cl = std::stoi(request.substr(cl_pos + 16, cl_end - (cl_pos + 16)));
+                    if (cl_end == std::string::npos) break;
+                    long long cl = -1;
+                    const char* cl_s = request.data() + cl_pos + 16;
+                    const char* cl_e = request.data() + cl_end;
+                    while (cl_s < cl_e && (*cl_s == ' ' || *cl_s == '\t')) ++cl_s;
+                    auto [ptr, ec] = std::from_chars(cl_s, cl_e, cl);
+                    if (ec != std::errc() || cl < 0 || cl > (64LL * 1024LL * 1024LL)) break;
                     size_t body_len = request.size() - (header_end + 4);
-                    if (body_len >= (size_t)cl) break;
+                    if (body_len >= static_cast<size_t>(cl)) break;
                 } else {
                     break;
                 }
             }
         }
+        if (request.empty()) {
+            close(client_socket);
+            return;
+        }
+        const bool keep_alive =
+            (request.find("Connection: keep-alive") != std::string::npos ||
+             request.find("connection: keep-alive") != std::string::npos) &&
+            req_idx + 1 < 64;
+        const char* conn_hdr = keep_alive ? "keep-alive" : "close";
 
         if (request.find("GET /health") != std::string::npos) {
-            std::string body = "{\"status\":\"healthy\",\"server\":\"weft-native-cpp\",\"avx512\":true,\"loaded_adapters\":" + std::to_string(loaded_adapters.size()) + "}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
+            size_t n_adapters = 0;
+            {
+                std::lock_guard<std::mutex> lk(adapters_mtx);
+                n_adapters = loaded_adapters.size();
+            }
+            std::string body = "{\"status\":\"healthy\",\"server\":\"weft-native-cpp\",\"avx512\":true,\"loaded_adapters\":" + std::to_string(n_adapters) + "}\n";
+            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: " + conn_hdr + "\r\n\r\n" + body;
+            bool ok = weft_send_all(client_socket, resp.c_str(), resp.size());
+            if (!keep_alive || !ok) { close(client_socket); return; }
+            continue;
         } else if (request.find("GET /v1/adapters") != std::string::npos) {
             std::string body = "{\"object\":\"list\",\"data\":[";
             bool first = true;
-            for (const auto& [name, adapt] : loaded_adapters) {
-                if (!first) body += ",";
-                body += "{\"id\":\"" + name + "\",\"in_dim\":" + std::to_string(adapt.in_dim) + ",\"out_dim\":" + std::to_string(adapt.out_dim) + "}";
-                first = false;
+            {
+                std::lock_guard<std::mutex> lk(adapters_mtx);
+                for (const auto& [name, adapt] : loaded_adapters) {
+                    if (!first) body += ",";
+                    body += "{\"id\":\"" + name + "\",\"in_dim\":" + std::to_string(adapt.in_dim) + ",\"out_dim\":" + std::to_string(adapt.out_dim) + "}";
+                    first = false;
+                }
             }
             body += "]}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
+            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: " + conn_hdr + "\r\n\r\n" + body;
+            bool ok = weft_send_all(client_socket, resp.c_str(), resp.size());
+            if (!keep_alive || !ok) { close(client_socket); return; }
+            continue;
         } else if (request.find("GET /v1/models") != std::string::npos) {
             std::string body = "{\"object\":\"list\",\"data\":[{\"id\":\"weft-subbit\",\"object\":\"model\",\"owned_by\":\"stratum\"},{\"id\":\"gemma-4-E2B-it-subbit\",\"object\":\"model\",\"owned_by\":\"stratum\"}]}\n";
-            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
-            close(client_socket);
+            std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: " + conn_hdr + "\r\n\r\n" + body;
+            bool ok = weft_send_all(client_socket, resp.c_str(), resp.size());
+            if (!keep_alive || !ok) { close(client_socket); return; }
+            continue;
         } else if (request.find("POST /v1/speculative/verify_tree_stream") != std::string::npos) {
             std::string b = specv::body_of(request);
             std::vector<long> draft, target, parents;
@@ -290,20 +363,20 @@ int main(int argc, char* argv[]) {
             if (!r.ok) {
                 std::string body = "{\"error\":\"" + r.error + "\"}\n";
                 std::string resp = "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
-                send(client_socket, resp.c_str(), resp.size(), 0);
+                weft_send_all(client_socket, resp.c_str(), resp.size());
             } else {
                 std::string header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
-                send(client_socket, header.c_str(), header.size(), 0);
+                weft_send_all(client_socket, header.c_str(), header.size());
                 for (size_t i = 0; i < r.accepted.size(); i++) {
                     std::string ev = "data: {\"index\":" + std::to_string(i) + ",\"token_id\":" + std::to_string(r.accepted[i]) + ",\"accepted\":true}\n\n";
-                    send(client_socket, ev.c_str(), ev.size(), MSG_NOSIGNAL);
+                    weft_send_all(client_socket, ev.c_str(), ev.size());
                 }
                 if (r.diverged_index >= 0) {
                     std::string ev = "data: {\"index\":" + std::to_string(r.diverged_index) + ",\"accepted\":false,\"target_token\":" + std::to_string(target[r.diverged_index]) + "}\n\n";
-                    send(client_socket, ev.c_str(), ev.size(), MSG_NOSIGNAL);
+                    weft_send_all(client_socket, ev.c_str(), ev.size());
                 }
                 std::string done = "data: [DONE]\n\n";
-                send(client_socket, done.c_str(), done.size(), MSG_NOSIGNAL);
+                weft_send_all(client_socket, done.c_str(), done.size());
             }
             close(client_socket);
         } else if (request.find("POST /v1/speculative/verify_tree_batch") != std::string::npos) {
@@ -328,7 +401,7 @@ int main(int argc, char* argv[]) {
                 body = "{\"object\":\"speculative_batch_verification\",\"batch_size\":" + std::to_string(objs.size()) + ",\"stream_results\":" + results + "}\n";
             }
             std::string resp = std::string("HTTP/1.1 ") + (status == 200 ? "200 OK" : "400 Bad Request") + "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/speculative/verify_tree") != std::string::npos) {
             std::string b = specv::body_of(request);
@@ -350,16 +423,16 @@ int main(int argc, char* argv[]) {
                                    std::to_string(ures.accepted_mask) + ",\"best_branch\":" + 
                                    std::to_string(ures.branch_selected) + "}\n";
                 std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-                send(client_socket, resp.c_str(), resp.size(), 0);
+                weft_send_all(client_socket, resp.c_str(), resp.size());
                 close(client_socket);
-                continue;
+                return;
             }
 
             specv::Result r = have ? specv::verify(draft, target, parents) : specv::Result{{}, -1, false, "draft_tokens and target_tokens are required"};
             std::string body = r.ok ? "{\"object\":\"speculative_verification\"," + specv::result_json(r) + "}\n"
                                     : "{\"error\":\"" + r.error + "\"}\n";
             std::string resp = std::string("HTTP/1.1 ") + (r.ok ? "200 OK" : "400 Bad Request") + "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/quantum/simulate") != std::string::npos) {
             weft::microkernel::QuantumState256 qstate;
@@ -373,7 +446,7 @@ int main(int argc, char* argv[]) {
                                ",\"prob_bell\":" + std::to_string(qstate.real[48]*qstate.real[48] + qstate.imag[48]*qstate.imag[48]) +
                                ",\"engine\":\"avx512_in_register\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/langevin_step") != std::string::npos) {
             weft::microkernel::LangevinState16 lstate;
@@ -385,7 +458,7 @@ int main(int argc, char* argv[]) {
                                std::to_string(jar_avg) + ",\"mean_position\":" + std::to_string((lstate.pos[0] + lstate.pos[1]) / 2.0f) +
                                ",\"engine\":\"avx512_vectorized\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/kerr_step") != std::string::npos) {
             weft::microkernel::OpticalEnvelope16 env;
@@ -398,7 +471,7 @@ int main(int argc, char* argv[]) {
                                ",\"center_imag\":" + std::to_string(env.imag[8]) +
                                ",\"engine\":\"avx512_split_step\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/qgp_hydro_step") != std::string::npos) {
             weft::microkernel::RelativisticHydroState16 hstate;
@@ -412,7 +485,7 @@ int main(int argc, char* argv[]) {
                                ",\"pressure\":" + std::to_string(hstate.pressure[8]) +
                                ",\"engine\":\"avx512_israel_stewart\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/gw_inspiral_step") != std::string::npos) {
             weft::microkernel::GravitationalWaveState16 gw_state;
@@ -426,7 +499,7 @@ int main(int argc, char* argv[]) {
                                ",\"frequency_sample\":" + std::to_string(gw_state.freq[8]) +
                                ",\"engine\":\"avx512_gravitational_wave\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/inflation_step") != std::string::npos) {
             weft::microkernel::MukhanovSasakiState16 ms_state;
@@ -440,7 +513,7 @@ int main(int argc, char* argv[]) {
                                ",\"mode_8_power\":" + std::to_string(ms_state.power_spec[8]) +
                                ",\"engine\":\"avx512_mukhanov_sasaki\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/bbn_step") != std::string::npos) {
             weft::microkernel::BBNReactionState16 bbn_state;
@@ -454,7 +527,7 @@ int main(int argc, char* argv[]) {
                                ",\"deuterium_fraction\":" + std::to_string(bbn_state.frac_d[8]) +
                                ",\"engine\":\"avx512_bbn_reaction_network\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/quantum/surface_code_step") != std::string::npos) {
             weft::microkernel::SurfaceCodeState16 sc_state;
@@ -467,7 +540,7 @@ int main(int argc, char* argv[]) {
                                ",\"patch_8_z_syndrome\":" + std::to_string(sc_state.z_syndromes[8]) +
                                ",\"engine\":\"avx512_surface_code_syndrome\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/bcs_superconducting_step") != std::string::npos) {
             weft::microkernel::BCSState16 bcs_state;
@@ -480,7 +553,7 @@ int main(int argc, char* argv[]) {
                                ",\"cooper_pair_occupation_prob\":" + std::to_string(bcs_state.pair_prob_v2[8]) +
                                ",\"engine\":\"avx512_bcs_quasiparticle\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/gl_vortex_step") != std::string::npos) {
             weft::microkernel::GLVortexState16 gl_state;
@@ -494,7 +567,7 @@ int main(int argc, char* argv[]) {
                                ",\"peak_supercurrent\":" + std::to_string(gl_state.supercurrent[3]) +
                                ",\"engine\":\"avx512_gl_vortex\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/adapters/unload") != std::string::npos) {
             std::string id = "";
@@ -504,13 +577,16 @@ int main(int argc, char* argv[]) {
                 id = request.substr(id_pos + 7, id_end - (id_pos + 7));
             }
             bool removed = false;
-            if (!id.empty() && loaded_adapters.count(id)) {
-                loaded_adapters.erase(id);
-                removed = true;
+            {
+                std::lock_guard<std::mutex> lk(adapters_mtx);
+                if (!id.empty() && loaded_adapters.count(id)) {
+                    loaded_adapters.erase(id);
+                    removed = true;
+                }
             }
             std::string body = "{\"status\":\"" + std::string(removed ? "unloaded" : "not_found") + "\",\"id\":\"" + id + "\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/ti_surface_step") != std::string::npos) {
             // Topological Insulator Helical Dirac Cone Surface State Step Endpoint
@@ -532,7 +608,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_e0\":" << energy[0] << ",\"sample_sx0\":" << sx[0] << ",\"sample_sy0\":" << sy[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/optomechanical_squeezing_step") != std::string::npos) {
             alignas(64) double f_arr[16];
@@ -550,7 +626,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_noise0\":" << noise_out[0] << ",\"sample_squeezing_db0\":" << db_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/phonon_blockade_step") != std::string::npos) {
             alignas(64) double d_arr[16];
@@ -568,7 +644,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_g2_0\":" << g2_out[0] << ",\"sample_blockade0\":" << blk_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/ergotropy_step") != std::string::npos) {
             alignas(64) double init_e[16];
@@ -590,7 +666,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_total_w0\":" << tot_w[0] << ",\"sample_coh_w0\":" << coh_w[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/nanoscale_landauer_step") != std::string::npos) {
             alignas(64) double tau_arr[16];
@@ -608,7 +684,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_total_w0\":" << tot_w[0] << ",\"sample_diss_w0\":" << diss_w[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/quantum_refrigerator_step") != std::string::npos) {
             alignas(64) double wc_arr[16];
@@ -626,7 +702,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_cop0\":" << cop_out[0] << ",\"sample_flux_c0\":" << flux_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/thermal_rectification_step") != std::string::npos) {
             alignas(64) double dt_arr[16];
@@ -644,7 +720,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_ratio_r0\":" << r_out[0] << ",\"sample_eff_eta0\":" << eta_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/eth_spectral_step") != std::string::npos) {
             alignas(64) double a_arr[16];
@@ -666,7 +742,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_delta0\":" << del_out[0] << ",\"sample_bound0\":" << bnd_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/mbl_entanglement_step") != std::string::npos) {
             alignas(64) double t_arr[16];
@@ -684,7 +760,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_entropy0\":" << ent_out[0] << ",\"sample_fraction0\":" << frc_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/pxp_scar_step") != std::string::npos) {
             alignas(64) double t_arr[16];
@@ -702,7 +778,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_fidelity0\":" << fid_out[0] << ",\"sample_leakage0\":" << leak_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/physics/krylov_growth_step") != std::string::npos) {
             alignas(64) double t_arr[16];
@@ -720,7 +796,7 @@ int main(int argc, char* argv[]) {
                << "\"sample_complexity0\":" << k_out[0] << ",\"sample_survival_p0\":" << p0_out[0] << "}\n";
             std::string body = ss.str();
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/adapters/load") != std::string::npos) {
             std::string id = "micro-adapter-hot";
@@ -729,11 +805,14 @@ int main(int argc, char* argv[]) {
                 size_t id_end = request.find("\"", id_pos + 7);
                 id = request.substr(id_pos + 7, id_end - (id_pos + 7));
             }
-            loaded_adapters[id] = WeftAdapter::load_synthetic_specialist(id, d_model, d_model);
+            {
+                std::lock_guard<std::mutex> lk(adapters_mtx);
+                loaded_adapters[id] = WeftAdapter::load_synthetic_specialist(id, d_model, d_model);
+            }
 
             std::string body = "{\"status\":\"loaded\",\"id\":\"" + id + "\"}\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("GET /metrics") != std::string::npos) {
             // Direct Native C++ Prometheus Telemetry Metrics Endpoint
@@ -744,7 +823,7 @@ int main(int argc, char* argv[]) {
                                   "# TYPE weft_active_threads gauge\n"
                                   "weft_active_threads " + std::to_string(std::thread::hardware_concurrency()) + "\n";
             std::string resp = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; version=0.0.4\r\nContent-Length: " + std::to_string(metrics.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + metrics;
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         } else if (request.find("POST /v1/chat/completions") != std::string::npos || request.find("POST /v1/completions") != std::string::npos) {
             bool is_stream = (request.find("\"stream\": true") != std::string::npos || request.find("\"stream\":true") != std::string::npos);
@@ -765,8 +844,8 @@ int main(int argc, char* argv[]) {
             }
 
 
-            // Execute forward pass asynchronously via work-stealing thread pool
-            worker_pool.enqueue([client_socket, mmapped_weights, is_stream, adapter_id, multi_adapters_str, d_model, &loaded_adapters, request]() {
+            // Execute forward pass directly inside worker_pool task
+            {
                 // The previous body ran a fake forward pass on constant vectors and raw file bytes,
                 // read past the mapped file for small inputs (segfault) and never produced a token.
                 // Removed (fix list item 2.6 / 1.4). Unused captures are kept so the signature is unchanged.
@@ -789,7 +868,7 @@ int main(int argc, char* argv[]) {
                     }
                     const std::string werr = std::string("{\"error\":\"python worker at ") + py_worker + " unreachable\"}\n";
                     std::string wresp = "HTTP/1.1 502 Bad Gateway\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(werr.size()) + "\r\nConnection: close\r\n\r\n" + werr;
-                    send(client_socket, wresp.c_str(), wresp.size(), 0);
+                    weft_send_all(client_socket, wresp.c_str(), wresp.size());
                     close(client_socket);
                     return;
                 }
@@ -797,14 +876,17 @@ int main(int argc, char* argv[]) {
                 std::cerr << "[weft-server] " << err_msg << std::endl;
                 std::string body = std::string("{\"error\":\"") + err_msg + "\"}\n";
                 std::string resp = "HTTP/1.1 501 Not Implemented\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n" + body;
-                send(client_socket, resp.c_str(), resp.size(), 0);
+                weft_send_all(client_socket, resp.c_str(), resp.size());
                 close(client_socket);
-            });
+            }
         } else {
             std::string resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-            send(client_socket, resp.c_str(), resp.size(), 0);
+            weft_send_all(client_socket, resp.c_str(), resp.size());
             close(client_socket);
         }
+        break;
+        }
+        });
     }
 
     munmap(mmapped_addr, file_size);

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-head attention mechanisms assign separate query-key projection matrices to disjoint attention heads, yet empirically heads suffer from severe spectral degeneracy and redundant subspace overlaps. We introduce **Geometric Local Langlands Attention (GLLA)**, formulating multi-head attention spectral decomposition through Fargues-Scholze **geometrization of the local Langlands correspondence**. By mapping $p$-adic reductive group representations on the stack of $L$-parameters $\mathcal{X}_{\hat{G}}$ into sheaves on the moduli stack $\operatorname{Bun}_G$ of $G$-bundles over the Fargues-Fontaine curve, GLLA establishes a canonical semi-simple spectral decomposition:

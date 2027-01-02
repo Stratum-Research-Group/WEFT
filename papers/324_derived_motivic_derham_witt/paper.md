@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Optimization of discrete sub-bit weights requires analyzing crystalline cohomology and crystalline gradient flows over non-archimedean bases. We formulate **Derived Motivic de Rham-Witt Complexes for Quantized Gradient Fields**. By evaluating the derived de Rham-Witt complex $R\Omega_{X/W}^\bullet$ on parameter schemes equipped with Frobenius $F$ and Verschiebung $V$ operators, the crystalline gradient flow preserves the Slope Spectral Sequence. We prove that the $p$-adic valuation of operator update errors is strictly lower-bounded by the Newton polygon of the crystalline gradient, preventing gradient explosion and numerical tearing under extreme low-rank truncation. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

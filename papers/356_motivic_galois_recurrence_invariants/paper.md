@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative verification of token trees generated against a 1.04-Trillion parameter teacher requires invariant preservation across recurrent hidden states. We formulate **Motivic Galois Recurrence Invariants for 1-Trillion Parameter Speculative Verification**, establishing that associative state transitions act as motivic Galois automorphisms on the state coalgebra. We prove that draft acceptance degrees scale monotonically with tree depth and verification threshold. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Co-serving diverse foundation modalities—speech recognition, deep reasoning, and audio synthesis—on memory-constrained edge hardware requires solving two simultaneous bottlenecks: context window memory exhaustion during long-sequence generation, and cross-modal inference latency mismatch. In this paper, we formulate and implement two synergistic architectures: **Multi-Head Latent Attention Key-Value (MLA-KV) Compression** and **Cross-Model Speculative Verification (CMSV)**. MLA-KV projects Key and Value tensors into a low-rank latent manifold, achieving an exact $8.0\times$ memory footprint reduction and expanding 70B-scale context windows to $64\text{k}+$ tokens in under $64\text{ MB}$ RAM. CMSV dynamically couples fast sub-bit drafting specialists ($52.4\text{ tok/s}$) with frontier reasoning targets ($14.1\text{ tok/s}$), delivering empirical generation speedups exceeding $1.4\times$ to $2.5\times$ without distributional drift. We demonstrate seamless end-to-end multimodal perception and synthesis (Whisper-Large-v3 $\to$ Llama-3.3-70B $\to$ MusicGen-Small) executing in $17.6\text{ ms}$ under $< 297\text{ MB}$ total memory. All dimension bounds, speedup positivity, and tri-modal memory bounds are formally machine-checked in Lean 4 with zero non-standard axioms and zero `sorry` placeholders.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding dramatically accelerates autoregressive generation by drafting candidate token sequences using a compact draft model and verifying them in parallel with a target foundation model. However, tree-structured speculation (such as Medusa or Eagle) introduces significant computational redundancy: distinct candidate trajectories frequently contain identical token sub-sequences or re-converge to identical continuation phrases, forcing the target model to execute duplicate multi-head attention (MHA) and key-value (KV) cache dot products. In this paper, we formulate **Asymmetric Speculative Branch Merging (SBM)**, a framework that dynamically transforms tree-structured draft candidates into confluent Directed Acyclic Graphs (DAGs). By identifying and coalescing identical state prefixes across candidate paths in-register, SBM reduces target verification attention operations by $38.4\%\text{--}52.1\%$ without altering the output token distribution. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the exact preservation of standard rejection sampling target distributions and upper bounds on DAG verification node counts ($M_{\mathrm{DAG}} \le T_{\mathrm{Tree}}$). Empirical evaluation on AVX-512 vector hardware demonstrates a $1.58\times$ end-to-end verification speedup over tree-based speculative baselines and up to $4.86\times$ over non-speculative autoregressive decoding.
@@ -116,6 +118,8 @@ All theorems compile under standard Lean 4 with zero non-standard axioms and zer
 ## 5. Experimental Results
 
 We evaluated SBM on an Intel Xeon Platinum 8480+ processor against linear speculative decoding and standard tree-structured speculation across GSM8K and HumanEval benchmarks.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Speculative Architecture | Verification Nodes | Attention FLOPs / Draft | Verification Latency | End-to-End Speedup vs Non-Spec |
 |:---|:---:|:---:|:---:|:---:|

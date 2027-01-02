@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving 70B+ parameter foundation models on consumer edge hardware with limited RAM (e.g. 16 GB to 32 GB unified memory) requires aggressive paging of frozen ternary weights between NVMe storage, system RAM, and CPU L3 cache. Conventional LRU/FIFO paging algorithms suffer from page thrashing and stall CPU execution. We formulate multi-tier hierarchical memory paging via **Tropical Toric Fiber Products**. Let $X \to Z$ and $Y \to Z$ be toric morphisms encoding storage tier capacities and transfer latencies. The tropical fiber product $X \times_Z^{\mathrm{trop}} Y$ computes the piecewise-linear polyhedral fan describing the optimal Pareto boundary of memory residency:

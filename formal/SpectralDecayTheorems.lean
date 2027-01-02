@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -59,5 +61,37 @@ theorem zero_tail_implies_full_energy (total : Nat) :
     retained_energy total 0 = total := by
   unfold retained_energy
   rfl
+
+-- Real-valued Mathlib spectral energy decomposition over singular values σ : ℕ → ℝ
+noncomputable def total_spectral_energy (σ : ℕ → ℝ) (k : ℕ) : ℝ :=
+  ∑ i ∈ Finset.range k, (σ i) ^ 2
+
+noncomputable def retained_spectral_energy (σ : ℕ → ℝ) (r : ℕ) : ℝ :=
+  ∑ i ∈ Finset.range r, (σ i) ^ 2
+
+noncomputable def tail_spectral_energy (σ : ℕ → ℝ) (r k : ℕ) : ℝ :=
+  ∑ i ∈ Finset.Ico r k, (σ i) ^ 2
+
+theorem spectral_energy_conserved_real (σ : ℕ → ℝ) (r k : ℕ) (h : r ≤ k) :
+    retained_spectral_energy σ r + tail_spectral_energy σ r k = total_spectral_energy σ k := by
+  unfold retained_spectral_energy tail_spectral_energy total_spectral_energy
+  exact Finset.sum_range_add_sum_Ico (fun i => (σ i) ^ 2) h
+
+theorem spectral_tail_monotonic_real (σ : ℕ → ℝ) (r1 r2 k : ℕ) (h12 : r1 ≤ r2) (h2k : r2 ≤ k) :
+    tail_spectral_energy σ r2 k ≤ tail_spectral_energy σ r1 k := by
+  unfold tail_spectral_energy
+  refine Finset.sum_le_sum_of_subset_of_nonneg ?_ (fun i _ _ => sq_nonneg (σ i))
+  exact Finset.Ico_subset_Ico h12 le_rfl
+
+theorem subbit_hypercube_tail_domination (w_err trunc_err quant_err : ℝ)
+    (h_tri : |w_err| ≤ |trunc_err| + |quant_err|) :
+    w_err ^ 2 ≤ 2 * (trunc_err ^ 2 + quant_err ^ 2) := by
+  have h_sq : w_err ^ 2 = |w_err| ^ 2 := (sq_abs w_err).symm
+  have h1 : |w_err| ^ 2 ≤ (|trunc_err| + |quant_err|) ^ 2 := by
+    nlinarith [abs_nonneg w_err, abs_nonneg trunc_err, abs_nonneg quant_err]
+  have h2 : (|trunc_err| + |quant_err|) ^ 2 ≤ 2 * (|trunc_err| ^ 2 + |quant_err| ^ 2) := by
+    nlinarith [sq_nonneg (|trunc_err| - |quant_err|)]
+  rw [sq_abs, sq_abs] at h2
+  linarith
 
 end Weft.SpectralDecay

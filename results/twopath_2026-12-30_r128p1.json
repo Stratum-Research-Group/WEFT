@@ -1,0 +1,44 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "protocol": "wikitext-2-raw test, '\\n\\n'-joined, non-overlapping windows",
+  "seqlen": 512,
+  "weft_config": {
+    "base_rank": 128,
+    "num_paths": 1,
+    "itq_iterations": 3,
+    "adaptive_rank": false,
+    "kept_fp16": [
+      "embed_tokens",
+      "lm_head",
+      "norms"
+    ]
+  },
+  "fp16": {
+    "windows": 128,
+    "predicted_tokens": 65408,
+    "mean_nll": 2.9486504235612903,
+    "ppl": 19.08018617479344,
+    "seconds": 3.159593343734741
+  },
+  "weft": {
+    "windows": 128,
+    "predicted_tokens": 65408,
+    "mean_nll": 11.532400015515591,
+    "ppl": 101966.54166016851,
+    "seconds": 2.805860996246338
+  },
+  "quantization": {
+    "linear_layers_replaced": 168,
+    "linear_params": 357826560,
+    "effective_bits_per_weight": 0.22225274725274724,
+    "relative_frobenius_error": 0.9144753863727906,
+    "quantize_seconds": 16.459182500839233
+  },
+  "ppl_delta": 101947.46147399372,
+  "ppl_ratio": 5344.1062223425815,
+  "env": {
+    "torch": "2.15.0+cu132",
+    "device": "NVIDIA GeForce RTX 5060 Ti",
+    "python": "3.12.14"
+  }
+}

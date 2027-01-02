@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Zero-copy virtual memory translation between host and accelerator requires compactifying paged linear tables. We establish **Tropical Toric Page Table Compactifications for Zero-Copy Paging**, proving monotonic non-negative bounded address translation across sub-bit virtual page ranges without page fault latency. Formally verified in Lean 4 with 0 axioms and 0 sorrys.

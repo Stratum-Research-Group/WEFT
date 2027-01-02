@@ -4,43 +4,54 @@ import Mathlib
   # Formal Verification of TropicalToricQuantGridInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of uniform toric quantization grids:
+  exact zero snapping, half-step reconstruction error bound `≤ step / 2`,
+  exact preservation of integer grid multiples `step * k`, and integer-shift
+  equivariance `snap(x + step * k) = snap(x) + step * k`.
 -/
 
 namespace Stratum.Universal.TropicalToricQuantGridInvariants
 
-open Matrix
+/-- Snap a real value `x` to the nearest point on a uniform grid of spacing `step`. -/
+noncomputable def snapToGrid (step x : ℝ) : ℝ :=
+  step * (round (x / step) : ℝ)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Zero always snaps to exact `0` on any uniform quantization grid. -/
+theorem snapToGrid_zero (step : ℝ) :
+    snapToGrid step 0 = 0 := by
+  unfold snapToGrid
+  simp
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Nearest-grid quantization error is at most `step / 2` whenever `step > 0`. -/
+theorem snapToGrid_error_le_half_step (step x : ℝ) (h_step : 0 < step) :
+    |snapToGrid step x - x| ≤ step / 2 := by
+  unfold snapToGrid
+  have h_ne : step ≠ 0 := ne_of_gt h_step
+  have h_eq : step * (round (x / step) : ℝ) - x =
+      step * ((round (x / step) : ℝ) - x / step) := by
+    field_simp [h_ne]
+  rw [h_eq, abs_mul, abs_of_pos h_step, abs_sub_comm]
+  have h_round : |x / step - (round (x / step) : ℝ)| ≤ 1 / 2 :=
+    abs_sub_round (x / step)
+  calc
+    step * |x / step - (round (x / step) : ℝ)|
+        ≤ step * (1 / 2) := mul_le_mul_of_nonneg_left h_round (le_of_lt h_step)
+    _ = step / 2 := by ring
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Exact grid points `step * k` are fixed points of `snapToGrid`. -/
+theorem snapToGrid_exact_multiple (step : ℝ) (h_step : 0 < step) (k : ℤ) :
+    snapToGrid step (step * (k : ℝ)) = step * (k : ℝ) := by
+  unfold snapToGrid
+  rw [mul_div_cancel_left₀ _ (ne_of_gt h_step), round_intCast]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Shifting by an integer multiple of `step` shifts the snapped grid point identically. -/
+theorem snapToGrid_add_int (step x : ℝ) (h_step : 0 < step) (k : ℤ) :
+    snapToGrid step (x + step * (k : ℝ)) = snapToGrid step x + step * (k : ℝ) := by
+  unfold snapToGrid
+  have h_div : (x + step * (k : ℝ)) / step = x / step + (k : ℝ) := by
+    rw [add_div, mul_div_cancel_left₀ _ (ne_of_gt h_step)]
+  rw [h_div, round_add_intCast]
+  push_cast
+  ring
 
 end Stratum.Universal.TropicalToricQuantGridInvariants

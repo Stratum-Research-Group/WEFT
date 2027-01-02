@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Specialized foundation models often exhibit high parameter counts and massive inference overheads across clinical medicine (MedGemma), agentic tool calling (FunctionGemma), regulatory genomics (AlphaGenome), and multi-task parameter synthesis (TIPS-v2). Slicing and distilling multiple billion-parameter foundation families into resource-constrained edge environments typically requires hundreds of gigabytes of host memory. In this paper, we introduce a memory-mapped, zero-RAM layer-slicing architecture that streams weight tensors directly from storage into student models via Singlet Uncrossed Linear Attention (SULA). By avoiding persistent host memory allocation ($≤ 350$\,MB peak RAM), our pipeline distills Google DeepMind's specialized collections into compact, swappable linear associative memory adapters ($4$--$8$\,MB each). Empirical results show that the distilled student networks achieve $<0.10$ reconstruction loss on SwiGLU manifolds while providing dynamic $O(1)$ memory inference.

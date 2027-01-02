@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse sub-bit models require compact index tracking to store non-zero weight coordinates and active attention tokens. Classical sparse index structures (CSR, CSC, coordinate lists) introduce pointer overheads and random memory lookups that stall SIMD execution pipelines. We introduce **Motivic BPS Bitboard Compaction (MBBC)**, modeling token sparsity distributions through **motivic Donaldson-Thomas (DT) invariants** and **BPS state counting** on Calabi-Yau 3-folds. Under the Kontsevich-Soibelman framework of motivic Hall algebras and wall-crossing formulas, the motivic DT partition function:

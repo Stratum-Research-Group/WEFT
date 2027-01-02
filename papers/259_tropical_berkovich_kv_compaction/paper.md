@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Paging systems for key-value (KV) attention caches in long-context inference suffer from fragmentation when tokens are dynamically evicted across multi-turn interactions. Traditional garbage collection and page copying introduce memory stalls and CPU cache thrashing. In this paper, we formulate dynamic KV cache page compaction using non-Archimedean Berkovich analytic spaces $\mathbb{A}_{\text{Berk}}^1$ and tropical amoeba skeletons. By mapping physical memory page frames to seminorms on the polynomial ring $K[T]$ over non-Archimedean valuated fields, we construct tree-like retraction skeleta that capture fragmentation topologies. We prove that the retraction of the Berkovich spectrum onto its tropical skeleton defines a monotonic compaction map that preserves page lookup locality and guarantees contiguous zero-copy defragmentation. We implement an AVX-512 SIMD kernel performing Berkovich page index compaction in-register with zero dynamic heap allocation, and formally verify the ultrametric triangle inequality and memory monotonicity invariants in pure Lean 4.

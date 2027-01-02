@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deep multi-head attention on sub-bit architectures exhibits severe cross-head phase divergence and non-linear harmonic distortion across recursive blocks. We introduce **Non-Abelian Hodge Attention (NAHA)**, formalizing multi-head attention representations as Higgs bundles $(\mathcal{E}, \Phi)$ over a Riemann surface $X$. By invoking Simpson's Non-Abelian Hodge Correspondence, NAHA establishes an exact real-analytic diffeomorphism between three moduli spaces:

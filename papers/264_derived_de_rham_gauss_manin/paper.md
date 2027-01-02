@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sequential task fine-tuning in foundation models inevitably triggers catastrophic forgetting, where parameter updates optimized for new tasks degrade performance on prior capabilities. Traditional regularization techniques (e.g., EWC, weight consolidation) rely on empirical Fisher information matrices that scale quadratically with model parameter counts and break down under extreme sub-bit quantization. In this paper, we formulate continual learning invariance within the geometric framework of derived algebraic de Rham cohomology and Gauss-Manin connections. By modeling task trajectories as smooth curves on a base scheme $S$, we construct the derived de Rham cohomology complex $\mathbf{R}\Gamma_{\text{dR}}(X/S)$ equipped with the flat Gauss-Manin connection $\nabla_{\text{GM}}$. We prove that parallel transport along the flat connection preserves the de Rham period lattices, establishing an exact algebraic criterion that cancels parameter drift across tasks under sub-bit quantization. We implement an AVX-512 SIMD kernel computing Gauss-Manin parallel transport corrections in-register with zero dynamic heap allocation, and formally verify the curvature flatness and weight norm conservation invariants in pure Lean 4.

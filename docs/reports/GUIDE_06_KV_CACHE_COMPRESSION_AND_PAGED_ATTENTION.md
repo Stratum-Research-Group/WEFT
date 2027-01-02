@@ -1,5 +1,10 @@
 # Deep Technical Guide 06: KV-Cache Compression, Quantization & Paged Attention
 
+> **Provenance note (added 2026-12-22).** Quantitative claims in this guide (including `4x` KV
+> compression, `10.0 GB` footprint, and `0.03` perplexity delta) are **unverified prose/design
+> claims** written during document generation — not measured by any reproducible run from the
+> 2026-11-27/28 session.
+
 **Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0**
 
 ---

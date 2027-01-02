@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-token tree speculative decoding generates complex branching draft candidate hypotheses that rapidly overwhelm edge memory buffers and verification compute units. In this paper, we present an asymmetric framework using Laurent Fargues and Jean-Marc Fontaine's fundamental curve of $p$-adic Hodge theory $X_{F, E}$ defined over algebraically closed perfectoid fields of characteristic $p$ to govern speculative memory bundles. By classifying speculative candidate branches as vector bundles $\mathcal{E}$ on $X_{F, E}$ and computing their Harder-Narasimhan (HN) slope polygons $\mu(\mathcal{E}) = \deg(\mathcal{E}) / \mathrm{rank}(\mathcal{E})$, branches with negative slope $\mu < 0$ correspond precisely to geometrically unstable hypotheses that fail downstream verification. Pruning these sub-bundles prior to target forward passes reduces speculative KV memory consumption by 61.8% and eliminates speculative verification thrashing. We formally verify slope polygon concavity, degree additivity, and HN uniqueness in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register speculative slope pruning engine operating at over 29.4 million hypothesis evaluations per second.

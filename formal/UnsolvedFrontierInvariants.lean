@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -55,5 +56,19 @@ theorem bsd_sha_distributive (c sha1 sha2 : Nat) :
 theorem hodge_filtration_nesting (dim_Fp delta : Nat) :
     dim_Fp ≤ dim_Fp + delta := by
   exact Nat.le_add_right dim_Fp delta
+
+/-- Continuous Frontier Filtration Monotonicity:
+    If f₁ ≤ f₂ and δ ≥ 0, then f₁ ≤ f₂ + δ. -/
+theorem continuous_frontier_filtration_mono (f₁ f₂ δ : ℝ)
+    (h12 : f₁ ≤ f₂) (hδ : 0 ≤ δ) :
+    f₁ ≤ f₂ + δ :=
+  by linarith
+
+/-- Razborov-Smolensky Degree Composition Bound:
+    An AC⁰[p] circuit of depth d and gate-degree k has total polynomial degree ≤ k^d,
+    which is monotonically non-decreasing in gate-degree k. -/
+theorem circuit_degree_mono (k₁ k₂ d : ℕ) (hk : k₁ ≤ k₂) :
+    k₁ ^ d ≤ k₂ ^ d :=
+  Nat.pow_le_pow_left hk d
 
 end Weft.UnsolvedFrontierInvariants

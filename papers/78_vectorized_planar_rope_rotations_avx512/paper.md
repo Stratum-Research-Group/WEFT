@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Rotary Position Embeddings (RoPE) represent a core computational component of modern transformer attention blocks (e.g., Llama-3.3-70B, Qwen-2.5-72B, and Mistral-Small-24B). When sub-bit quantized weights eliminate matrix multiplication bottlenecks, unvectorized trigonometric rotary operations emerge as the dominant latency contributor. In this paper, we introduce a vectorized AVX-512 RoPE kernel that executes in-register 2D Givens rotations across 16 feature pairs (32 float32 channels) simultaneously per 512-bit vector instruction. Furthermore, we unify our five silicon kernels (standard binary GEMV, batch-4 register-reused S-GEMM, fused rank-1 SVD, masked 1.58-bit ternary GEMV, and vectorized RoPE) under a single transparent zero-copy Python dispatcher. We formally verify Givens rotation norm preservation, vector lane additivity, and zero cross-channel interference in Lean 4 without non-standard axioms. Empirical evaluation on an AMD Ryzen 5 7600X processor demonstrates an AVX-512 RoPE throughput of $21.67\text{ GB/s}$ memory bandwidth saturation across 8.38M elements in $3096.55\text{ }\mu\text{s}$ with bit-exact float32 numerical precision.

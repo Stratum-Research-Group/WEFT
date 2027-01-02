@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding has become the foundational acceleration technique for Large Language Model (LLM) serving. However, speculative decoding exhibits an unaddressed failure mode: **Speculative Reversal**. When input token sequences exhibit high Shannon entropy (e.g., cryptographic keys, obfuscated code, or out-of-distribution noise), draft model acceptance rates plummet toward zero, causing the joint drafting-and-verification latency to exceed standard autoregressive generation ($S < 1.0$, slowing execution to $0.82×$). 

@@ -43,7 +43,7 @@ def wikitext_ppl(model, input_ids: torch.Tensor, seqlen: int, device) -> dict:
     }
 
 
-def weftize_(model, base_rank, itq_iterations, num_paths) -> dict:
+def weftize_(model, base_rank, itq_iterations, num_paths, adaptive_rank=True) -> dict:
     n_layers, total_params, total_bits, sq_err, sq_ref = 0, 0, 0.0, 0.0, 0.0
     for lname, layer in model.model.layers.named_modules():
         pass
@@ -54,6 +54,7 @@ def weftize_(model, base_rank, itq_iterations, num_paths) -> dict:
                 wl = factorize_linear_layer(
                     W, base_rank=base_rank, num_paths=num_paths,
                     itq_iterations=itq_iterations,
+                    adaptive_rank=adaptive_rank,
                 )
                 with torch.no_grad():
                     Wr = wl.reconstruct_weight().to(W.device).float()
@@ -80,6 +81,7 @@ def main():
     ap.add_argument("--num-paths", type=int, default=1)
     ap.add_argument("--itq-iterations", type=int, default=3)
     ap.add_argument("--max-windows", type=int, default=0, help="0 = full test split")
+    ap.add_argument("--no-adaptive-rank", action="store_true", help="Disable adaptive rank scaling")
     ap.add_argument("--out", default="results/wikitext2_ppl.json")
     a = ap.parse_args()
 
@@ -99,7 +101,8 @@ def main():
     print(f"[FP16 ] PPL = {base['ppl']:.4f}")
 
     t0 = time.time()
-    qinfo = weftize_(model, a.base_rank, a.itq_iterations, a.num_paths)
+    adaptive_rank = not a.no_adaptive_rank
+    qinfo = weftize_(model, a.base_rank, a.itq_iterations, a.num_paths, adaptive_rank=adaptive_rank)
     qinfo["quantize_seconds"] = time.time() - t0
     t0 = time.time()
     weft = wikitext_ppl(model, ids, a.seqlen, device)
@@ -112,6 +115,7 @@ def main():
         "seqlen": a.seqlen,
         "weft_config": {"base_rank": a.base_rank, "num_paths": a.num_paths,
                         "itq_iterations": a.itq_iterations,
+                        "adaptive_rank": adaptive_rank,
                         "kept_fp16": ["embed_tokens", "lm_head", "norms"]},
         "fp16": base, "weft": weft, "quantization": qinfo,
         "ppl_delta": weft["ppl"] - base["ppl"],

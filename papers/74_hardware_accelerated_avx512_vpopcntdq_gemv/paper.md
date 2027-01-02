@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit quantized neural representations offer astronomical reductions in model storage and dynamic memory footprint. However, naive CPU unpacking of packed bitboard tensors introduces excessive instruction overhead and bandwidth penalties, often degrading execution latency. In this work, we present a native C++20 matrix-vector multiplication (GEMV) kernel targeting x86-64 processors equipped with AVX-512 VPOPCNTDQ (Vector Population Count Doubleword and Quadword) vector extensions. By vectorizing across 512-bit vector registers (`_mm512_popcnt_epi64` and `_mm512_xor_si512`), the kernel computes bipolar matrix dot products directly in silicon registers across eight 64-bit words simultaneously per instruction. We prove the exact mathematical isomorphism between bipolar dot products and hardware population counts in Lean 4 without non-standard axioms. Empirical profiling on an AMD Ryzen 5 7600X processor across actual foundation model projection matrices (Mistral-Small-24B and Llama-3.3-70B) demonstrates execution throughput up to $726.89\text{ GFLOPs/s}$ equivalent and hardware speedups between $1.80\times$ and $63.73\times$ over PyTorch FP32 matrix-vector execution.

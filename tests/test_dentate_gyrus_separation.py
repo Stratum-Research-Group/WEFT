@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_dentate_gyrus_sparse_triton import compute_sparse_dg_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/dentate_gyrus_separation_report.json",
+    "build/weft-bench-dentate-gyrus",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_dentate_gyrus_sparse_step_suprathreshold():
     # Strong input drive should exceed threshold
     x_ec = [1.0, 2.0, 1.5]

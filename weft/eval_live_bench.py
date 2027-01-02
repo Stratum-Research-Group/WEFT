@@ -24,6 +24,15 @@ BENCHMARK_PROMPTS = [
 ]
 
 
+def compute_generation_throughput(generated_tokens: torch.Tensor, prompt_len: int, gen_time: float):
+    """Return (new_token_count, tokens_per_second) from the tokens actually emitted.
+
+    `generate()` returns prompt + new tokens, so the prompt length is subtracted.
+    """
+    new_tokens = int(generated_tokens.shape[1]) - int(prompt_len)
+    return new_tokens, new_tokens / max(gen_time, 1e-6)
+
+
 def benchmark_model_inference(
     model_dir: str,
     max_new_tokens: int = 16,
@@ -49,16 +58,22 @@ def benchmark_model_inference(
 
     logger.info(f"Model loaded in {load_time:.2f}s with {summary['total_layers']} layers.")
 
-    # Latency benchmark on first projection
+    # Latency benchmark on first projection (forward_layer was removed from
+    # UniversalSubBitModel in b71989a; fall back to the layer module itself)
+    if hasattr(model, "forward_layer"):
+        _fwd = lambda x: model.forward_layer(first_layer, x)
+    else:
+        _layer = model.get_layer(first_layer)
+        _fwd = lambda x: _layer(x.to(next(_layer.buffers()).device) if next(_layer.buffers(), None) is not None else x)
     sample_input = torch.randn(batch_size, 32, in_dim, dtype=torch.float32)
     # Warmup
     for _ in range(3):
-        _ = model.forward_layer(first_layer, sample_input)
+        _ = _fwd(sample_input)
 
     latencies = []
     for _ in range(10):
         t_start = time.perf_counter()
-        _ = model.forward_layer(first_layer, sample_input)
+        _ = _fwd(sample_input)
         latencies.append((time.perf_counter() - t_start) * 1000)
 
     mean_layer_latency_ms = sum(latencies) / len(latencies)
@@ -68,7 +83,9 @@ def benchmark_model_inference(
     dummy_input_ids = torch.tensor([[101, 2054, 2003, 102]], dtype=torch.long)
     generated_tokens = model.generate(dummy_input_ids, max_new_tokens=max_new_tokens)
     gen_time = time.perf_counter() - t_gen_start
-    tok_per_sec = max_new_tokens / max(gen_time, 1e-6)
+    new_tokens, tok_per_sec = compute_generation_throughput(
+        generated_tokens, dummy_input_ids.shape[1], gen_time
+    )
 
     report = {
         "model_dir": model_dir,
@@ -79,7 +96,9 @@ def benchmark_model_inference(
         "load_time_sec": load_time,
         "mean_layer_latency_ms": mean_layer_latency_ms,
         "tokens_per_second": tok_per_sec,
-        "generated_token_count": int(generated_tokens.shape[1]),
+        "generated_token_count": new_tokens,
+        "prompt_token_count": int(dummy_input_ids.shape[1]),
+        "requested_max_new_tokens": max_new_tokens,
         "all_layers_healthy": not (torch.isnan(sample_input).any() or torch.isinf(sample_input).any()),
     }
     return report

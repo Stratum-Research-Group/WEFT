@@ -1,5 +1,9 @@
 # Deep Technical Guide 11: Streaming Deconstruction Pipeline for Zero-DRAM Spikes
 
+> **Provenance note (added 2026-12-22).** Quantitative claims in this guide (including `< 1.2 GB`
+> peak DRAM overhead) are **unverified prose/design claims** written during document generation —
+> not measured by any reproducible run from the 2026-11-27/28 session.
+
 **Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0**
 
 ---

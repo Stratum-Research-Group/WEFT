@@ -1,0 +1,54 @@
+{
+  "schema_version": "2026-12-13-lean-claims-v1",
+  "description": "WEFT Headline Lean 4 Claims Manifest (Gate 5 & Gate 7 Stepanov Calibration). Every entry must resolve to an existing file, an existing kernel-verified declaration with axioms <= {propext, Classical.choice, Quot.sound}, and pass Gate 3 non-trivial content reachability.",
+  "claims": [
+    {
+      "id": "WEFT-CLAIM-01",
+      "title": "Riemannian activation-covariance eigenvalue envelope for quantized weight distortion",
+      "file": "formal/LatticeQuantizationInvariants.lean",
+      "theorem": "Weft.LatticeQuantization.riemannian_eigenvalue_upper_bound",
+      "calibrated_against_theory": "Full continuous Riemannian manifold Hessian quantization theory over Stiefel/E8 product manifolds",
+      "elementary_mechanism_lemma": "Finset.sum_le_sum + mul_le_mul_of_nonneg_right over diagonalized covariance coordinates"
+    },
+    {
+      "id": "WEFT-CLAIM-02",
+      "title": "8D E8 deep-hole covering radius squared gain over axis-aligned hypercube grid",
+      "file": "formal/LatticeQuantizationInvariants.lean",
+      "theorem": "Weft.LatticeQuantization.e8_vs_hypercube_distortion_gain",
+      "calibrated_against_theory": "Conway-Sloane E8 Voronoi cell & theta-series covering radius theorem",
+      "elementary_mechanism_lemma": "Algebraic scale inequality 1*s^2 < 8*s^2/4 given known E8 deep-hole radius R^2 = 1"
+    },
+    {
+      "id": "WEFT-CLAIM-03",
+      "title": "Normalized 2x2 Walsh-Hadamard butterfly L2 energy conservation and involutivity",
+      "file": "formal/HadamardIncoherenceInvariants.lean",
+      "theorem": "Weft.HadamardIncoherence.hadamard2_orthogonality",
+      "calibrated_against_theory": "Sub-Gaussian randomized Hadamard incoherence concentration (QuIP# / Chee et al.)",
+      "elementary_mechanism_lemma": "Real.sq_sqrt + algebraic parallelogram identity (x+y)^2 + (x-y)^2 = 2*(x^2+y^2)"
+    },
+    {
+      "id": "WEFT-CLAIM-04",
+      "title": "24D Leech lattice deep-hole covering distortion factor-of-3 gain over 24D hypercube midpoint",
+      "file": "formal/LeechLatticeGolayInvariants.lean",
+      "theorem": "Weft.LeechGolay.leech_vs_hypercube_24d_covering_gain",
+      "calibrated_against_theory": "Norton-Parker-Conway proof that Leech lattice covering radius is sqrt(2)",
+      "elementary_mechanism_lemma": "Algebraic scale inequality 2*s^2 < 24*s^2/4 given known Leech deep-hole radius R^2 = 2"
+    },
+    {
+      "id": "WEFT-CLAIM-05",
+      "title": "Closed-form rank-1 self-repair step residual contraction",
+      "file": "formal/real_conjectures/SelfRepairInvariants.lean",
+      "theorem": "Weft.SelfRepair.self_repair_optimal_step_contraction",
+      "calibrated_against_theory": "Hilbert-space orthogonal projection / Gauss-Southwell greedy residual convergence",
+      "elementary_mechanism_lemma": "Scalar quadratic completion r^2 - 2*(ru/u^2)*ru + (ru/u^2)^2*u^2 = r^2 - ru^2/u^2"
+    },
+    {
+      "id": "WEFT-CLAIM-06",
+      "title": "Steady-state fault-tolerant availability monotonicity under faster repair",
+      "file": "formal/SelfRepairInvariants.lean",
+      "theorem": "Stratum.Universal.SelfRepairInvariants.faster_repair_improves_availability",
+      "calibrated_against_theory": "Continuous-time Markov renewal availability theory",
+      "elementary_mechanism_lemma": "div_le_div_of_nonneg_left on MTTF / (MTTF + MTTR)"
+    }
+  ]
+}

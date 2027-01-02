@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative tree decoding verifies multiple candidate token sequences in parallel during a single forward evaluation. However, existing speculative tree architectures (e.g., Medusa, Eagle, SpecInfer) employ static, hardcoded tree topologies throughout the entire generation process regardless of input complexity, prompt domain, or sampling temperature. In deterministic domains (such as source code compilation, arithmetic deduction, and formal theorem proving), token probability distributions exhibit near-zero Shannon entropy, making deep linear chains ($\text{depth} = 8, \text{breadth} = 1$) optimal. Conversely, under high-temperature exploratory generation, token probabilities disperse, requiring shallow, broad trees ($\text{depth} = 2, \text{breadth} = 8$) to capture divergent hypotheses. In this paper, we propose **Entropy-Aware Adaptive Tree Topology Generation (Weft-AdaTree)**. Weft-AdaTree dynamically measures the instantaneous Shannon entropy $H(P_{\text{draft}})$ of draft logits and temperature $T$, dynamically morphing candidate tree topology within a strict hardware budget $N_{\text{budget}} = 16$. We formally verify tree budget conservation, low-entropy linear chain collapse, monotonic verification pools, and non-zero minimum bounds in pure Lean 4 without non-standard axioms. Empirical evaluation on AVX-512 edge hardware demonstrates that Weft-AdaTree achieves a **$4.72\times$ speculative speedup on code/math tasks** and a **$3.88\times$ speedup on high-entropy reasoning tasks**, outperforming static tree baselines by **$28.3\%$**.

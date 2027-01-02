@@ -534,5 +534,45 @@ lean_lib «FormalSuite» where
     `«GlobalSolutionsThermodynamics»,
     `«UniversalPhysicsBiologyInvariants»,
     `«UniversalTomesInvariantsPhase2»,
-    `«UniversalTomesInvariantsPhase3»
+    `«UniversalTomesInvariantsPhase3»,
+    `«RingMagnetFerrocellOpticsInvariants»,
+    `«HadamardIncoherenceInvariants»,
+    `«LeechLatticeGolayInvariants»,
+    `«WeightSpaceProgrammingInvariants»
+  ]
+
+@[default_target]
+lean_lib «RealConjectures» where
+  srcDir := "formal/real_conjectures"
+  roots := #[
+    `«AVX2Invariants»,
+    `«AdapterSaturationInvariants»,
+    `«AsymInt4Invariants»,
+    `«BatchPopcountInvariants»,
+    `«ConditionalConjectures»,
+    `«CyclicGymInvariants»,
+    `«DeepRetentionInvariants»,
+    `«DispatchMTPInvariants»,
+    `«EcosystemBenchmarkInvariants»,
+    `«FederatedEdgeInvariants»,
+    `«FlashAttentionInvariants»,
+    `«Frontier160Invariants»,
+    `«FusedPopcountInvariants»,
+    `«GQAInvariants»,
+    `«GrandSynthesisInvariants»,
+    `«Int4KVInvariants»,
+    `«Int8KVInvariants»,
+    `«MultimodalInvariants»,
+    `«PagedCacheInvariants»,
+    `«PagedInt4Invariants»,
+    `«PopcountGemvInvariants»,
+    `«RopePopcountInvariants»,
+    `«SWAInvariants»,
+    `«SelfRepairInvariants»,
+    `«SoftmaxInvariants»,
+    `«StreamingSVDInvariants»,
+    `«SwiGLUInvariants»,
+    `«TernaryFlashInvariants»,
+    `«TernaryPopcountInvariants»,
+    `«ZIDASInvariants»
   ]

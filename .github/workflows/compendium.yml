@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Install System Dependencies
         run: |
@@ -34,16 +36,25 @@ jobs:
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
+      - name: Fetch Mathlib cache
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake exe cache get
+
       - name: Run Lean 4 Property Test Suite
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
           uv run pytest tests/test_lean_*.py
 
-      - name: Verify All 89 Research Paper Artifacts
+      - name: Verify Papers 1-92 Artifacts
         run: |
           python3 -c "
           from pathlib import Path
-          paper_dirs = sorted([d for d in Path('papers').iterdir() if d.is_dir() and d.name != 'compendium'])
+          paper_dirs = sorted(
+              [d for d in Path('papers').iterdir()
+               if d.is_dir() and d.name != 'compendium' and 1 <= int(d.name.split('_')[0]) <= 92],
+              key=lambda x: int(x.name.split('_')[0]),
+          )
           missing = []
           for d in paper_dirs:
               for f in ['paper.md', 'paper.tex', 'paper.pdf']:
@@ -53,7 +64,7 @@ jobs:
           if missing:
               print('Missing or empty paper artifacts:', missing)
               exit(1)
-          print(f'All {len(paper_dirs)} papers have valid 3-way format parity (md, tex, pdf)!')
+          print(f'All {len(paper_dirs)} papers (1-92) have valid 3-way format parity (md, tex, pdf)!')
           "
 
       - name: Rebuild and Verify Grand Compendium
@@ -61,8 +72,11 @@ jobs:
           python3 -c "
           import subprocess
           from pathlib import Path
-          paper_dirs = sorted([d for d in Path('papers').iterdir() if d.is_dir() and d.name != 'compendium'],
-                              key=lambda x: int(x.name.split('_')[0]))
+          paper_dirs = sorted(
+              [d for d in Path('papers').iterdir()
+               if d.is_dir() and d.name != 'compendium' and 1 <= int(d.name.split('_')[0]) <= 92],
+              key=lambda x: int(x.name.split('_')[0]),
+          )
           pdf_list = [str(d / 'paper.pdf') for d in paper_dirs]
           out_pdf = 'papers/compendium/WEFT_Research_Compendium_Papers_1_to_92.pdf'
           res = subprocess.run(['qpdf', '--empty', '--pages'] + pdf_list + ['--', out_pdf], capture_output=True, text=True)

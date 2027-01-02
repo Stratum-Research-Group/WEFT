@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -48,5 +50,11 @@ theorem base_bitboard_conserved (M_base M_adapt : Nat) :
 theorem adapter_stream_distributive (k u v : Nat) :
     k * (u + v) = k * u + k * v := by
   exact Nat.mul_add k u v
+
+/-- Triangle inequality bound for rank-1 adapter perturbation `y = base + α * delta`. -/
+theorem adapter_output_perturbation_bound (base α delta : ℝ) :
+    |base + α * delta - base| = |α| * |delta| := by
+  have h : base + α * delta - base = α * delta := by ring
+  rw [h, abs_mul]
 
 end Weft.StreamingAdapterInvariants

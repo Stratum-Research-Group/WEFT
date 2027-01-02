@@ -164,10 +164,12 @@ def test_server_text_and_chat(tmp_path):
                 assert p.poll() is None, p.stdout.read()
                 time.sleep(0.1)
 
+        _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
         def post(route, payload):
             req = urllib.request.Request(f"http://127.0.0.1:{port}{route}", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
             try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
+                with _opener.open(req, timeout=60) as resp:
                     return resp.status, json.loads(resp.read())
             except urllib.error.HTTPError as e:
                 return e.code, json.loads(e.read())
@@ -181,6 +183,43 @@ def test_server_text_and_chat(tmp_path):
         print("\nserver text:", body["choices"][0]["text"][:60], body["timing"])
         code, body = post("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 2})
         assert code == 500 and "chat_template" in body["error"]  # this toy tokenizer has no recognised chat template: loud, not guessed
+
+        # Verify SSE streaming ("stream": True) and worker_pool concurrent requests
+        sreq = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/completions",
+            data=json.dumps({"prompt": text, "max_tokens": 4, "ignore_eos": True, "stream": True}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with _opener.open(sreq, timeout=60) as sresp:
+            sse_raw = sresp.read().decode("utf-8")
+        assert "data: [DONE]" in sse_raw and "text_completion" in sse_raw
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _hit(i: int):
+            if i % 2 == 0:
+                with _opener.open(f"http://127.0.0.1:{port}/health", timeout=30) as r:
+                    return r.status, json.loads(r.read())["status"] == "healthy"
+            c, b = post("/v1/completions", {"prompt": text, "max_tokens": 4, "ignore_eos": True})
+            return c, b["choices"][0]["token_ids"] == want[:4]
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            results = list(ex.map(_hit, range(6)))
+        assert all(c == 200 and ok for c, ok in results), results
+
+        # Verify HTTP/1.1 Keep-Alive connection reuse on /health and /v1/models
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        for route in ("/health", "/v1/models", "/health"):
+            conn.request("GET", route, headers={"Connection": "keep-alive"})
+            r = conn.getresponse()
+            data = json.loads(r.read())
+            assert r.status == 200 and data
+            assert r.getheader("Connection", "").lower() == "keep-alive"
+        conn.close()
+        # Verify graceful SIGTERM shutdown exits cleanly (rc == 0)
+        p.terminate()
+        assert p.wait(timeout=5) == 0
     finally:
         p.kill()
 
@@ -221,3 +260,34 @@ def test_step9_mistral_rejects_tools_and_bad_roles(tok_bin):
     for m in bad:
         r = subprocess.run([tok_bin, "chat", d], input=json.dumps(m) + "\n", capture_output=True, text=True)
         assert r.returncode != 0 and "FAIL" in r.stderr, (m, r.stdout, r.stderr)
+
+
+def test_gemma4_chat_template_cpp_and_python_parity(tok_bin, tmp_path):
+    """Verifies C++ weft_chat_template.h (including chat_template.jinja loading) and weft/chat_template.py
+    match on Gemma 4 canonical chat formatting (<|turn>...<turn|>), plus real Gemma 4 tokenizer parity when cached."""
+    from weft.chat_template import detect_chat_family, render_builtin_chat_template
+
+    ref, d = _make("gemmalike", str(tmp_path / "gemma4_tok"))
+    jinja_src = "{# Google Gemma 4 Canonical Chat Template #}\n<|turn>user\n...<turn|>\n<|turn>model\n"
+    (tmp_path / "gemma4_tok" / "chat_template.jinja").write_text(jinja_src, encoding="utf-8")
+    assert detect_chat_family(jinja_src) == "gemma4"
+
+    chats = [
+        [{"role": "user", "content": "What is the capital of France?"}],
+        [
+            {"role": "system", "content": " Be concise. "},
+            {"role": "user", "content": "Hi"},
+            {"role": "assistant", "content": "<|channel>thought\nstep 1<channel|>Hello!"},
+            {"role": "user", "content": "2+2?"},
+        ],
+    ]
+    cpp_rendered = _run(tok_bin, "chat", d, chats)
+    for msgs, cpp_out in zip(chats, cpp_rendered):
+        py_out = render_builtin_chat_template(msgs, family="gemma4", bos_token="<bos>", eos_token="<eos>")
+        assert cpp_out == py_out
+
+    import glob
+    hub_snaps = sorted(glob.glob(os.path.expanduser("~/.cache/huggingface/hub/models--google--gemma-4-E2B-it/snapshots/*")))
+    if hub_snaps:
+        r = subprocess.run([sys.executable, "scripts/check_tokenizer_parity.py", hub_snaps[-1], "--bin", tok_bin], capture_output=True, text=True)
+        assert r.returncode == 0 and "chat ids: 5/5 match" in r.stdout, r.stdout + r.stderr

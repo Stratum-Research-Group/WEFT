@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Continuous Hamiltonian representations of long-context key-value caches preserve energy drift and symplectic phase volume. However, unconstrained numerical parameterizations of phase-space frames allow artificial dissipation and violation of the canonical symplectic structure $\mathbf{J}$. In this paper, we propose **Asymmetric Symplectic Grassmannian Phase-Space KV-Cache Quantization**, constraining coupled position-momentum key-value projections to the Symplectic Stiefel manifold $\text{SpSt}(2k, 2d) = \{X \in \mathbb{R}^{2d \times 2k} \mid X^T \mathbf{J}_{2d} X = \mathbf{J}_{2k}\}$ and Symplectic Grassmannian $\text{SpGr}(k, d)$. We derive an explicit symplectic Cayley retraction that advances phase-space frames along Hamiltonian geodesics without violating symplecticity:

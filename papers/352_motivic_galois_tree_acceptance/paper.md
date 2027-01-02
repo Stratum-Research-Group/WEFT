@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding across multi-candidate tree topologies requires verifiable bounds on branch acceptance boundaries. We formulate the **Motivic Galois Cohomology of Speculative Tree Acceptance Boundaries in Hardware Decoders**, proving that the étale cohomology groups of candidate acceptance topologies vanish in higher dimensions, ensuring that speculative verification terminates in $O(1)$ cycles on parallel SIMD execution units. We prove that total acceptance capacity remains non-negative and scales monotonically with candidate leaves and acceptance depth. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

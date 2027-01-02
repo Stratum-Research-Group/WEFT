@@ -4,6 +4,7 @@ Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nicholas Charles Mynhardt
 -/
+import Mathlib
 
 set_option linter.unusedVariables false
 
@@ -62,5 +63,12 @@ theorem collatz_search_step_mono (d k : Nat) :
 theorem finite_range_exhaustion (N : Nat) :
     N - N = 0 := by
   exact Nat.sub_self N
+
+/-- 7. Continuous Conditional Error Envelope:
+    If a conditional bound holds up to ε₁ and residual tail is ε₂, total error ≤ ε₁ + ε₂. -/
+theorem continuous_conditional_error_envelope (err ε₁ ε₂ : ℝ)
+    (h1 : err ≤ ε₁) (h2 : 0 ≤ ε₂) :
+    err ≤ ε₁ + ε₂ := by
+  linarith
 
 end Weft.ConditionalConjectures

@@ -11,11 +11,13 @@ import pytest
 
 
 def test_lean4_multibit_theorems_kernel_verification():
-    lean_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), "formal", "MultiBitTheorems.lean")
+    repo_root = os.path.dirname(os.path.dirname(__file__))
+    lean_file = os.path.join(repo_root, "formal", "MultiBitTheorems.lean")
     assert os.path.exists(lean_file), f"MultiBitTheorems.lean not found at {lean_file}"
 
     result = subprocess.run(
-        ["lean", lean_file],
+        ["lake", "env", "lean", lean_file],
+        cwd=repo_root,
         capture_output=True,
         text=True,
     )

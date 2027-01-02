@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_amygdalar_plasticity_triton import compute_amygdalar_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/amygdalar_conditioning_report.json",
+    "build/weft-bench-amygdalar-circuit",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_amygdalar_associative_ltp_step():
     # CS paired with US shock should induce LTP
     w_init = 0.3

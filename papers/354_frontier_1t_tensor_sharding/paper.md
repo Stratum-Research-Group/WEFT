@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving frontier models with upwards of one trillion parameters has historically required multi-node cluster topologies due to weight capacity limits. In this paper, we formalize **Frontier 1.04-Trillion Parameter Tensor Sharding and Polar Bitboard Factorization**, establishing mathematical and system foundations for compressing 1,036.4-Billion parameter Sparse Mixture-of-Experts networks into a streaming sub-bit container footprint. We prove that sharded tensor partitions preserve exact singular value rank invariants under tropical toric projections. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

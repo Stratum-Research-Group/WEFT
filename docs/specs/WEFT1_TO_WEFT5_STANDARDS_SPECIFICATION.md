@@ -71,3 +71,11 @@ The **WEFT File Container Family (WEFT-1 through WEFT-5)** enforces:
    * Format ID 3: Dynamic symmetric quantization scale verification ($\text{scale} > 0$).
    * Format ID 4: Finite float check on BF16 exponents ($E \ne 255$).
    * Format ID 5: Dual-path Riemann interval enclosure invariant ($\|W - \hat{W}\|_2 < 1.0$).
+
+---
+
+## 5. Complexity & Tensor-Format Grounding (`0.LeanMathlibs_proofed @ f17225e`)
+
+- **Tensor-Price & Matrix-Multiplication Cost (`openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_`):** WEFT's factorized tensor layouts and kernel-cost claims are backed by Lean 4-checked Euclidean tensor-price machinery, Valiant hierarchy separations ($\mathrm{VF} \subsetneq \mathrm{VBP} \subsetneq \mathrm{VP} \subsetneq \mathrm{VNP}$), formal matrix-multiplication exponent $\omega = 9/4$ (`MatrixExponent.square_exponent`, dual $\alpha = 1/2$ via `MatrixExponent.dual_exponent`), and integer-multiplication tape bounds ($n(\log n)^{1/2+o(1)}$).
+- **Representation Lower Bounds (`formal-math/vp-vnp`):** Formalizes $\mathrm{VP} \neq \mathrm{VNP}$ over every field (`Statement.Separation`), supporting structured representation cost comparisons. *(Note: `openai-math/` and `formal-math/` are AI-written, Lean-kernel-checked formalizations; statement-to-paper correspondence is a reader's check.)*
+- **ETH Nomenclature Note (`openai-math/378_The_Exponential_Time_Hypothesis_is_False`):** Because `378` verifies subexponential-time, polynomial-space exact $k$-SAT counting (`SubexponentialSAT.exact_count_and_sat`), falsifying the complexity-theoretic Exponential Time Hypothesis, all `ETH` identifiers in WEFT (`Weft.ETH`, `weft_eth_spectral_fluctuations_microkernel.h`) denote the quantum **Eigenstate Thermalization Hypothesis** only.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deep foundation models waste computational resources processing trivial token transitions across deep, homogeneous transformer layers. Existing early-exit and layer-skipping heuristics rely on static classifiers or cosine similarity heuristics that fail to preserve representation geometry, degrading output calibration. In this paper, we establish a geometric foundation for dynamic speculative layer skipping using asymmetric tropical toric fibers and non-Archimedean amoeba volume measures. We map the continuous intermediate hidden states across consecutive transformer layers to non-Archimedean amoebas $\mathcal{A} \subset \mathbb{R}^D$ under logarithmic degeneration. We prove that the volume of the fiber over a tropical valuation point, given by the Monge-Ampère measure $\operatorname{MA}(u) = (\operatorname{dd}^c u)^D$, bounds the representation update magnitude. When the amoeba volume falls below a certified tropical threshold $\tau_{\text{amoeba}}$, the layer transformation is contractible to an identity morphism, permitting instantaneous SIMD layer bypass. We implement a native AVX-512 SIMD amoeba volume evaluator and formally verify the fiber contraction bounds in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-context transformer serving is throttled by memory footprint saturation in key-value (KV) caches. Existing pruning techniques discard tokens using heuristic attention scores or magnitude thresholds, introducing catastrophic semantic drift across cross-layer context dependencies. We formulate KV-cache compression through **Non-Commutative Motives (NCM)** and **Calabi-Yau (CY) triangulated dg-categories**. Under Kontsevich's noncommutative geometry, differential graded categories $\mathcal{A}$ of token interaction graphs are mapped into the category of noncommutative motives $\operatorname{Hmo}_k$. We prove that fractional Calabi-Yau dimensions $d_{\text{CY}}(\mathcal{A})$ quantify multi-head semantic entanglement: Serre functor dualities $S \cong [d]$ identify strictly redundant orthogonal subcategories that can be decoupled with zero mutual information loss:

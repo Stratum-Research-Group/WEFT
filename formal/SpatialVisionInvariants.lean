@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -60,5 +62,14 @@ theorem null_visual_token_annihilation (w : Nat) :
 theorem visual_tokens_bounded (H W max_H max_W : Nat) (hH : H ≤ max_H) (hW : W ≤ max_W) :
     H * W ≤ max_H * max_W := by
   exact Nat.mul_le_mul hH hW
+
+/-- Continuous M-RoPE 2D spatial patch rotation norm preservation over `ℝ`. -/
+theorem mrope_spatial_rotation_isometry (x y θ_h : ℝ) :
+    (x * Real.cos θ_h - y * Real.sin θ_h) ^ 2 + (x * Real.sin θ_h + y * Real.cos θ_h) ^ 2 =
+      x ^ 2 + y ^ 2 := by
+  have hsc := Real.sin_sq_add_cos_sq θ_h
+  calc (x * Real.cos θ_h - y * Real.sin θ_h) ^ 2 + (x * Real.sin θ_h + y * Real.cos θ_h) ^ 2
+      = (x ^ 2 + y ^ 2) * (Real.sin θ_h ^ 2 + Real.cos θ_h ^ 2) := by ring
+    _ = x ^ 2 + y ^ 2 := by rw [hsc, mul_one]
 
 end Weft.SpatialVisionInvariants

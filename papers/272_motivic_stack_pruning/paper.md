@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Dynamic token pruning reduces the quadratic complexity of multi-head self-attention by eliminating uninformative token activations prior to feedforward expansion. However, conventional threshold-based pruning or top-$k$ selection introduces severe out-of-distribution sensitivity, frequently removing structurally critical connective tokens and causing perplexity spikes. In this paper, we establish an algebraic framework for activation pruning grounded in the motivic cohomology of Deligne-Mumford moduli stacks $\mathcal{M}$. By representing the token activation sequence as sections of inertia stacks $I(\mathcal{M}) = \mathcal{M} \times_{\mathcal{M} \times \mathcal{M}} \mathcal{M}$, we construct motivic transfer operations that quantify the stacky orbifold weight of each token. We prove that tokens with vanishing inertia transfer classes can be pruned with zero disruption to the underlying fundamental cycle. This provides an exact, non-heuristic criterion for token sparsity under 1.58-bit sub-bit quantization. We implement an AVX-512 SIMD kernel executing stack-inertia token pruning in-register with zero dynamic heap allocation, and verify the stack inertia degree conservation and pruning error boundedness in pure Lean 4.

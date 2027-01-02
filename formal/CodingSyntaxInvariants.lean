@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -57,5 +59,10 @@ theorem coding_projection_storage_bound (m n k : Nat) :
 theorem null_code_token_annihilation (w : Nat) :
     0 * w = 0 := by
   simp
+
+/-- Continuous constrained-syntax logit suppression: negative mask penalty `M > 0` forces `exp(-M) < 1`. -/
+theorem syntax_mask_exp_suppression (M : ℝ) (hM : 0 < M) :
+    Real.exp (-M) < 1 :=
+  Real.exp_lt_one_iff.mpr (neg_lt_zero.mpr hM)
 
 end Weft.CodingSyntaxInvariants

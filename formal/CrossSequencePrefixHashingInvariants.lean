@@ -4,43 +4,72 @@ import Mathlib
   # Formal Verification of CrossSequencePrefixHashingInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of cross-sequence KV-cache prefix sharing:
+  longest common prefix length reflexivity, symmetry, length bounds, and
+  deduplicated KV-cache slot savings.
 -/
 
 namespace Stratum.Universal.CrossSequencePrefixHashingInvariants
 
-open Matrix
+/-- Length of the longest common prefix of two token sequences. -/
+def sharedPrefixLen : List ℕ → List ℕ → ℕ
+  | x :: xs, y :: ys => if x = y then 1 + sharedPrefixLen xs ys else 0
+  | _, _ => 0
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Net KV-cache slots stored across two sequences sharing `shared` prefix tokens. -/
+def kvReuseSavings (totalA totalB shared : ℕ) : ℕ :=
+  totalA + totalB - shared
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Every token sequence shares its full length with itself. -/
+theorem sharedPrefixLen_self (xs : List ℕ) :
+    sharedPrefixLen xs xs = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp [sharedPrefixLen, ih, Nat.add_comm]
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Shared prefix length is symmetric in the two token sequences. -/
+theorem sharedPrefixLen_comm (xs ys : List ℕ) :
+    sharedPrefixLen xs ys = sharedPrefixLen ys xs := by
+  induction xs generalizing ys with
+  | nil =>
+    cases ys <;> rfl
+  | cons x xs ih =>
+    cases ys with
+    | nil => rfl
+    | cons y ys =>
+      unfold sharedPrefixLen
+      by_cases h : x = y
+      · subst h
+        simp [ih ys]
+      · have h' : y ≠ x := Ne.symm h
+        simp [h, h']
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Shared prefix length never exceeds the first sequence's length. -/
+theorem sharedPrefixLen_le_left (xs ys : List ℕ) :
+    sharedPrefixLen xs ys ≤ xs.length := by
+  induction xs generalizing ys with
+  | nil => simp [sharedPrefixLen]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [sharedPrefixLen]
+    | cons y ys =>
+      unfold sharedPrefixLen
+      split_ifs
+      · have h_ih := ih ys
+        simp only [List.length_cons]
+        omega
+      · simp
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Shared prefix length never exceeds the second sequence's length. -/
+theorem sharedPrefixLen_le_right (xs ys : List ℕ) :
+    sharedPrefixLen xs ys ≤ ys.length := by
+  rw [sharedPrefixLen_comm]
+  exact sharedPrefixLen_le_left ys xs
+
+/-- Prefix-shared KV storage never exceeds unshared storage `totalA + totalB`. -/
+theorem kvReuseSavings_le_unshared (totalA totalB shared : ℕ) :
+    kvReuseSavings totalA totalB shared ≤ totalA + totalB :=
+  Nat.sub_le (totalA + totalB) shared
 
 end Stratum.Universal.CrossSequencePrefixHashingInvariants

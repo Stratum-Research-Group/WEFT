@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Maintaining extensive Key-Value (KV) cache histories in autoregressive transformer inference imposes severe memory bandwidth and capacity bottlenecks on edge hardware. Existing eviction policies (e.g., Heavy-Hitter Oracle, Windowed Attention, StreamingLLM) rely on localized attention score thresholds or temporal recency heuristics that fail to preserve global representation geometry, frequently evicting contextually critical keys and causing catastrophic attention collapse. In this paper, we formulate a mathematically rigorous token eviction framework using Hitchin completely integrable systems on derived moduli spaces of Higgs bundles $(E, \Phi)$ over compact Riemann surfaces $\Sigma$. We prove that the Hitchin fibration $h: \mathcal{M}_{\text{Higgs}} \to \bigoplus_{i=1}^r H^0(\Sigma, K_\Sigma^i)$ projects temporal key-value trajectories onto algebraic spectral curves $S \subset T^*\Sigma$. The conserved Hitchin Hamiltonians provide invariant spectral energy invariants that bound the asymptotic contribution of each token. Tokens whose spectral coefficients fall below an algebraic threshold $\tau_{\text{Hitchin}}$ are contractible without perturbing the attention distribution. We implement an AVX-512 SIMD characteristic polynomial evaluator in native C++ and formally prove Hitchin fibration integrability and spectral curve conservation in pure Lean 4.

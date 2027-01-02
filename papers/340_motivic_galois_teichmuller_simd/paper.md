@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Vectorized attention kernels across ultra-wide SIMD registers require strict algebraic stability under permutation and arithmetic scaling. We formulate **Motivic Galois Actions on Teichmüller Towers for Vectorized Attention Kernels**, modeling in-register recurrent state transformations as representations under the Grothendieck-Teichmüller group $\widehat{GT}$. We prove that the outer Galois action preserves the non-negative tensor capacity of SIMD channels under linear bitplane permutations. All algebraic invariants, contraction mappings, and channel bounds are formally machine-checked in pure Lean 4 with 0 non-standard axioms and 0 sorrys.

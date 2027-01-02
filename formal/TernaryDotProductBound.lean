@@ -4,43 +4,87 @@ import Mathlib
   # Formal Verification of TernaryDotProductBound (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of ternary `{-1, 0, +1}` dot-product kernels:
+  unit weight magnitude bounds, L1-norm upper bound, sparsity-weighted L∞
+  bound, and activation additivity.
 -/
 
 namespace Stratum.Universal.TernaryDotProductBound
 
-open Matrix
+/-- Ternary quantized weight alphabet `{-1, 0, +1}`. -/
+inductive TernaryWeight
+  | neg
+  | zero
+  | pos
+  deriving DecidableEq
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Integer interpretation of a ternary weight in `{-1, 0, +1}`. -/
+def toInt : TernaryWeight → ℤ
+  | .neg => -1
+  | .zero => 0
+  | .pos => 1
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Ternary dot product `∑ i, w[i] * x[i]`. -/
+def ternaryDot {n : ℕ} (w : Fin n → TernaryWeight) (x : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, (toInt (w i) : ℝ) * x i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Number of non-zero ternary weights in `w`. -/
+def nonZeroCount {n : ℕ} (w : Fin n → TernaryWeight) : ℕ :=
+  (Finset.univ.filter fun i => w i ≠ TernaryWeight.zero).card
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Every ternary weight has magnitude at most `1`. -/
+theorem ternary_abs_le_one (w : TernaryWeight) :
+    |(toInt w : ℝ)| ≤ 1 := by
+  cases w <;> simp [toInt]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Ternary dot product magnitude is bounded by the L1 norm of activations `∑ |x i|`. -/
+theorem ternaryDot_le_l1 {n : ℕ} (w : Fin n → TernaryWeight) (x : Fin n → ℝ) :
+    |ternaryDot w x| ≤ ∑ i : Fin n, |x i| := by
+  unfold ternaryDot
+  calc
+    |∑ i : Fin n, (toInt (w i) : ℝ) * x i|
+        ≤ ∑ i : Fin n, |(toInt (w i) : ℝ) * x i| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i : Fin n, |(toInt (w i) : ℝ)| * |x i| := by
+        refine Finset.sum_congr rfl fun i _ => abs_mul _ _
+    _ ≤ ∑ i : Fin n, 1 * |x i| := by
+        refine Finset.sum_le_sum fun i _ =>
+          mul_le_mul_of_nonneg_right (ternary_abs_le_one (w i)) (abs_nonneg (x i))
+    _ = ∑ i : Fin n, |x i| := by simp
+
+/-- Sparsity-aware L∞ bound: `|⟨w, x⟩| ≤ nnz(w) * M` when `∀ i, |x i| ≤ M`. -/
+theorem ternaryDot_le_sparsity_linf {n : ℕ} (w : Fin n → TernaryWeight) (x : Fin n → ℝ)
+    (M : ℝ) (hx : ∀ i, |x i| ≤ M) :
+    |ternaryDot w x| ≤ (nonZeroCount w : ℝ) * M := by
+  unfold ternaryDot nonZeroCount
+  have h_sum_eq : ∑ i : Fin n, (toInt (w i) : ℝ) * x i =
+      ∑ i ∈ Finset.univ.filter (fun i : Fin n => w i ≠ TernaryWeight.zero),
+        (toInt (w i) : ℝ) * x i := by
+    symm
+    refine Finset.sum_subset (Finset.filter_subset _ _) fun i _ hi => ?_
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, not_not] at hi
+    simp [hi, toInt]
+  rw [h_sum_eq]
+  calc
+    |∑ i ∈ Finset.univ.filter (fun i : Fin n => w i ≠ TernaryWeight.zero),
+        (toInt (w i) : ℝ) * x i|
+        ≤ ∑ i ∈ Finset.univ.filter (fun i : Fin n => w i ≠ TernaryWeight.zero),
+            |(toInt (w i) : ℝ) * x i| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ _i ∈ Finset.univ.filter (fun i : Fin n => w i ≠ TernaryWeight.zero), M := by
+        refine Finset.sum_le_sum fun i _ => ?_
+        rw [abs_mul]
+        calc
+          |(toInt (w i) : ℝ)| * |x i| ≤ 1 * M := by
+            refine mul_le_mul (ternary_abs_le_one (w i)) (hx i) (abs_nonneg (x i)) (by norm_num)
+          _ = M := one_mul M
+    _ = (Finset.univ.filter (fun i : Fin n => w i ≠ TernaryWeight.zero)).card * M := by
+        simp [Finset.sum_const, nsmul_eq_mul]
+
+/-- Ternary dot product is additive in the activation vector. -/
+theorem ternaryDot_add_linear {n : ℕ} (w : Fin n → TernaryWeight) (x y : Fin n → ℝ) :
+    ternaryDot w (fun i => x i + y i) = ternaryDot w x + ternaryDot w y := by
+  unfold ternaryDot
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  ring
 
 end Stratum.Universal.TernaryDotProductBound

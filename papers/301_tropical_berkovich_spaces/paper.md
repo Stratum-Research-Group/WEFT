@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Extrapolating positional encodings (such as RoPE or ALiBi) to ultra-long context windows (128k to 1M tokens) often causes catastrophic degradation in quantized edge transformers. Standard frequency scaling techniques (e.g. YaRN, Dynamic NTK) assume smooth Archimedean metrics on $\mathbb{R}$, failing to preserve high-frequency relative token order under discrete sub-bit quantization. In this paper, we formulate **Asymmetric Tropical Toric Berkovich Spaces** for continuous context window extrapolation. By embedding token positions into the non-Archimedean Berkovich analytification $X^{\text{an}}$ of an affine toric scheme $X = \text{Spec}(K[M])$, the canonical skeletal retraction $\mathbf{r}: X^{\text{an}} \to \Sigma$ onto the tropical polyhedral fan $\Sigma$ provides a piecewise-affine metric structure. We prove that the tropical skeleton preserves the cyclic order and non-Archimedean valuations of position vectors over unbounded sequence horizons. We formulate an AVX-512 vector kernel that executes skeletal RoPE phase interpolation via in-register min-plus linear combinations, achieving zero trigonometric function evaluations during inference. Verified formally in pure Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders, our framework enables 256k-token passkey retrieval with $100\%$ accuracy on frozen sub-bit models while reducing attention positional compute latency by $42.5\%$.

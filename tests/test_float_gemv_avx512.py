@@ -47,8 +47,24 @@ def _load_extension():
     )
 
 
+def _cpu_has_avx512_vpopcntdq() -> bool:
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as f:
+            flags = set()
+            for line in f:
+                if line.startswith("flags"):
+                    flags.update(line.split(":", 1)[1].split())
+                    break
+        required = {"avx512f", "avx512dq", "avx512bw", "avx512vl", "avx512_vpopcntdq"}
+        return required.issubset(flags)
+    except OSError:
+        return False
+
+
 @pytest.fixture(scope="module")
 def ext():
+    if not _cpu_has_avx512_vpopcntdq():
+        pytest.skip("CPU lacks AVX-512 VPOPCNTDQ support")
     try:
         return _load_extension()
     except Exception as e:  # no compiler / no ninja / unsupported headers

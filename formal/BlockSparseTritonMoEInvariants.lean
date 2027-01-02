@@ -4,43 +4,61 @@ import Mathlib
   # Formal Verification of BlockSparseTritonMoEInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of block-sparse Triton MoE routing:
+  active-tile vs dense-tile bounds, convex gating output magnitude bounds,
+  and zero-expert annihilation.
 -/
 
 namespace Stratum.Universal.BlockSparseTritonMoEInvariants
 
-open Matrix
+/-- Tile and routing configuration for a block-sparse Triton MoE kernel. -/
+structure TritonMoETileConfig where
+  numExperts : ℕ
+  topK : ℕ
+  blockM : ℕ
+  blockN : ℕ
+  h_topK : topK ≤ numExperts
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Active `(token, expert)` tile assignments under top-k routing. -/
+def activeBlocks (cfg : TritonMoETileConfig) (tokens : ℕ) : ℕ :=
+  tokens * cfg.topK
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Dense `(token, expert)` tile assignments if all experts were evaluated. -/
+def denseBlocks (cfg : TritonMoETileConfig) (tokens : ℕ) : ℕ :=
+  tokens * cfg.numExperts
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Gated MoE expert combination `∑ i, gates[i] * expertOut[i]`. -/
+def moeWeightedCombine {e : ℕ} (gates expertOut : Fin e → ℝ) : ℝ :=
+  ∑ i : Fin e, gates i * expertOut i
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Top-k block-sparse routing evaluates at most as many blocks as dense routing. -/
+theorem activeBlocks_le_dense (cfg : TritonMoETileConfig) (tokens : ℕ) :
+    activeBlocks cfg tokens ≤ denseBlocks cfg tokens := by
+  unfold activeBlocks denseBlocks
+  exact Nat.mul_le_mul_left tokens cfg.h_topK
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Normalized non-negative routing gates preserve uniform expert magnitude bounds `M`. -/
+theorem moeWeightedCombine_bounded {e : ℕ} (gates expertOut : Fin e → ℝ) (M : ℝ)
+    (hg_nonneg : ∀ i, 0 ≤ gates i) (hg_sum : ∑ i : Fin e, gates i = 1)
+    (hout : ∀ i, |expertOut i| ≤ M) :
+    |moeWeightedCombine gates expertOut| ≤ M := by
+  unfold moeWeightedCombine
+  calc
+    |∑ i : Fin e, gates i * expertOut i|
+        ≤ ∑ i : Fin e, |gates i * expertOut i| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i : Fin e, gates i * |expertOut i| := by
+        refine Finset.sum_congr rfl fun i _ => ?_
+        rw [abs_mul, abs_of_nonneg (hg_nonneg i)]
+    _ ≤ ∑ i : Fin e, gates i * M := by
+        refine Finset.sum_le_sum fun i _ =>
+          mul_le_mul_of_nonneg_left (hout i) (hg_nonneg i)
+    _ = M := by
+        rw [← Finset.sum_mul, hg_sum, one_mul]
+
+/-- Zero expert outputs yield exact zero combined output. -/
+theorem moeWeightedCombine_zero_experts {e : ℕ} (gates : Fin e → ℝ) :
+    moeWeightedCombine gates (fun _ => 0) = 0 := by
+  unfold moeWeightedCombine
+  simp
 
 end Stratum.Universal.BlockSparseTritonMoEInvariants

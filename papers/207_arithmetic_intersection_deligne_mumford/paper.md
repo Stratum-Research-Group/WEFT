@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard cross-attention mechanisms in multi-modal transformers evaluate dense query-key dot products across unconstrained Euclidean manifolds, resulting in quadratic memory growth and unbounded entropy dissipation over long sequence lengths. We introduce **Arithmetic Stack Attention (ASA)**, formulating cross-attention token alignments via Gillet-Soulé **arithmetic intersection theory** extended to regular **Deligne-Mumford stacks** $\overline{\mathcal{M}}_{g, n}$. By viewing query and key token streams as arithmetic cycles $\hat{\mathcal{Z}}_Q, \hat{\mathcal{Z}}_K \in \widehat{\operatorname{CH}}^1(\overline{\mathcal{M}}_{g, n})$ equipped with Green currents $g_Q, g_K$, ASA defines attention weights through the arithmetic intersection pairing:

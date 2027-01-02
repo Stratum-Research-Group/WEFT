@@ -7,10 +7,11 @@ from pathlib import Path
 
 
 def test_lean_orthonormality_bounds():
-    lean_file = Path(__file__).parent.parent / "formal" / "OrthonormalityBounds.lean"
+    repo_root = Path(__file__).parent.parent
+    lean_file = repo_root / "formal" / "OrthonormalityBounds.lean"
     assert lean_file.exists(), f"Lean file not found: {lean_file}"
 
-    res = subprocess.run(["lean", str(lean_file)], capture_output=True, text=True)
+    res = subprocess.run(["lake", "env", "lean", str(lean_file)], cwd=str(repo_root), capture_output=True, text=True)
     assert res.returncode == 0, f"Lean verification failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
     assert len(res.stdout.strip()) == 0, f"Unexpected stdout: {res.stdout}"
 

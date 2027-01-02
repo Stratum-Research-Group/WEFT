@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -47,5 +48,12 @@ theorem lemma_partition_distributive (k a b : Nat) :
 theorem subgoal_annihilation (g : Nat) :
     g - g = 0 := by
   exact Nat.sub_self g
+
+/-- Continuous Conjecture Score Margin:
+    If conjecture confidence c₁ ≤ c₂ and threshold τ ≤ c₁, then τ ≤ c₂. -/
+theorem continuous_conjecture_margin (τ c₁ c₂ : ℝ)
+    (h1 : τ ≤ c₁) (h12 : c₁ ≤ c₂) :
+    τ ≤ c₂ :=
+  le_trans h1 h12
 
 end Weft.ConjectureDiscoveryInvariants

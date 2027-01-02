@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 We report the first complete, 100% sub-bit deconstruction of a frontier 70B foundation model. Across all 30 shards of **Llama-3.3-70B-Instruct** (562 linear projection layers, 70.55 Billion parameters), our idempotent streaming Polar Joint-ITQ pipeline reduced 140.0 GB of raw floating-point weights into 231.6 MB of binary bitboard tensors and perimeter scale vectors, achieving an effective **0.0232 BPW** ($689.4\times$ parameter compression ratio). Evaluated against real and synthetic activations, the full-model checkpoint executes with zero NaN/Inf divergence. In parallel, Qwen-2.5-72B-Instruct crosses the 50% milestone (19 shards, 125.1 MB).

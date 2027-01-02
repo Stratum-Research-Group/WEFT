@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 This technical report serves as the canonical systems architecture document for the **WEFT Co-Processing Framework** (v3.3.0). We synthesize all newly introduced mathematical, systems, and hardware architectural components into a unified blueprint:

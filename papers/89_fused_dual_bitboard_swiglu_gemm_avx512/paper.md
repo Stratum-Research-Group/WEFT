@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Feed-forward network (FFN) blocks in state-of-the-art autoregressive architectures (Llama-3, Gemma-2, Mistral) employ gated linear units with Swish activation (SwiGLU): $\text{FFN}(\mathbf{x}) = (\text{Swish}(\mathbf{x} \mathbf{W}_{\text{gate}}) \odot (\mathbf{x} \mathbf{W}_{\text{up}})) \mathbf{W}_{\text{down}}$. In standard inference engines, executing Gate and Up projections requires dispatching two separate GEMM kernels and materializing intermediate float tensors in memory before computing the element-wise non-linearity. In this paper, we introduce a fused dual-bitboard VPOPCNTDQ GEMM kernel (`subbit_fused_swiglu_gemm_avx512`) optimized for AVX-512 F/DQ registers on AMD Zen 4 architectures. Binary weights $\mathbf{W}_{\text{gate}}, \mathbf{W}_{\text{up}} \in \{-1, +1\}$ are stored in packed 64-bit bitboards ($1\text{ bit/parameter}$). The kernel evaluates both gate and up projections concurrently within shared execution units using SIMD XNOR and vectorized hardware population count (`_mm512_popcnt_epi64`), applies an in-register numerically stable Swish non-linearity, and computes the Hadamard product entirely within CPU registers. We formally verify bitboard inner product isomorphism, projection scale associativity, and SwiGLU sign preservation in Lean 4 with 0 axioms and 0 `sorry`, demonstrating exact mathematical parity ($\Delta < 1 \times 10^{-6}$) and eliminating intermediate buffer allocation.

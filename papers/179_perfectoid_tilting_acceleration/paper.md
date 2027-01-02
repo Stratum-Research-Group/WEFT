@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Heterogeneous edge computing systems frequently execute sub-bit foundation models across hybrid execution units—combining non-Archimedean $p$-adic integer vector registers (characteristic $p$) with floating-point hardware accelerators (characteristic 0). Translating representation states across these domains induces severe valuation mismatch and numerical distortion. We introduce **Perfectoid Tilting Acceleration (PTA)**, formalizing hybrid state spaces as Scholze's perfectoid spaces $X$. By invoking the **Tilting Equivalence** $X \mapsto X^\flat$, PTA establishes an exact equivalence between perfectoid fields of characteristic 0 and perfectoid fields of characteristic $p$ via the inverse limit of the Frobenius endomorphism:

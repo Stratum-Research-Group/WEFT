@@ -4,43 +4,54 @@ import Mathlib
   # Formal Verification of LiquidSoftmaxInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of numerically-stabilized softmax:
+  strict positivity of the partition function, probability simplex
+  normalization (`0 ≤ w_i ≤ 1`, `∑ w_i = 1`), and shift invariance
+  under constant logit subtraction `z - c`.
 -/
 
 namespace Stratum.Universal.LiquidSoftmaxInvariants
 
-open Matrix
+/-- Normalized exponential softmax weight at coordinate `i`. -/
+noncomputable def softmaxWeight {n : ℕ} (z : Fin n → ℝ) (i : Fin n) : ℝ :=
+  Real.exp (z i) / ∑ j : Fin n, Real.exp (z j)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- The softmax partition function `∑ exp(z j)` is strictly positive for `n > 0`. -/
+theorem softmax_denom_pos {n : ℕ} (hn : 0 < n) (z : Fin n → ℝ) :
+    0 < ∑ j : Fin n, Real.exp (z j) := by
+  have : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  exact Finset.sum_pos (fun j _ => Real.exp_pos (z j)) Finset.univ_nonempty
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Every softmax weight is non-negative. -/
+theorem softmax_nonneg {n : ℕ} (hn : 0 < n) (z : Fin n → ℝ) (i : Fin n) :
+    0 ≤ softmaxWeight z i := by
+  unfold softmaxWeight
+  exact div_nonneg (le_of_lt (Real.exp_pos (z i))) (le_of_lt (softmax_denom_pos hn z))
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Softmax weights sum to `1` over `Fin n` for `n > 0`. -/
+theorem softmax_sum_one {n : ℕ} (hn : 0 < n) (z : Fin n → ℝ) :
+    ∑ i : Fin n, softmaxWeight z i = 1 := by
+  unfold softmaxWeight
+  have h_pos : (∑ j : Fin n, Real.exp (z j)) ≠ 0 := ne_of_gt (softmax_denom_pos hn z)
+  rw [← Finset.sum_div, div_self h_pos]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Every softmax weight is bounded above by `1`. -/
+theorem softmax_le_one {n : ℕ} (hn : 0 < n) (z : Fin n → ℝ) (i : Fin n) :
+    softmaxWeight z i ≤ 1 := by
+  unfold softmaxWeight
+  have h_pos : 0 < ∑ j : Fin n, Real.exp (z j) := softmax_denom_pos hn z
+  rw [div_le_one h_pos]
+  exact Finset.single_le_sum (fun j _ => le_of_lt (Real.exp_pos (z j))) (Finset.mem_univ i)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Subtracting any constant `c` from all logits leaves softmax weights unchanged. -/
+theorem softmax_shift_invariant {n : ℕ} (_hn : 0 < n) (z : Fin n → ℝ) (c : ℝ) (i : Fin n) :
+    softmaxWeight (fun j => z j - c) i = softmaxWeight z i := by
+  unfold softmaxWeight
+  have h_exp : ∀ j : Fin n, Real.exp (z j - c) = Real.exp (-c) * Real.exp (z j) := by
+    intro j
+    rw [sub_eq_add_neg, Real.exp_add, mul_comm]
+  simp_rw [h_exp, ← Finset.mul_sum]
+  have h_ne : Real.exp (-c) ≠ 0 := ne_of_gt (Real.exp_pos (-c))
+  exact mul_div_mul_left _ _ h_ne
 
 end Stratum.Universal.LiquidSoftmaxInvariants

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving multiple concurrent tenants on shared accelerator memory requires strict cryptographic and operational isolation between tenant parameter slices. We introduce **Motivic Picard-Lefschetz Monodromy for Multi-Tenant Inference Sharding**. When a family of quantized weight varieties $\pi: \mathcal{W} \to S$ acquires nodal singularities along a discriminant locus $\Delta \subset S$, encircling a critical point induces a Picard-Lefschetz monodromy operator $T_\delta: H^k(W_s) \to H^k(W_s)$ defined by:

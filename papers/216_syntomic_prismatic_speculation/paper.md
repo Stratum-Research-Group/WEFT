@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding in foundation models accelerates autoregressive inference by generating draft tokens via lightweight approximations followed by verification against the target model. However, conventional verification relying on continuous floating-point logit thresholds $\mathcal{U} \sim [0, 1]$ frequently suffers from catastrophic rejection cascading caused by rounding noise and intermediate numerical divergence. In this paper, we present an asymmetric framework using Bhatt-Morrow-Scholze syntomic cohomology $\mathbb{Z}_p(n)$ and prismatic crystals over the Bhatt-Scholze prismatic site $(X/A)_{\Delta}$ to govern speculative draft verification. By evaluating the Nygaard filtration $\mathrm{Fil}_N^n \mathbin{\Delta}_X$ and divided Frobenius morphisms $\phi_n: \mathrm{Fil}_N^n \mathbin{\Delta}_X \to \mathbin{\Delta}_X$, draft tokens are verified against discrete $p$-adic Galois lattices rather than continuous floating-point distances. We formally prove Nygaard filtration compatibility, Frobenius divisibility, and deterministic acceptance monotonicity in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register syntomic verification engine operating at over 28.5 million token verifications per second.

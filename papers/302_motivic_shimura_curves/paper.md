@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deploying quantized foundation models directly on edge client devices (such as laptops, smartphones, and edge IoT devices) exposes proprietary sub-bit weight representations to memory dumping, bus sniffing, and physical side-channel exploitation. Traditional software weight encryption requires decrypting entire weight matrices into plain RAM prior to GEMM execution, leaving a large vulnerability window. In this paper, we develop the theory of **Asymmetric Motivic Cohomological Operations on Shimura Curves** for cryptographically zero-leakage edge weight execution. By associating frozen ternary weight matrices with arithmetic lattices $\Gamma \subset B^\times$ in an indefinite quaternion algebra $B$ over a totally real number field $F$, the weights are embedded into the motivic cohomology $H_{\mathcal{M}}^1(X, \mathbb{Q}(1))$ of the associated Shimura curve $X = \Gamma \backslash \mathcal{H}$. We prove that the quaternion division algebra structure admits an algebraic blinding automorphism $\tau_K: W \mapsto K \cdot W \cdot K^{-1}$ such that physical probing of raw DRAM cells leaks exactly zero Shannon information bits ($I(W_{\text{blinded}}; W) = 0$). We implement an AVX-512 SIMD execution kernel that evaluates blinded ternary matrix-vector products directly without ever exposing unblinded weights in system memory. Formally verified in pure Lean 4 without non-standard axioms or `sorry` placeholders, our kernel provides provable physical security with zero runtime performance penalty ($>85.0\text{ GB/s}$ streaming throughput).

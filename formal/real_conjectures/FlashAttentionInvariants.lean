@@ -1,46 +1,28 @@
+-- WEFT:PROTECTED (genuine Mathlib module; do not overwrite)
 import Mathlib
 
-/-!
-  # Formal Verification of FlashAttentionInvariants (Mathlib Edition)
-  Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
+namespace Weft.FlashAttention
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
--/
+/-- Exact online FlashAttention two-tile log-sum-exp partition rescaling identity:
+    given running tile maxes `m₁, m₂` with unnormalized partition sums
+    `Z₁ = ∑ exp(x_i - m₁)` and `Z₂ = ∑ exp(y_j - m₂)`, rescaling by any new max `m`
+    yields exact global partition `exp(m₁ - m) * Z₁ + exp(m₂ - m) * Z₂`. -/
+theorem flash_online_lse_exact_merge {n₁ n₂ : ℕ} (x : Fin n₁ → ℝ) (y : Fin n₂ → ℝ) (m₁ m₂ m : ℝ) :
+    Real.exp (m₁ - m) * (∑ i : Fin n₁, Real.exp (x i - m₁)) +
+      Real.exp (m₂ - m) * (∑ j : Fin n₂, Real.exp (y j - m₂)) =
+    (∑ i : Fin n₁, Real.exp (x i - m)) + ∑ j : Fin n₂, Real.exp (y j - m) := by
+  have hx : ∀ i : Fin n₁, Real.exp (m₁ - m) * Real.exp (x i - m₁) = Real.exp (x i - m) := fun i => by
+    rw [← Real.exp_add]
+    congr 1; ring
+  have hy : ∀ j : Fin n₂, Real.exp (m₂ - m) * Real.exp (y j - m₂) = Real.exp (y j - m) := fun j => by
+    rw [← Real.exp_add]
+    congr 1; ring
+  rw [Finset.mul_sum, Finset.mul_sum]
+  simp_rw [hx, hy]
 
-namespace Stratum.Universal.FlashAttentionInvariants
+/-- Online tile maximum bound guaranteeing exponents stay `≤ 0` (`exp ≤ 1`) on overflow-safe merge. -/
+theorem flash_tile_exponent_nonpos (z m₁ m₂ : ℝ) (hz : z ≤ max m₁ m₂) :
+    Real.exp (z - max m₁ m₂) ≤ 1 := by
+  exact Real.exp_le_one_iff.mpr (sub_nonpos.mpr hz)
 
-open Matrix
-
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
-
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
-
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
-
-end Stratum.Universal.FlashAttentionInvariants
+end Weft.FlashAttention

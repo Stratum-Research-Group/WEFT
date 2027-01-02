@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 We present a unified runtime architecture for the WEFT foundation engine that eliminates manual build-target fragmentation across heterogeneous x86-64 hardware. By querying architectural feature flags at runtime via `CPUID`, the execution pipeline seamlessly directs matrix-vector and attention kernels to AVX-512 VPOPCNTDQ, AVX2 with hardware popcount, or scalar fallbacks without re-compilation or virtual dispatch overhead. Additionally, we introduce an AVX-512 vectorized speculative tree verification kernel for Multi-Token Prediction (MTP) architectures and an FP8 E4M3 dynamic range cache for context lengths exceeding 64k tokens. All core algebraic and monotonic properties are certified in Lean 4 without empirical or axiomatic compromises.

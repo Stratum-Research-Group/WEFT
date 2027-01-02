@@ -4,43 +4,56 @@ import Mathlib
   # Formal Verification of VocabularyProjectionInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of vocabulary projection and logit stabilization:
+  active-token vocabulary pruning operation counts, shift-invariance of logit
+  ordering (argmax preservation), and non-positivity after max-subtraction.
 -/
 
 namespace Stratum.Universal.VocabularyProjectionInvariants
 
-open Matrix
+/-- Configuration for dense vs pruned output vocabulary projection. -/
+structure VocabConfig where
+  vocabSize : ℕ
+  hiddenDim : ℕ
+  activeVocab : ℕ
+  h_active : activeVocab ≤ vocabSize
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Multiply-add count for full dense vocabulary projection. -/
+def denseProjOps (cfg : VocabConfig) : ℕ :=
+  cfg.vocabSize * cfg.hiddenDim
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Multiply-add count for active-subset pruned vocabulary projection. -/
+def prunedProjOps (cfg : VocabConfig) : ℕ :=
+  cfg.activeVocab * cfg.hiddenDim
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Numerically stabilized shifted logit `logits[i] - c`. -/
+def logitShift {v : ℕ} (logits : Fin v → ℝ) (c : ℝ) (i : Fin v) : ℝ :=
+  logits i - c
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Pruned vocabulary projection performs at most as many operations as dense projection. -/
+theorem pruned_vocab_ops_le_dense (cfg : VocabConfig) :
+    prunedProjOps cfg ≤ denseProjOps cfg := by
+  unfold prunedProjOps denseProjOps
+  exact Nat.mul_le_mul_right cfg.hiddenDim cfg.h_active
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+/-- Subtracting a constant `c` from all logits preserves pairwise ordering (argmax invariant). -/
+theorem logitShift_preserves_order {v : ℕ} (logits : Fin v → ℝ) (c : ℝ) (i j : Fin v) :
+    logits i ≤ logits j ↔ logitShift logits c i ≤ logitShift logits c j := by
+  unfold logitShift
+  constructor <;> intro h <;> linarith
+
+/-- Subtracting an upper bound `m` renders every shifted logit non-positive (`≤ 0`). -/
+theorem logitShift_max_nonpos {v : ℕ} (logits : Fin v → ℝ) (m : ℝ)
+    (hm : ∀ i, logits i ≤ m) (i : Fin v) :
+    logitShift logits m i ≤ 0 := by
+  unfold logitShift
+  linarith [hm i]
+
+/-- Any token achieving the maximum logit `m` maps to exact `0` under max-subtraction. -/
+theorem logitShift_argmax_zero {v : ℕ} (logits : Fin v → ℝ) (m : ℝ) (k : Fin v)
+    (hk : logits k = m) :
+    logitShift logits m k = 0 := by
+  unfold logitShift
   linarith
 
 end Stratum.Universal.VocabularyProjectionInvariants

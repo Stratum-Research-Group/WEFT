@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-scale foundation models (processing text, high-resolution imagery, and hierarchical code) suffer from geometric distortion when token sequences are resized or re-quantized across variable context resolutions. We introduce **Motivic Homotopy Attention (MHA)**, formalizing token embedding manifolds within the Morel-Voevodsky framework of **$\mathbb{A}^1$-motivic homotopy theory** $\mathcal{H}(k)$. By inverting the affine line $\mathbb{A}^1$ and localizing with respect to the Nisnevich topology on smooth schemes $\operatorname{Sm}_k$, MHA constructs attention mechanisms that are strictly homotopy invariant under continuous affine polynomial scalings:

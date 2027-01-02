@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-attention mechanisms between high-dimensional prompt prompts and frozen sub-bit model weights exhibit asymmetric representation distortion due to an intrinsic mismatch between query and key-value topological manifolds. We introduce **Homological Mirror Cross-Attention (HMCA)**, proving that the cross-attention duality can be formalized as Kontsevich's Homological Mirror Symmetry (HMS). We construct a categorical equivalence between the derived category of coherent sheaves $D^b \operatorname{Coh}(X)$ on a complex Calabi-Yau target manifold $X$ (B-model, representing frozen weights) and the derived Fukaya category $D^\pi \operatorname{Fuk}(Y)$ of Lagrangian submanifolds on a mirror symplectic manifold $Y$ (A-model, representing dynamic prompt activations):

@@ -4,6 +4,7 @@ Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nicholas Charles Mynhardt
 -/
+import Mathlib
 
 set_option linter.unusedVariables false
 
@@ -1142,5 +1143,12 @@ theorem th_160_dst (H C B : Nat) (h_red : H ≤ C) (h_bound : C ≤ B) :
 theorem frontier160_lattice_sound (steps depth : Nat) :
     steps ≤ steps + depth := by
   exact Nat.le_add_right steps depth
+
+/-- Continuous Frontier160 Convergence Margin:
+    If residual R₀ contracts by factor γ ∈ (0, 1), then γ * R₀ < R₀ for R₀ > 0. -/
+theorem continuous_frontier160_contraction (γ R₀ : ℝ)
+    (hγ1 : γ < 1) (hR : 0 < R₀) :
+    γ * R₀ < R₀ := by
+  nlinarith
 
 end Weft.Frontier160

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deep sequence encoders construct state representations whose expressive power depends on preserving algebraic tensor relations across depth. We develop **Motivic Galois Tannakian Fundamental Groups for Deep State Encoders**. By viewing the category of hidden state transition functors $\mathcal{C}_{\text{enc}}$ as a neutral Tannakian category over $\mathbb{Q}$, the Tannakian fundamental group $\pi_1^{\text{Tann}}(\mathcal{C}_{\text{enc}}, \omega)$ classifies all depth-invariant algebraic relations. We prove that sub-bit LittleBit-2 factorizations preserve the maximal torus $T \subset \pi_1^{\text{Tann}}$, preventing hidden state collapse and catastrophic drift across arbitrary network depths. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

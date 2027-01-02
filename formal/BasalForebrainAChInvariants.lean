@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Basal Forebrain Acetylcholine (BF-ACh) Attention Cue Detection & Expected Uncertainty Invariants
 -- Formal verification of cholinergic neuromodulatory sensory enhancement and recurrent suppression:
 -- 1. Yu & Dayan (2005) Expected Uncertainty and Acetylcholine Signaling.
@@ -82,5 +83,13 @@ theorem feedforward_signal_monotone_input (s : AChState) (in1 in2 : Nat) (h_in :
   dsimp [feedforwardSignal, feedforwardGain]
   apply Nat.mul_le_mul_left
   exact h_in
+
+/-- Continuous BF-ACh Feedforward-to-Recurrent Gain Ratio:
+    For non-negative ACh concentration c ≥ 0, feedforward gain g_ff ≥ 0, and input x₁ ≤ x₂,
+    the modulated feedforward signal g_ff * x₁ ≤ g_ff * x₂. -/
+theorem continuous_ach_feedforward_monotonic (g_ff x₁ x₂ : ℝ)
+    (hg : 0 ≤ g_ff) (hx : x₁ ≤ x₂) :
+    g_ff * x₁ ≤ g_ff * x₂ :=
+  mul_le_mul_of_nonneg_left hx hg
 
 end Weft.Formal.BasalForebrainACh

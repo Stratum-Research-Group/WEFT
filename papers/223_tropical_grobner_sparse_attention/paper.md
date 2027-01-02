@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse key-value attention mechanisms frequently suffer from fill-in blowup and memory access cache misses when low-rank or sparse factorization updates introduce new non-zero entries during autoregressive decoding. In this paper, we present an asymmetric realization of Bernd Sturmfels' tropical toric ideals $I_\mathcal{A}$ and initial ideals $\mathrm{in}_\mathbf{w}(I_\mathcal{A})$ under polyhedral Gröbner bases to structure sparse attention matrix factorizations. By aligning the attention sparsity pattern with the vertices of a regular triangulation $\Delta_\mathbf{w}(\mathcal{A})$, the division algorithm with respect to the initial ideal guarantees zero fill-in: every reduction step replaces higher monomials with strictly smaller monomial terms in the Gröbner term order. We formally verify monomial division termination, degree preservation, and initial ideal non-negativity in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 sparse matrix-vector multiplication engine sustaining over 38.6 million tokens per second.

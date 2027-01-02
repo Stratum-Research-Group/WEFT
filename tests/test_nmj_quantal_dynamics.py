@@ -40,6 +40,11 @@ def test_fused_nmj_epp_step_kernel():
     assert torch.all(epp_low < 15.0)
     assert torch.all(fired_low == 0.0)
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-nmj-quantal')), reason="needs local build artifact: build/weft-bench-nmj-quantal")
 def test_nmj_avx2_binary():
     bin_path = Path("build/weft-bench-nmj-quantal")
     assert bin_path.exists()

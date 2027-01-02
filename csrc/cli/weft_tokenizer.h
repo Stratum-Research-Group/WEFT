@@ -190,6 +190,9 @@ class Tokenizer {
             }
             if (const Json* b = c.get("bos_token")) bos_token = tok_str(*b); if (const Json* e = c.get("eos_token")) eos_token = tok_str(*e);
         } catch (const std::exception&) { /* no config: text encode/decode still work */ }
+        if (chat_template.empty()) {
+            try { chat_template = slurp(dir + "/chat_template.jinja"); } catch (const std::exception&) {}
+        }
     }
 
     int strip_start = 0;  // decoder Strip{content:" ", start:n, stop:0}: drop up to n leading spaces from the decoded text (Llama-2/Mistral/Phi-3)

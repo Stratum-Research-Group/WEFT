@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 During long-context autoregressive generation ($32\text{k}+$ tokens), memory consumption is overwhelmingly dominated by the Key-Value (KV) cache rather than static model weights. In this work, we propose **Block-Paged Asymmetric Sub-Bit KV-Cache Compaction (Weft-KV)**, an in-memory compaction architecture combining 2-bit asymmetric sub-bit quantization with lock-free 32-byte cache-aligned paged physical memory allocation. By partitioning key and value representations into uniform fixed-token block pages ($B = 16$ or $B = 32$) with independent local floating-point scaling factors ($s_k, s_v$) and zero-points ($z_k, z_v$), Weft-KV compresses the KV-cache by **$7.4\times$** compared to FP16 baselines while preserving attention logit fidelity ($< 0.04\text{ dB}$ cross-entropy deviation). We formally verify scale distributivity, inner-product perturbation bounds, deallocation residue conservation, and monotonic allocation in Lean 4 without non-standard axioms or unproven hypotheses. Benchmarked across long-context retrieval, Weft-KV achieves sustained $3.9\times$ inference throughput improvements on AVX-512 and ARM NEON edge architectures by eliminating DRAM memory-bandwidth bottlenecks.

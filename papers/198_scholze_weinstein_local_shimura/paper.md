@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Heterogeneous edge accelerators (incorporating CPUs, GPUs, NPUs, and neuromorphic cores) store neural parameters across incompatible hardware memory representations, forcing costly serialize-deserialize cycles and precision conversions. We introduce **Scholze-Weinstein Memory Morphisms (SWMM)**, formalizing memory transfer across distinct hardware spaces via **moduli spaces of local Shimura varieties** $\mathcal{M}_{(G, b, \mu)}$. Under Scholze and Weinstein's classification, local Shimura varieties are spatial diamonds over $\operatorname{Spa}(\breve{\mathbb{Q}}_p)$ parametrizing $p$-divisible groups with additional tensor structures. We prove that the Grothendieck-Messing period map:

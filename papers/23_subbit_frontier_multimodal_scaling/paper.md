@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 As foundation model architectures transition toward unified multi-modal representations encompassing text, vision, and audio, parameter footprints explode, imposing severe memory bottlenecks. In this work, we demonstrate that the low-rank binary factorization and Joint Iterative Quantization (Joint-ITQ) framework established in the `.weft` standard scales smoothly from small language models ($2$B) to extreme-scale multi-modal foundation models ($12$B to $70$B).

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Cross-architecture weight reuse and model merging across distinct transformer families (e.g., LLaMA, Qwen, and Gemma) typically require expensive retraining, distillation, or heuristic parameter alignment algorithms that suffer from feature distortion. In this work, we present an asymmetric formulation utilizing Alexander Grothendieck's anabelian geometry and the section conjecture for étale fundamental groups $\Pi_1(X)$ to execute zero-shot architectural translation. By proving that the topology of the neural attention graph over a number field is completely determined by the group homomorphism structure of its étale fundamental group $\pi_1^{\text{ét}}$, continuous sections $s: G_k \to \Pi_1$ classify canonical semantic geodesics. Translating parameters across architectures is thus reduced to an outer isomorphism in $\mathrm{Out}(\Pi_1)$, enabling direct zero-shot parameter cross-compilation without training data. We formally verify section composition, homomorphism preservation, and outer automorphism invariance in pure Lean 4 with 0 axioms and 0 `sorry`, accompanied by an AVX-512 in-register parameter translation kernel operating at over 28.6 GB/s.

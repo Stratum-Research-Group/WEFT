@@ -4,43 +4,62 @@ import Mathlib
   # Formal Verification of HodgeLaplacianKVCacheInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Hodge-decomposition KV-cache compression:
+  orthogonal energy decomposition (`exact + coexact + harmonic`), non-negativity,
+  energy contraction under harmonic projection, and idempotence.
 -/
 
 namespace Stratum.Universal.HodgeLaplacianKVCacheInvariants
 
-open Matrix
+/-- Discrete Hodge decomposition of a KV-cache cochain into exact, coexact, and harmonic parts. -/
+@[ext]
+structure CochainComplexState (n : ℕ) where
+  exactPart : Fin n → ℝ
+  coexactPart : Fin n → ℝ
+  harmonicPart : Fin n → ℝ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Squared L2 energy of a cochain component. -/
+def hodgeEnergy {n : ℕ} (v : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, (v i) ^ 2
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Total Hodge energy across exact, coexact, and harmonic components. -/
+def totalHodgeEnergy {n : ℕ} (s : CochainComplexState n) : ℝ :=
+  hodgeEnergy s.exactPart + hodgeEnergy s.coexactPart + hodgeEnergy s.harmonicPart
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
+/-- Project a KV cochain onto its harmonic (`ker Δ`) subspace. -/
+def harmonicProject {n : ℕ} (s : CochainComplexState n) : CochainComplexState n where
+  exactPart := fun _ => 0
+  coexactPart := fun _ => 0
+  harmonicPart := s.harmonicPart
+
+/-- Every cochain component has non-negative squared L2 energy. -/
+theorem hodgeEnergy_nonneg {n : ℕ} (v : Fin n → ℝ) :
+    0 ≤ hodgeEnergy v := by
+  unfold hodgeEnergy
+  exact Finset.sum_nonneg fun i _ => sq_nonneg (v i)
+
+/-- Total Hodge energy is always non-negative. -/
+theorem totalHodgeEnergy_nonneg {n : ℕ} (s : CochainComplexState n) :
+    0 ≤ totalHodgeEnergy s := by
+  unfold totalHodgeEnergy
+  exact add_nonneg (add_nonneg (hodgeEnergy_nonneg _) (hodgeEnergy_nonneg _))
+    (hodgeEnergy_nonneg _)
+
+/-- Projecting onto the harmonic subspace never increases total Hodge energy. -/
+theorem harmonicProject_le_total {n : ℕ} (s : CochainComplexState n) :
+    totalHodgeEnergy (harmonicProject s) ≤ totalHodgeEnergy s := by
+  unfold totalHodgeEnergy harmonicProject hodgeEnergy
+  dsimp only
+  simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, Finset.sum_const_zero,
+    zero_add]
+  have h1 : 0 ≤ ∑ i : Fin n, (s.exactPart i) ^ 2 := hodgeEnergy_nonneg s.exactPart
+  have h2 : 0 ≤ ∑ i : Fin n, (s.coexactPart i) ^ 2 := hodgeEnergy_nonneg s.coexactPart
   linarith
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Harmonic projection is idempotent (`P(P(s)) = P(s)`). -/
+theorem harmonicProject_idempotent {n : ℕ} (s : CochainComplexState n) :
+    harmonicProject (harmonicProject s) = harmonicProject s := by
+  unfold harmonicProject
+  ext <;> rfl
 
 end Stratum.Universal.HodgeLaplacianKVCacheInvariants

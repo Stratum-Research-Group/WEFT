@@ -40,6 +40,11 @@ def test_dna_search_microbench_binary():
     assert "[RESULT] Alignment Rate" in result.stdout
     assert "M aligns/sec" in result.stdout
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'checkpoints/weft2_aligned_instruct/alignment_manifest.json')), reason="needs local build artifact: checkpoints/weft2_aligned_instruct/alignment_manifest.json")
 def test_post_pretrain_align_manifest():
     """Verify checkpoints/weft2_aligned_instruct/alignment_manifest.json exists and is valid."""
     manifest_file = Path("checkpoints/weft2_aligned_instruct/alignment_manifest.json")

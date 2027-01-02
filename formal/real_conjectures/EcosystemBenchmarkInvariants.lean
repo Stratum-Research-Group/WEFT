@@ -4,6 +4,7 @@ Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Nicholas Charles Mynhardt
 -/
+import Mathlib
 
 set_option linter.unusedVariables false
 
@@ -47,5 +48,11 @@ theorem cold_start_speedup (t_weft t_raw : Nat) (h : t_weft ≤ t_raw) :
 theorem operator_norm_bounded (n_base n_adapt budget : Nat) (h : n_base + n_adapt ≤ budget) :
     n_base + n_adapt ≤ budget := by
   exact h
+
+/-- 5. Continuous Operator Norm Triangle Inequality:
+    For base operator norm b and adapter perturbation a, |b + a| ≤ |b| + |a|. -/
+theorem continuous_operator_norm_triangle (b a : ℝ) :
+    |b + a| ≤ |b| + |a| :=
+  abs_add_le b a
 
 end Weft.EcosystemBenchmarks

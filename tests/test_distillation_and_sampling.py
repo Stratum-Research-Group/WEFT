@@ -36,6 +36,11 @@ def test_topk_sampling_microbench_binary():
     assert "[RESULT] Sampling Rate" in result.stdout
     assert "tokens/sec" in result.stdout
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/distillation_runs')), reason="needs local build artifact: build/distillation_runs")
 def test_distillation_manifest_exists():
     """Verify build/distillation_runs/distillation_manifest.json exists and is valid."""
     manifest_file = Path("build/distillation_runs/distillation_manifest.json")

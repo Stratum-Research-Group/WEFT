@@ -4,43 +4,69 @@ import Mathlib
   # Formal Verification of TropicalGrassmannianPruningInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of tropical Grassmannian `Gr(2, 4)` Plücker
+  balancing and pruning: permutation invariance, shift invariance, double-maximum
+  attainment on the tropical Plücker relation, and threshold antitonicity.
 -/
 
 namespace Stratum.Universal.TropicalGrassmannianPruningInvariants
 
-open Matrix
+/-- Tropical 3-term Plücker sum `a ⊕ b ⊕ c = max a (max b c)`. -/
+def tropPlucker3 (a b c : ℝ) : ℝ :=
+  max a (max b c)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Tropical Plücker condition: the maximum of `{a, b, c}` is attained at least twice. -/
+def pluckerTripleBalanced (a b c : ℝ) : Prop :=
+  (a = b ∧ c ≤ a) ∨ (a = c ∧ b ≤ a) ∨ (b = c ∧ a ≤ b)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Pruning retention predicate at threshold `τ`. -/
+noncomputable def prunedPluckerKeep (τ score : ℝ) : Bool :=
+  @decide (τ ≤ score) (Classical.propDecidable _)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Tropical Plücker balancing is symmetric in the first two Plücker terms. -/
+theorem plucker_balanced_perm {a b c : ℝ} (h : pluckerTripleBalanced a b c) :
+    pluckerTripleBalanced b a c := by
+  rcases h with ⟨hab, hca⟩ | ⟨hac, hba⟩ | ⟨hbc, hab⟩
+  · exact Or.inl ⟨hab.symm, by linarith⟩
+  · exact Or.inr (Or.inr ⟨hac, by linarith⟩)
+  · exact Or.inr (Or.inl ⟨hbc, by linarith⟩)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Tropical Plücker balancing is invariant under uniform additive shifts `d`. -/
+theorem plucker_balanced_shift_invariant (a b c d : ℝ) :
+    pluckerTripleBalanced (a + d) (b + d) (c + d) ↔ pluckerTripleBalanced a b c := by
+  unfold pluckerTripleBalanced
+  constructor <;> rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩)
+  · exact Or.inl ⟨by linarith, by linarith⟩
+  · exact Or.inr (Or.inl ⟨by linarith, by linarith⟩)
+  · exact Or.inr (Or.inr ⟨by linarith, by linarith⟩)
+  · exact Or.inl ⟨by linarith, by linarith⟩
+  · exact Or.inr (Or.inl ⟨by linarith, by linarith⟩)
+  · exact Or.inr (Or.inr ⟨by linarith, by linarith⟩)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Whenever `pluckerTripleBalanced a b c` holds, at least two terms equal `tropPlucker3 a b c`. -/
+theorem plucker_balanced_attains_max {a b c : ℝ} (h : pluckerTripleBalanced a b c) :
+    (a = tropPlucker3 a b c ∨ b = tropPlucker3 a b c) ∧
+    (b = tropPlucker3 a b c ∨ c = tropPlucker3 a b c) := by
+  unfold tropPlucker3
+  rcases h with ⟨hab, hca⟩ | ⟨hac, hba⟩ | ⟨hbc, hab⟩
+  · have hmax : max a (max b c) = a := max_eq_left (max_le (le_of_eq hab.symm) hca)
+    rw [hmax]
+    exact ⟨Or.inl rfl, Or.inl hab.symm⟩
+  · have hmax : max a (max b c) = a := max_eq_left (max_le hba (le_of_eq hac.symm))
+    rw [hmax]
+    exact ⟨Or.inl rfl, Or.inr hac.symm⟩
+  · have hmax : max a (max b c) = b := by
+      rw [← hbc, max_self]
+      exact max_eq_right hab
+    rw [hmax]
+    exact ⟨Or.inr rfl, Or.inl rfl⟩
+
+/-- Raising the pruning threshold (`τ₁ ≤ τ₂`) never adds retained Plücker coordinates. -/
+theorem prunedPluckerKeep_antitone {τ₁ τ₂ s : ℝ} (hτ : τ₁ ≤ τ₂)
+    (h_keep : prunedPluckerKeep τ₂ s = true) :
+    prunedPluckerKeep τ₁ s = true := by
+  unfold prunedPluckerKeep at h_keep ⊢
+  simp only [decide_eq_true_eq] at h_keep ⊢
+  exact le_trans hτ h_keep
 
 end Stratum.Universal.TropicalGrassmannianPruningInvariants

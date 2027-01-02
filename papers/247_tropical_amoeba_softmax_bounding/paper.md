@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Transcendental softmax normalization in attention layers ($\text{softmax}(x)_i = \exp(x_i) / \sum_j \exp(x_j)$) induces numerical instability, logit explosion, and costly exponential evaluation latency on reduced-precision edge accelerators (FP16/INT8). We present **Asymmetric Tropical Toric Resolutions & Amoeba Boundaries for Attention Logit Softmax Bounding**, replacing transcendental exponentials with tropical amoeba boundary projections on toric varieties over the max-plus semiring $(\mathbb{R} \cup \{-\infty\}, \max, +)$. By projecting attention logits onto the tentacles of the non-Archimedean amoeba $\mathcal{A}(V)$, our framework computes a piecewise-linear, Lipschitz-continuous attention normalization that strictly preserves partition-of-unity ($\sum_i p_i = 1$) without division overflows or transcendental instructions. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove partition-of-unity conservation, Lipschitz gradient boundedness, and non-negativity of tropical normalized probabilities. We implement an AVX-512 SIMD kernel that computes tropical amoeba normalization using in-register max-plus and FMA operations, eliminating exponential evaluations at line-rate execution.

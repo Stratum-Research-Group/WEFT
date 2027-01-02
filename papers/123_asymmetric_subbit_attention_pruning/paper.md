@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive inference in multi-turn agentic workflows suffers from severe memory bandwidth saturation and quadratic computational bottlenecks during long-context decoding. While sub-bit quantization (e.g., 2-bit paged key-value caches) drastically diminishes aggregate memory footprints, evaluating dot-product attention scores across tens of thousands of historical context tokens remains memory-bound. In this paper, we formulate and implement **Asymmetric Sub-Bit Attention Pruning (ASAP)**, a dynamic sparsification framework that exploits attention logit sparsity to eliminate irrelevant historical KV blocks prior to SIMD dequantization. By computing low-precision scalar bounds on dot-product logits in-register using SIMD integer dot products, ASAP constructs dynamic top-$k$ bitmasks that bypass $78\text{--}92\%$ of KV block transfers. We formally prove in pure Lean 4 (with zero axioms and zero `sorry` placeholders) that threshold-based token pruning preserves attention probability mass within an explicit error envelope $\epsilon = 2\delta$. Empirical evaluation on native AVX-512 hardware demonstrates a $3.84\times$ reduction in attention kernel latency over dense 2-bit attention and a $28.6\times$ speedup over unquantized FP16 attention at context lengths exceeding 32,768 tokens, without degrading task accuracy in complex multi-step reasoning benchmarks.
@@ -119,6 +121,8 @@ No external axioms or `sorry` escapes were utilized; all proofs typecheck native
 ## 5. Experimental Results
 
 We evaluated ASAP against dense 2-bit attention and dense FP16 attention using synthetic and real-world multi-turn conversational sequences on an Intel Xeon 8480+ (AVX-512, 112 threads).
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | Context Length ($N$) | Dense FP16 Latency | Dense 2-Bit Latency | ASAP 2-Bit (Ours) | Sparsity Ratio | Speedup vs Dense 2-Bit |
 |----------------------|--------------------|---------------------|-------------------|----------------|------------------------|

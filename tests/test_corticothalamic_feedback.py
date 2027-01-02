@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_corticothalamic_feedback_triton import compute_corticothalamic_feedback_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/corticothalamic_rf_report.json",
+    "build/weft-bench-corticothalamic-feedback",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_corticothalamic_feedback_center_facilitation():
     # Layer VI feedback (l6 = 1.0) should amplify center input
     c_in = 10.0

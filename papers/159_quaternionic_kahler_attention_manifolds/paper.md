@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard multi-head attention distributes linear projection heads independently, lacking algebraic mechanisms to enforce geometric entanglement and cross-head phase coordination. As a result, multi-head subspaces drift orthogonally during long-horizon generation, incurring severe representational redundancy. In this paper, we introduce **Asymmetric Hypercomplex Quaternionic-Kähler Multi-Head Manifolds & Sp(n) Holonomy**, grouping attention heads into quartets operating over Quaternionic-Kähler manifolds $(M^{4n}, g, \mathcal{I}, \mathcal{J}, \mathcal{K})$ equipped with parallel quaternionic subbundles $\mathcal{Q} \subset \text{End}(TM)$ and reduced holonomy group $\text{Hol}(g) \subseteq \text{Sp}(n) \text{Sp}(1)$. The fundamental parallel 4-form:

@@ -4,43 +4,52 @@ import Mathlib
   # Formal Verification of DerivedNoncommutativeKVDedupInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of KV-cache block deduplication:
+  unique-hash cardinality bounds, deduplicated byte footprint savings,
+  full collapse of identical blocks to 1 page, and non-emptiness.
 -/
 
 namespace Stratum.Universal.DerivedNoncommutativeKVDedupInvariants
 
-open Matrix
+/-- Set of unique content hashes across `n` logical KV blocks. -/
+def uniqueHashes {n : ℕ} (blocks : Fin n → ℕ) : Finset ℕ :=
+  Finset.univ.image blocks
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Number of distinct physical KV blocks after deduplication. -/
+def dedupBlockCount {n : ℕ} (blocks : Fin n → ℕ) : ℕ :=
+  (uniqueHashes blocks).card
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Deduplicated physical byte footprint for fixed `pageBytes`. -/
+def dedupByteFootprint {n : ℕ} (pageBytes : ℕ) (blocks : Fin n → ℕ) : ℕ :=
+  dedupBlockCount blocks * pageBytes
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Deduplicated block count never exceeds the raw logical block count `n`. -/
+theorem dedupBlockCount_le_raw {n : ℕ} (blocks : Fin n → ℕ) :
+    dedupBlockCount blocks ≤ n := by
+  unfold dedupBlockCount uniqueHashes
+  calc
+    (Finset.univ.image blocks).card
+        ≤ (Finset.univ : Finset (Fin n)).card := Finset.card_image_le
+    _ = n := Finset.card_fin n
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Deduplicated byte footprint never exceeds raw footprint `n * pageBytes`. -/
+theorem dedupByteFootprint_le_raw {n : ℕ} (pageBytes : ℕ) (blocks : Fin n → ℕ) :
+    dedupByteFootprint pageBytes blocks ≤ n * pageBytes := by
+  unfold dedupByteFootprint
+  exact Nat.mul_le_mul_right pageBytes (dedupBlockCount_le_raw blocks)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- When all `n > 0` logical blocks share the same hash `h`, deduplication collapses to `1` block. -/
+theorem dedupBlockCount_const {n : ℕ} (hn : 0 < n) (h : ℕ) :
+    dedupBlockCount (fun _ : Fin n => h) = 1 := by
+  unfold dedupBlockCount uniqueHashes
+  have : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  rw [Finset.image_const Finset.univ_nonempty, Finset.card_singleton]
+
+/-- Any non-empty sequence of `n > 0` blocks deduplicates to at least `1` block. -/
+theorem dedupBlockCount_pos {n : ℕ} (hn : 0 < n) (blocks : Fin n → ℕ) :
+    0 < dedupBlockCount blocks := by
+  unfold dedupBlockCount uniqueHashes
+  have : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  exact Finset.card_pos.mpr (Finset.univ_nonempty.image blocks)
 
 end Stratum.Universal.DerivedNoncommutativeKVDedupInvariants

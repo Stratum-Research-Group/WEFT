@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Paged attention requires resolving logical sequence positions to physical block addresses with minimal memory management overhead. We present **Tropical Toric Page Tables for Continuous Non-Contiguous KV-Cache Paging**, mapping page address translations to tropical toric fan stratifications. By computing page boundaries via $ tropical semiring valuations, physical page lookups degenerate into piecewise linear coordinate lookups along toric rays. We prove that the tropical intersection matrix is unimodular, ensuring collision-free page index resolution in (1)$ constant time without hash fragmentation. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 s.

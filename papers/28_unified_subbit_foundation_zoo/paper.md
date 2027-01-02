@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Post-training quantization below 1 bit per weight has historically been hindered by the representational cliff of uniform discretization. In this work, we present the comprehensive empirical and theoretical results of the WEFT Sub-Bit Foundation Model Zoo, spanning 70B+ dense transformers (Llama-3.3-70B), mixture-of-experts/reasoning models (Qwen-2.5-72B, Goedel-Prover-32B), and multimodal liquid neural networks (LiquidAI LFM3-VL-2B). By combining randomized low-rank subspace projection with Polar Joint Iterative Quantization (Joint-ITQ), all linear projection tensors are packed into 1-bit bipolar bitboards and channel scales. Evaluating cross-architecture inference throughput, we observe $17.2$–$52.5$ tokens per second on commodity CPU SIMD architectures at extreme compression ratios between $179.5\times$ and $1004.3\times$ ($0.0159$–$0.0892$ bits per weight). All storage monotonicity theorems and zero-bit asymptotic convergence bounds are mechanically certified in the Lean 4 formal proof assistant.

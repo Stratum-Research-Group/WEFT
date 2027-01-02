@@ -4,43 +4,77 @@ import Mathlib
   # Formal Verification of AttentionPruningSparsityInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of sparse attention weight pruning:
+  kept-token cardinality bounds, non-negativity preservation, total weight
+  contraction, and value-aggregation perturbation bounds.
 -/
 
 namespace Stratum.Universal.AttentionPruningSparsityInvariants
 
-open Matrix
+/-- Boolean keep-mask over `n` key/value positions. -/
+abbrev AttentionMask (n : ℕ) := Fin n → Bool
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Apply sparse pruning mask `mask` to attention weights `w`. -/
+def maskedWeights {n : ℕ} (w : Fin n → ℝ) (mask : AttentionMask n) (i : Fin n) : ℝ :=
+  if mask i then w i else 0
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Number of unpruned (retained) key/value positions under `mask`. -/
+def keptCount {n : ℕ} (mask : AttentionMask n) : ℕ :=
+  (Finset.univ.filter fun i => mask i = true).card
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Retained token count never exceeds the sequence length `n`. -/
+theorem keptCount_le_seqLen {n : ℕ} (mask : AttentionMask n) :
+    keptCount mask ≤ n := by
+  unfold keptCount
+  calc
+    (Finset.univ.filter fun i : Fin n => mask i = true).card
+        ≤ (Finset.univ : Finset (Fin n)).card := Finset.card_filter_le _ _
+    _ = n := Finset.card_fin n
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Pruning preserves non-negativity of attention weights. -/
+theorem masked_weights_nonneg {n : ℕ} (w : Fin n → ℝ) (mask : AttentionMask n)
+    (hw : ∀ i, 0 ≤ w i) (i : Fin n) :
+    0 ≤ maskedWeights w mask i := by
+  unfold maskedWeights
+  cases mask i <;> simp [hw i]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Total retained attention mass never exceeds the unpruned attention mass. -/
+theorem masked_weights_sum_le {n : ℕ} (w : Fin n → ℝ) (mask : AttentionMask n)
+    (hw : ∀ i, 0 ≤ w i) :
+    ∑ i : Fin n, maskedWeights w mask i ≤ ∑ i : Fin n, w i := by
+  unfold maskedWeights
+  apply Finset.sum_le_sum
+  intro i _
+  cases mask i <;> simp [hw i]
+
+/-- Output perturbation of attention value aggregation under pruning is bounded by
+    `M * (∑ w - ∑ maskedWeights w mask)` whenever `∀ i, |v i| ≤ M`. -/
+theorem pruning_value_error_bound {n : ℕ} (w v : Fin n → ℝ) (mask : AttentionMask n) (M : ℝ)
+    (hw : ∀ i, 0 ≤ w i) (hv : ∀ i, |v i| ≤ M) :
+    |∑ i : Fin n, w i * v i - ∑ i : Fin n, maskedWeights w mask i * v i| ≤
+      M * (∑ i : Fin n, w i - ∑ i : Fin n, maskedWeights w mask i) := by
+  have h_eq : ∑ i : Fin n, w i * v i - ∑ i : Fin n, maskedWeights w mask i * v i =
+      ∑ i : Fin n, (w i - maskedWeights w mask i) * v i := by
+    rw [← Finset.sum_sub_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    ring
+  have h_diff_nonneg : ∀ i, 0 ≤ w i - maskedWeights w mask i := by
+    intro i
+    unfold maskedWeights
+    cases mask i <;> simp [hw i]
+  have h_rhs : M * (∑ i : Fin n, w i - ∑ i : Fin n, maskedWeights w mask i) =
+      ∑ i : Fin n, (w i - maskedWeights w mask i) * M := by
+    rw [← Finset.sum_sub_distrib, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => mul_comm M _
+  rw [h_eq, h_rhs]
+  calc
+    |∑ i : Fin n, (w i - maskedWeights w mask i) * v i|
+        ≤ ∑ i : Fin n, |(w i - maskedWeights w mask i) * v i| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ i : Fin n, (w i - maskedWeights w mask i) * |v i| := by
+        refine Finset.sum_congr rfl fun i _ => ?_
+        rw [abs_mul, abs_of_nonneg (h_diff_nonneg i)]
+    _ ≤ ∑ i : Fin n, (w i - maskedWeights w mask i) * M := by
+        refine Finset.sum_le_sum fun i _ =>
+          mul_le_mul_of_nonneg_left (hv i) (h_diff_nonneg i)
 
 end Stratum.Universal.AttentionPruningSparsityInvariants

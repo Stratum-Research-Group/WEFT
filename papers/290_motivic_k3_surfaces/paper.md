@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit foundation models deployed in high-radiation, industrial, or unshielded edge environments are vulnerable to physical memory faults, single-event upsets (SEUs), and persistent cell degradation in non-volatile flash and static RAM. In 1.58-bit ternary networks, an isolated bit-flip in a packed weight byte corrupts up to four ternary weights simultaneously, inducing severe layer activation drift. In this paper, we establish an algebraic error-correcting framework using motivic cohomological operations and the Picard lattice geometry of derived K3 surfaces. We associate quantized weight blocks with elements in the unimodular K3 intersection lattice $\Lambda_{K3} = U^{\oplus 3} \oplus E_8(-1)^{\oplus 2}$ of signature $(3, 19)$ and rank 22. We prove that the Mukai pairing on derived categories $\mathcal{D}^b(X)$ defines an in-register syndrome polynomial that detects and corrects multi-bit errors in SIMD registers without re-reading external storage. We implement an AVX-512 SIMD K3 lattice parity reconstructor in native C++ and formally prove K3 lattice unimodularity, discriminant group exactness, and bit-flip parity invariance in pure Lean 4.

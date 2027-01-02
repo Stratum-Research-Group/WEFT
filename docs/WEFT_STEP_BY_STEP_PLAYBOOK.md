@@ -12,7 +12,7 @@ Generated deterministically by `./weft-cmd show all --markdown`.
 | `06` | `train` | 4 | Pretraining, Multi-Scale Distillation, SFT/GRPO Alignment & RLVR |
 | `07` | `serve` | 4 | Interactive Chat, FastAPI & Native C++20 Inference + Physics Microservices |
 | `08` | `test` | 7 | Full Pytest, Regression Guardrails & Architecture Verification Tiers |
-| `09` | `bench` | 4 | Speculative Decoding, Triton Kernels & GEMM Throughput Benchmarks |
+| `09` | `bench` | 5 | Speculative Decoding, Triton Kernels & GEMM Throughput Benchmarks |
 | `10` | `docs` | 7 | Manuscript Audits, KaTeX Linting, Offline HTML Reader & Monograph Exports |
 | `11` | `new-domain` | 8 | End-to-End Recipe: Adding a New WEFT Canon Volume/Chapter + Formal + Kernel + API |
 | `12` | `release` | 5 | Vector/BOM Audits, QA Gatekeeper, Checksums & Local Bundle Packaging |
@@ -305,17 +305,17 @@ uv run python scripts/benchmark_avx512_gemv.py
 
 ## Phase 05 (`models`): Sub-Bit (.weft3/.weft4/.weft5/.weft) Conversion, Inspection & Quantization Drift
 
-### `05.1` — Convert Dense `.safetensors` Checkpoint to Sub-Bit `.weft` Container  
+### `05.1` — Convert Dense `.safetensors` Checkpoint to Sub-Bit / Polytope `.weft` Container  
 **Phase:** `models` | **Type:** `template`
 
 ```bash
-uv run weft convert --input <model.safetensors> --output <model.weft> --rank 64 --adaptive
+uv run weft convert --input <model.safetensors> --output <model.weft> --quant-mode e8_ldlq --u4-scales
 ```
 
-- **Purpose:** Run SVD/bitplane decomposition and write a 64-byte aligned `.weft` binary container with adaptive rank bit-allocation.
+- **Purpose:** Run SVD/bitplane or E8/Leech24 lattice quantization (`subbit`, `e8_polytope`, `e8_ldlq`, `leech24_ldlq`, optional `--u4-scales`) and write a 64-byte aligned `.weft` binary container.
 - **Key Files:** `weft/cli.py`, `weft/converter.py`, `weft/format.py`
 - **Expected Output:** Saved `.weft` container reporting effective BPW and compression duration.
-- **Pitfalls:** Template command — replace `<model.safetensors>` and `<model.weft>` with real local paths.
+- **Pitfalls:** Template command — replace `<model.safetensors>` and `<model.weft>` with real local paths; pass `--no-verify-checksum` to `weft serve` / `eval_fidelity.py` when skipping SHA-256 verification on trusted local NVMe.
 
 ### `05.2` — Inspect Single `.weft` Container or Multi-Shard Model Fleet Directory  
 **Phase:** `models` | **Type:** `read-only`
@@ -606,6 +606,18 @@ uv run python benchmarks/benchmark_weft_gemm_throughput.py
 - **Key Files:** `benchmarks/benchmark_weft_gemm_throughput.py`
 - **Expected Output:** TFLOPS / GOPS table printed cleanly.
 - **Pitfalls:** Close heavy background processes for low-variance timings.
+
+### `09.5` — Benchmark 4L-1024 Decode Throughput (`subbit` / `e8_ldlq` / `leech24_ldlq`)  
+**Phase:** `bench` | **Type:** `bench`
+
+```bash
+uv run python scripts/bench_decode.py --tokens 32
+```
+
+- **Purpose:** Measure end-to-end token generation throughput (`tok/s`, `ms/tok`) on CUDA (`CUDAGraph` + static KV-cache) or CPU.
+- **Key Files:** `scripts/bench_decode.py`, `weft/serve_any.py`
+- **Expected Output:** JSON summary reporting `tok_per_s` and `ms_per_tok` for each quantization mode.
+- **Pitfalls:** Pass `--device cpu` to benchmark AVX-512 / PyTorch CPU decode explicitly.
 
 ## Phase 10 (`docs`): Manuscript Audits, KaTeX Linting, Offline HTML Reader & Monograph Exports
 

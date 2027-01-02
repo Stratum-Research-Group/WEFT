@@ -17,9 +17,24 @@ inline std::string trim_ws(const std::string& s) {
     return s.substr(a, b - a);
 }
 
+inline std::string strip_gemma4_thinking(const std::string& s) {
+    std::string out;
+    size_t pos = 0;
+    while (pos < s.size()) {
+        size_t a = s.find("<|channel>thought\n", pos);
+        if (a == std::string::npos) { out.append(s, pos, std::string::npos); break; }
+        out.append(s, pos, a - pos);
+        size_t b = s.find("<channel|>", a + 18);
+        if (b == std::string::npos) break;
+        pos = b + 10;
+    }
+    return trim_ws(out);
+}
+
 inline std::string chat_family(const Tokenizer& t) {
     const std::string& c = t.chat_template;
     if (c.empty()) throw std::runtime_error("no chat_template in tokenizer_config.json: use a plain prompt or prompt_ids");
+    if (c.find("Google Gemma 4 Canonical Chat Template") != std::string::npos || (c.find("<|turn>") != std::string::npos && c.find("<turn|>") != std::string::npos)) return "gemma4";
     if (c.find("<|im_start|>") != std::string::npos && c.find("You are Qwen, created by Alibaba Cloud") != std::string::npos) return "qwen25";
     if (c.find("<|start_header_id|>") != std::string::npos && c.find("Cutting Knowledge Date") != std::string::npos) return "llama3";
     if (c.find("<start_of_turn>") != std::string::npos && c.find("System role not supported") != std::string::npos) return "gemma2";
@@ -29,7 +44,7 @@ inline std::string chat_family(const Tokenizer& t) {
     if (c == PHI3) return "phi3";
     // Mistral v0.3 style ([AVAILABLE_TOOLS]/[TOOL_CALLS] template). Tools are not supported here; see render_chat.
     if (c.find("[AVAILABLE_TOOLS]") != std::string::npos && c.find("[INST]") != std::string::npos && c.find("[TOOL_CALLS]") != std::string::npos) return "mistral3";
-    throw std::runtime_error("unsupported chat_template family (supported: Qwen2.5, Llama 3.x, Gemma 2/3, Phi-3-mini-4k, Mistral v0.3): use a plain prompt or prompt_ids");
+    throw std::runtime_error("unsupported chat_template family (supported: Qwen2.5, Llama 3.x, Gemma 2/3/4, Phi-3-mini-4k, Mistral v0.3): use a plain prompt or prompt_ids");
 }
 
 inline std::string render_chat(const Tokenizer& t, const Json& messages, bool add_generation_prompt = true) {
@@ -43,7 +58,23 @@ inline std::string render_chat(const Tokenizer& t, const Json& messages, bool ad
         ms.push_back({m.at("role").s, c.s});
     }
     std::string out;
-    if (fam == "qwen25") {
+    if (fam == "gemma4") {
+        out += t.bos_token;
+        size_t i0 = 0;
+        if (!ms.empty() && (ms[0].role == "system" || ms[0].role == "developer")) {
+            out += "<|turn>system\n" + trim_ws(ms[0].content) + "<turn|>\n";
+            i0 = 1;
+        }
+        for (size_t i = i0; i < ms.size(); ++i) {
+            if (ms[i].role != "user" && ms[i].role != "assistant" && ms[i].role != "model") {
+                throw std::runtime_error("gemma4 template: unsupported role " + ms[i].role);
+            }
+            const bool is_model = (ms[i].role == "assistant" || ms[i].role == "model");
+            const std::string body = is_model ? strip_gemma4_thinking(ms[i].content) : trim_ws(ms[i].content);
+            out += "<|turn>" + std::string(is_model ? "model" : "user") + "\n" + body + "<turn|>\n";
+        }
+        if (add_generation_prompt) out += "<|turn>model\n";
+    } else if (fam == "qwen25") {
         size_t i = 0;
         if (ms.empty() || ms[0].role != "system") out += "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n";
         for (; i < ms.size(); ++i) out += "<|im_start|>" + ms[i].role + "\n" + ms[i].content + "<|im_end|>\n";

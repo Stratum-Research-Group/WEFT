@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Linear-complexity sequence recurrence models maintain state tensors across unbounded horizons. We formulate **Derived Motivic Hodge-Deligne Splittings for Multi-Head Recurrence State Bounds**. Decomposing recurrent channel representations across derived mixed Hodge complexes, the state updates are governed by the Deligne hBcsplitting  = igoplus I^{p, q}$. We prove that under spectral decay eigenvalues $\sigma(\gamma) < 1$, the norm of the recurrent state is bounded by the arithmetic weight filtration ullet$, preventing numerical overflow and bounding state growth over infinite sequence lengths. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 s.

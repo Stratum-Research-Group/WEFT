@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Distilling frontier foundation models (such as Google DeepMind's Gemma 4 and Qwen2.5-Coder) into ultra-fast, sub-billion parameter student architectures typically demands massive GPU clusters capable of retaining 10GB--140GB teacher weights in high-bandwidth memory (HBM). For consumer developer workstations, loading these models causes immediate Out-Of-Memory (OOM) kernel panics. In this paper, we present the **Zero-RAM Sliced Distillation Pipeline**, an architecture that completely decouples teacher model file sizes from resident RAM limits. Drawing inspiration from OS paging and memory-mapped inference engines, our pipeline streams individual weight slices and token embeddings directly from disk via `safetensors.safe\_open` mmap pointers, executes intermediate activation probing on the fly, and purges tensors immediately after backpropagation. We demonstrate this technique by distilling Google's **Gemma 4 E2B** (9.6 GB, 35 layers, 262,144 vocab) into a **WEFT-2** linear recurrent student powered by Singlet Uncrossed Linear Attention (SULA). The entire distillation executes with strictly bounded $< 500$ MB host memory footprint, achieving steady feature alignment loss convergence while eliminating all quadratic KV cache retention overhead.

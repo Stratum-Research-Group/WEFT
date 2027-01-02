@@ -22,6 +22,21 @@ class Lean4Verifier:
         self.lean_bin = lean_bin or shutil.which("lean") or os.path.expanduser("~/.elan/bin/lean")
         if not os.path.exists(self.lean_bin):
             raise FileNotFoundError(f"Lean 4 binary not found at {self.lean_bin}")
+        self._lean_path: Optional[str] = None
+
+    def _get_lean_path(self, lake_bin: str, repo_root: str) -> Optional[str]:
+        if self._lean_path is not None:
+            return self._lean_path
+        res = subprocess.run(
+            [lake_bin, "env", "printenv", "LEAN_PATH"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            self._lean_path = res.stdout.strip()
+        return self._lean_path
 
     def verify_code(self, code_str: str, timeout_seconds: int = 15) -> Dict[str, Any]:
         """
@@ -42,10 +57,18 @@ class Lean4Verifier:
         try:
             uses_mathlib = "import Mathlib" in code_str
             lake_bin = shutil.which("lake") or os.path.expanduser("~/.elan/bin/lake")
+            run_env = None
             if uses_mathlib and lake_bin and os.path.exists(lake_bin):
-                cmd = [lake_bin, "env", self.lean_bin, tmp_path]
-                run_cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                run_timeout = max(timeout_seconds, 60)
+                repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                lean_path = self._get_lean_path(lake_bin, repo_root)
+                if lean_path:
+                    cmd = [self.lean_bin, tmp_path]
+                    run_env = os.environ.copy()
+                    run_env["LEAN_PATH"] = lean_path
+                else:
+                    cmd = [lake_bin, "env", self.lean_bin, tmp_path]
+                run_cwd = repo_root
+                run_timeout = max(timeout_seconds, 180)
             else:
                 cmd = [self.lean_bin, tmp_path]
                 run_cwd = None
@@ -53,6 +76,7 @@ class Lean4Verifier:
             res = subprocess.run(
                 cmd,
                 cwd=run_cwd,
+                env=run_env,
                 capture_output=True,
                 text=True,
                 timeout=run_timeout,

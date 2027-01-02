@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 High-throughput inference with quantized foundation models on edge devices produces distinctive CPU voltage regulator fluctuations and capacitor/inductor coil-whine vibrations. These acoustic and electromagnetic emissions leak token generation patterns and prompt identity to physical side-channel eavesdroppers. We develop **Side-Channel Acoustic Masking via Motivic Cohomology on K3 Surfaces with Non-Symplectic Involutions**. Let $X$ be an algebraic K3 surface equipped with a non-symplectic involution $\iota \in \operatorname{Aut}(X)$ acting as $\iota^*(\omega) = -\omega$ on the holomorphic symplectic 2-form. The Picard lattice $S_X$ and transcendental lattice $T_X$ split under $\iota$ into eigenspaces $H^2(X, \mathbb{Z}) = L^+ \oplus L^-$, where the invariant sublattice has signature $(1, r-1)$ and rank $r \le 20$. By executing ternary GEMV matrix multiplications interleaved with Picard-Lefschetz reflection permutations along $L^-$, acoustic power spectrum harmonics are randomized into uniform white noise with zero measurable mutual information leakage. Invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

@@ -20,7 +20,7 @@ def test_lean_mla_invariants_compiles():
     assert "axiom" not in content, "Found uncertified 'axiom' in MultiHeadLatentAttentionInvariants.lean"
 
     res = subprocess.run(
-        ["lean", str(lean_file)],
+        ["lake", "env", "lean", str(lean_file)], cwd=str(Path(__file__).parent.parent),
         capture_output=True,
         text=True
     )

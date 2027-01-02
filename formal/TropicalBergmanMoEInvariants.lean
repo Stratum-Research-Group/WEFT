@@ -4,43 +4,48 @@ import Mathlib
   # Formal Verification of TropicalBergmanMoEInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Bergman-fan matroid MoE routing:
+  active-cone rank bounds, exact zero-sum logit centering, and shift
+  invariance of centered Bergman routing logits.
 -/
 
 namespace Stratum.Universal.TropicalBergmanMoEInvariants
 
-open Matrix
+/-- Matroid rank and ground-set size for Bergman-fan MoE expert selection. -/
+structure MatroidRankBudget where
+  rank : ℕ
+  groundSize : ℕ
+  h_rg : rank ≤ groundSize
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Active Bergman-fan cone dimension equals the matroid rank. -/
+def bergmanActiveConeDim (b : MatroidRankBudget) : ℕ :=
+  b.rank
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Mean-centered routing logit `logits[i] - (∑ logits) / k`. -/
+noncomputable def bergmanGateScore {k : ℕ} (logits : Fin k → ℝ) (i : Fin k) : ℝ :=
+  logits i - (∑ j : Fin k, logits j) / (k : ℝ)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Active Bergman cone dimension never exceeds the ground-set expert count. -/
+theorem bergmanActiveConeDim_le_ground (b : MatroidRankBudget) :
+    bergmanActiveConeDim b ≤ b.groundSize :=
+  b.h_rg
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Mean-centered Bergman routing logits always sum to exact `0` for `k > 0`. -/
+theorem bergmanGateScore_sum_zero {k : ℕ} (hk : 0 < k) (logits : Fin k → ℝ) :
+    ∑ i : Fin k, bergmanGateScore logits i = 0 := by
+  unfold bergmanGateScore
+  rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_fin, nsmul_eq_mul]
+  have hk_ne : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hk)
+  rw [mul_div_cancel₀ _ hk_ne, sub_self]
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Adding a constant bias `c` to all routing logits leaves centered Bergman scores invariant. -/
+theorem bergmanGateScore_shift_invariant {k : ℕ} (hk : 0 < k) (logits : Fin k → ℝ)
+    (c : ℝ) (i : Fin k) :
+    bergmanGateScore (fun j => logits j + c) i = bergmanGateScore logits i := by
+  unfold bergmanGateScore
+  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_fin, nsmul_eq_mul]
+  have hk_ne : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hk)
+  rw [add_div, mul_div_cancel_left₀ c hk_ne]
+  ring
 
 end Stratum.Universal.TropicalBergmanMoEInvariants

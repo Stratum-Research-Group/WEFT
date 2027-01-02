@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Heuristic KV-cache eviction policies (e.g., Heavy Hitter, Recency) cause severe multi-hop reasoning failures because they discard activation tokens based on local attention norms rather than global derived categorical structure. We introduce **Bridgeland Stability KV-Dynamics (BS-KVD)**, formalizing token activations as objects in the bounded derived category $\mathcal{D}^b(X)$ of coherent sheaves over a smooth projective variety $X$. We equip $\mathcal{D}^b(X)$ with a Bridgeland stability condition $\sigma = (Z, \mathcal{P})$, where $Z: K(X) \to \mathbb{C}$ is a central charge and $\mathcal{P}(\phi)$ is a slicing of abelian categories indexed by phase $\phi \in \mathbb{R}$. BS-KVD proves that every token object admits a unique Harder-Narasimhan (HN) filtration into semistable factors with strictly decreasing phases: $\phi(A_1) > \phi(A_2) > \dots > \phi(A_m)$. By evicting unstable sub-objects while strictly preserving maximal phase semistable factors, BS-KVD achieves $4.85\times$ KV-cache compaction across 128k contexts with zero multi-hop retrieval regression.

@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 -- Thalamic Reticular Nucleus (TRN) Sensory Attentional Filtering & Burst-Tonic Invariants
 -- Formal verification of TRN shell topography, cross-modal lateral inhibition, and T-type Ca2+ burst-tonic gating:
 -- 1. Crick (1984) "Searchlight Hypothesis" & Halassa et al. (2014) Selective Attentional Gating.
@@ -102,5 +103,12 @@ theorem zero_input_zero_transmission (s : TRNState) (h_tonic : isBurstMode s = f
   split
   · omega
   · rfl
+
+/-- Continuous TRN Lateral Inhibition Attenuation:
+    For sensory signal s ≥ 0 and attenuation factor α ∈ [0, 1], α * s ≤ s. -/
+theorem continuous_trn_attenuation_bound (α s : ℝ)
+    (hα1 : α ≤ 1) (hs : 0 ≤ s) :
+    α * s ≤ s := by
+  nlinarith
 
 end Weft.Formal.ThalamicReticularFiltering

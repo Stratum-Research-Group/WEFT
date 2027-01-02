@@ -1,0 +1,34 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "command": "PYTHONPATH=. .venv/bin/python scripts/eval_qat_3b_g16_vs_fp16.py",
+  "train_split": "wikitext-2-raw train",
+  "eval_split": "wikitext-2-raw test",
+  "eval_windows": 128,
+  "seqlen": 512,
+  "estimator": "Straight-Through Estimator (STE), symmetric 3-bit, group_size=16, fixed FP16 group scales from gptq_3b_g16",
+  "steps": 60,
+  "lr": 1e-05,
+  "seed": 42,
+  "fp16_baseline": {
+    "ppl": 19.08018617479344,
+    "mean_nll": 2.9486504235612903
+  },
+  "fp16_finetune": {
+    "ppl": 15.945197650366534,
+    "mean_nll": 2.769157696143522,
+    "delta_nll_vs_base": -0.17949272741776845
+  },
+  "qat_init_gptq_3b_g16": {
+    "ppl": 30.606267369233525,
+    "mean_nll": 3.421204803974428,
+    "delta_nll_vs_base": 0.4725543804131376
+  },
+  "qat_after_steps": {
+    "ppl": 30.230935351670073,
+    "mean_nll": 3.4088657494860386,
+    "delta_nll_vs_base": 0.46021532592474834,
+    "delta_nll_vs_fp16_ft": 0.6397080533425168,
+    "delta_nll_vs_init": -0.012339054488389234,
+    "clears_0_2_nats": false
+  }
+}

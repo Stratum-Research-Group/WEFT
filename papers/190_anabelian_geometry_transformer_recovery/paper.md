@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Edge foundation models operating on power-constrained and noisy accelerators face hardware transient faults, DRAM row-hammer disturbances, and cache memory corruption. When internal activation vectors or parameter slices suffer non-recoverable bitflips, classical parity-check codes and modular redundancy impose excessive memory or computational overheads. We introduce **Anabelian Transformer Recovery (ATR)**, formalizing transformer state spaces through Mochizuki-Grothendieck **absolute anabelian geometry**. By encoding token interaction graphs as hyperbolic curves $X$ over number fields, ATR reconstructs the full geometric structure of corrupted activation manifolds purely from the topological group structure of their **étale fundamental groups** $\Pi_X = \pi_1^{\text{ét}}(X)$:

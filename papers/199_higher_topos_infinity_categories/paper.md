@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Hierarchical token representations in multi-layer deep transformers transition from fine-grained subword syntax to high-level semantic reasoning. In sub-bit compressed regimes, ordinary 1-topos sheaf models fail to capture higher-order coherence relations across multi-layer attention graphs, producing semantic collapse when lower-layer representations are aggregated across layer skips. We formulate hierarchical token flow through Jacob Lurie's **Higher Topos Theory** and quasi-categories ($\infty, 1$-categories). By modeling token spaces as objects in an $\infty$-topos $\mathcal{X}$, hypercomplete $\infty$-sheaves classify token cochains with full homotopical coherence data:

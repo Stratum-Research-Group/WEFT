@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sub-bit quantization of large language model weight manifolds introduces representation drift during autoregressive inference, especially when parameter vectors drift into uncalibrated regions of the parameter space. We introduce **Shimura Parameter Routing (SPR)**, formalizing transformer weight spaces as arithmetic quotients of Hermitian symmetric domains within Deligne's theory of **Shimura varieties** $\operatorname{Sh}_K(G, X)$. By associating parameter clusters with reductive algebraic groups $G$ over $\mathbb{Q}$ and congruence subgroups $K \subset G(\mathbb{A}_f)$, SPR anchors quantized sub-bit weight matrices to canonical **special points** (points of Complex Multiplication, CM). We prove that special points carry canonical definitions over abelian extensions of reflex fields $E(G, X)$ via the reciprocity law of class field theory, preventing numerical drift and coordinate degeneration. Realized as an AVX-512 vector routing kernel, SPR achieves a $3.84\times$ reduction in cumulative perplexity drift across 100k-token horizons while delivering zero-copy in-register parameter selection.

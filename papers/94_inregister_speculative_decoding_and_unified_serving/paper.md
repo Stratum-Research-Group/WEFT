@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 We present a rigorous end-to-end audit and hardening of the WEFT execution runtime following an exhaustive external peer review. Key contributions include: (1) replacing heuristic speculative acceptance with exact target logit evaluations across tree decoding nodes; (2) correcting AVX-512 SwiGLU ternary logic to evaluate true bitwise XNOR $\neg(A \oplus B)$ with immediate `0xC3`; (3) vectorizing activation sign packing into 64-bit integers for hardware POPCNT execution; (4) securing code evaluation via isolated subprocesses with enforced timeouts; and (5) bounding dynamic knowledge retention storage through an explicit Least Recently Used (LRU) memory cache. All core invariants are machine-checked in Lean 4 without non-standard axioms.

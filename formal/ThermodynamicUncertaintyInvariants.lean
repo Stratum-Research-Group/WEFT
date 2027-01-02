@@ -4,43 +4,45 @@ import Mathlib
   # Formal Verification of ThermodynamicUncertaintyInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of the Thermodynamic Uncertainty Relation (TUR):
+  precision-dissipation trade-off `⟨J⟩² / Var(J) ≤ Σ / 2`, zero-dissipation
+  vanishing current, and strict positivity of variance under non-zero current.
 -/
 
 namespace Stratum.Universal.ThermodynamicUncertaintyInvariants
 
-open Matrix
+/-- Thermodynamic Uncertainty Relation (TUR) state with current `J`,
+    fluctuation variance `Var(J)`, and entropy production `Σ > 0`. -/
+structure TURState where
+  meanCurrent : ℝ
+  variance : ℝ
+  entropyProd : ℝ
+  h_var : 0 ≤ variance
+  h_ent : 0 < entropyProd
+  h_tur : 2 * meanCurrent ^ 2 ≤ variance * entropyProd
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Precision-dissipation trade-off: `⟨J⟩² / Var(J) ≤ Σ / 2` whenever `Var(J) > 0`. -/
+theorem tur_precision_bound (s : TURState) (h_vpos : 0 < s.variance) :
+    s.meanCurrent ^ 2 / s.variance ≤ s.entropyProd / 2 := by
+  rw [div_le_div_iff₀ h_vpos (by norm_num)]
+  linarith [s.h_tur]
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Zero entropy production (`Σ = 0`) forces zero net current under the TUR inequality. -/
+theorem tur_zero_entropy_implies_zero_current (J var : ℝ)
+    (h_tur : 2 * J ^ 2 ≤ var * 0) :
+    J = 0 := by
+  rw [mul_zero] at h_tur
+  have hsq : J ^ 2 = 0 := by nlinarith [sq_nonneg J]
+  exact sq_eq_zero_iff.mp hsq
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
-
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
-
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Any non-zero thermodynamic current requires strictly positive variance. -/
+theorem tur_variance_lower_bound (s : TURState) (hJ : s.meanCurrent ≠ 0) :
+    0 < s.variance := by
+  by_contra h_le
+  have hv0 : s.variance = 0 := le_antisymm (not_lt.mp h_le) s.h_var
+  have h_tur := s.h_tur
+  rw [hv0, zero_mul] at h_tur
+  have hsq : s.meanCurrent ^ 2 = 0 := by nlinarith [sq_nonneg s.meanCurrent]
+  exact hJ (sq_eq_zero_iff.mp hsq)
 
 end Stratum.Universal.ThermodynamicUncertaintyInvariants

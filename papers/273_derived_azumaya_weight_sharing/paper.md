@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deploying and serving foundation models across decentralized, untrusted edge nodes introduces severe intellectual property leakage risks. Standard cryptographic schemes (e.g., homomorphic encryption, secure multi-party computation) impose orders-of-magnitude computational overhead, making real-time autoregressive inference intractable. In this paper, we establish an algebraic framework for secure multi-party weight sharing using derived Azumaya algebras and cohomological Brauer groups $\operatorname{Br}(X) = H_{\text{ét}}^2(X, \mathbb{G}_m)$. We represent sub-bit quantized weight matrices as elements in an Azumaya algebra $\mathcal{A}$ over an étale scheme $X$. By decomposing $\mathcal{A}$ into Morita-equivalent matrix sheaves across $N$ worker nodes, we prove that secret-shared sub-bit weight blocks preserve linear inference evaluations while ensuring information-theoretic confidentiality of individual weight values against colluding edge workers. We implement an AVX-512 SIMD kernel computing decentralized Azumaya secret-share matrix operations in-register with zero dynamic heap allocation, and formally verify the Brauer group torsion conservation and linear homomorphism exactness in pure Lean 4.

@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -27,5 +29,10 @@ theorem factorized_bits_nonneg (d r P : Nat) :
 theorem zero_copy_heap_invariance (file_bytes : Nat) (h_bytes : file_bytes > 0) :
   file_bytes ≥ 1 := by
   omega
+
+/-- Monotonic `O(1/d)` asymptotic bit-overhead decay as dimension grows (`0 < d1 ≤ d2`). -/
+theorem overhead_decay_real (c d1 d2 : ℝ) (hc : 0 ≤ c) (hd1 : 0 < d1) (h12 : d1 ≤ d2) :
+    c / d2 ≤ c / d1 :=
+  div_le_div_of_nonneg_left hc hd1 h12
 
 end Weft.ZeroMemoryAsymptotics

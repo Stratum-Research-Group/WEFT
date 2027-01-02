@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard multi-head attention models pairwise token distances using symmetric Riemannian metrics ($d(u, v) = d(v, u)$). However, autoregressive language generation is inherently asymmetric and time-directed: query token $q_{t}$ attending to past context $k_{<t}$ possesses fundamentally different semantic causal flow than past context attending forward to unborn tokens. Forcing symmetry onto directional causal interactions degrades long-horizon context retrieval and distorts quantized attention manifolds. In this paper, we propose **Asymmetric Finsler Metric Geometry & Non-Reversible Directional Attention**, lifting token representations into asymmetric Finsler manifolds $(M, F)$ where the Minkowski tangent norm is explicitly non-reversible: $F(x, y) \ne F(x, -y)$. We parameterize directional attention using a Randers metric:

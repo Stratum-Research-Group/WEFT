@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In autoregressive language models operating over long contexts, KV cache size grows linearly with sequence length, straining edge RAM. While low-rank factorization (e.g. Multi-head Latent Attention / MLA) can compress KV projections, static low-rank projections cannot adapt to varying rank dynamics across attention heads. In this paper, we establish an adaptive low-rank factorization framework using tropical toric degenerations of full flag varieties $\mathcal{F}\ell(n)$ and Gelfand-Cetlin polytopes. By degenerating flag varieties into toric varieties over the tropical max-plus semiring $(\mathbb{R} \cup \{-\infty\}, \oplus, \odot)$, the continuous Plücker relations decompose into combinatorial face boundaries of Gelfand-Cetlin polytopes. We prove that tropical valuation boundaries yield an optimal, head-adaptive dynamic rank schedule that minimizes logit approximation error under strict memory ceilings. We implement an AVX-512 SIMD low-rank projection engine in native C++ and formally prove Gelfand-Cetlin polytope volume conservation and tropical rank preservation in pure Lean 4.

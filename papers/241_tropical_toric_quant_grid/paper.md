@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Extreme quantization of foundation model activations and weights commonly relies on uniform integer steps (INT4) or empirical floating-point spacing (FP4/NF4). These grids fail to capture the heavy-tailed, non-uniform distributions of activation outlier spikes, causing severe clipping noise in outer channels and precision quantization errors in dense inner clusters. We introduce **Asymmetric Tropical Toric Resolutions & Fan Subdivisions for Non-Uniform Quantization Grids**, deriving non-uniform quantization step boundaries algebraically through tropical toric resolutions of singularities and stellar fan subdivisions $\Sigma' \to \Sigma$. By aligning quantization bin thresholds with the ray generators of unimodular toric cones, our framework adaptively concentrates resolution around high-density activation cores while sparsely spanning heavy-tailed outlier sectors. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove threshold monotonicity, unimodular volume conservation ($\det = 1$), and reconstruction error boundedness. We implement an AVX-512 SIMD kernel that executes non-uniform dequantization using in-register piecewise interpolation without table lookups, eliminating memory latency.

@@ -11,9 +11,11 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
-Ultra-deep transformer residual networks ($>150$ sub-bit layers) suffer from non-linear deformation obstructions that accumulate across skip connections, causing vanishing gradient signals and geometric phase collapse. We introduce **Derived Shifted Symplectic Residuals (DSSR)**, formalizing residual state manifolds as derived Artin stacks $\mathbf{X}$ equipped with $k$-shifted symplectic structures $\omega \in \Omega^2(\mathbf{X}, k)$ in the sense of Pantev-Toën-Vaquié-Vezzosi (PTVV). We prove that for any derived critical locus $\mathbf{Crit}(f) = \operatorname{Spec}(B) \times_{T^* \operatorname{Spec}(B)} \operatorname{Spec}(B)$, the intersection carries a canonical $(-1)$-shifted symplectic form whose derived Poisson bracket is obstruction-free. By evaluating the non-degenerate pairing $\mathbb{T}_{\mathbf{X}} \xrightarrow{\sim} \mathbb{L}_{\mathbf{X}}[k]$ directly within AVX-512 vector registers, DSSR ensures lossless gradient propagation across 150+ sub-bit layers, cutting residual deformation drift by $3.64\times$ and eliminating deep gradient attenuation.
+Ultra-deep transformer residual networks ($>150$ sub-bit layers) suffer from non-linear deformation obstructions that accumulate across skip connections, causing vanishing gradient signals and geometric phase collapse. We introduce **Derived Shifted Symplectic Residuals (DSSR)**, formalizing residual state manifolds as derived Artin stacks $\mathbf{X}$ equipped with $k$-shifted symplectic structures $\omega \in \Omega^2(\mathbf{X}, k)$ in the sense of Pantev-Toën-Vaquié-Vezzosi (PTVV). We prove that for any derived critical locus $\mathbf{Crit}(f) = \operatorname{Spec}(B) \times_{T^* \operatorname{Spec}(B)} \operatorname{Spec}(B)$, the intersection carries a canonical $(-1)$-shifted symplectic form whose derived Poisson bracket is obstruction-free. By evaluating the non-degenerate pairing $\mathbb{T}_{\mathbf{X}} \xrightarrow{\sim} \mathbb{L}_{\mathbf{X}}[k]$ directly within AVX-512 vector registers, DSSR targets gradient propagation across 150+ sub-bit layers; no gradient-fidelity or deformation-drift measurement for DSSR is committed in this repository.
 
 ---
 

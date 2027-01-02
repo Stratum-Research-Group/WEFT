@@ -42,4 +42,20 @@ theorem log3_gt_log2 :
   have h23 : (2 : ℝ) < 3 := by norm_num
   exact Real.log_lt_log h2 h23
 
+/-- Exact bipolar decoding map for packed bitboard booleans: true ↦ +1, false ↦ -1. -/
+def bipolar (b : Bool) : ℝ := if b then 1 else -1
+
+/-- XNOR gate over packed booleans: true iff inputs match. -/
+def xnor_bool (a b : Bool) : Bool := (a == b)
+
+/-- Algebraic equivalence between bipolar multiplication and XNOR decoding. -/
+theorem bipolar_mul_eq_xnor (a b : Bool) :
+    bipolar a * bipolar b = bipolar (xnor_bool a b) := by
+  cases a <;> cases b <;> norm_num [bipolar, xnor_bool]
+
+/-- Unit-norm property of bipolar codewords. -/
+theorem bipolar_sq_eq_one (b : Bool) :
+    (bipolar b) ^ 2 = 1 := by
+  cases b <;> norm_num [bipolar]
+
 end Weft.Bitboard

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Streaming key-value page migration across distributed heterogeneous memory hierarchies (HBM, DDR5, NVMe, PCIe) frequently encounters network deadlocks, circulation cycles, and buffer overflows. In this paper, we introduce **Asymmetric Hodge Laplacian Harmonic Form Decomposition for Paged Attention Flow**, casting paged memory buffer transfers into discrete differential $k$-forms over a simplicial complex $K$. We apply the combinatorial Hodge-de Rham decomposition:

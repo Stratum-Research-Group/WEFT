@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -71,5 +73,29 @@ theorem max_ternary_accum_add (N1 N2 : Nat) :
     max_ternary_accum (N1 + N2) = max_ternary_accum N1 + max_ternary_accum N2 := by
   unfold max_ternary_accum
   rfl
+
+-- Real-valued vector quantization L2 error bounds over Fin n → ℝ
+theorem vector_quant_l2_bound {n : ℕ} (w q : Fin n → ℝ) (δ : ℝ) (hδ : 0 ≤ δ)
+    (h : ∀ i, |w i - q i| ≤ δ) :
+    ∑ i : Fin n, (w i - q i) ^ 2 ≤ (n : ℝ) * δ ^ 2 := by
+  have h_term : ∀ i : Fin n, (w i - q i) ^ 2 ≤ δ ^ 2 := fun i => by
+    have hi := h i
+    rw [← sq_abs (w i - q i)]
+    nlinarith [abs_nonneg (w i - q i)]
+  calc ∑ i : Fin n, (w i - q i) ^ 2
+      ≤ ∑ _i : Fin n, δ ^ 2 := Finset.sum_le_sum (fun i _ => h_term i)
+    _ = (n : ℝ) * δ ^ 2 := by simp [Finset.sum_const, nsmul_eq_mul]
+
+theorem ternary_vector_energy_bound {n : ℕ} (t : Fin n → ℝ) (α : ℝ)
+    (ht : ∀ i, t i = -1 ∨ t i = 0 ∨ t i = 1) :
+    ∑ i : Fin n, (α * t i) ^ 2 ≤ (n : ℝ) * α ^ 2 := by
+  have h_term : ∀ i : Fin n, (α * t i) ^ 2 ≤ α ^ 2 := fun i => by
+    rcases ht i with h1 | h0 | h1
+    · rw [h1]; nlinarith [sq_nonneg α]
+    · rw [h0]; simp [sq_nonneg α]
+    · rw [h1]; nlinarith [sq_nonneg α]
+  calc ∑ i : Fin n, (α * t i) ^ 2
+      ≤ ∑ _i : Fin n, α ^ 2 := Finset.sum_le_sum (fun i _ => h_term i)
+    _ = (n : ℝ) * α ^ 2 := by simp [Finset.sum_const, nsmul_eq_mul]
 
 end Weft.TernaryQuantizationBounds

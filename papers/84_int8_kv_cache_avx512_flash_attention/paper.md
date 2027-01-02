@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-context transformer generation is strictly bounded by the memory capacity and memory-bandwidth saturation of the key-value (KV) cache. While linear projections can be compressed to sub-bit representations (1-bit, 1.58-bit ternary), the KV-cache expands linearly with sequence length and batch size. Retaining keys and values in 16-bit or 32-bit floating-point formats consumes excessive memory bandwidth, throttling decoding throughput. In this paper, we present an in-register quantized Int8 KV-cache Flash-Attention kernel optimized for AVX-512 F/BW/DQ registers on AMD Zen 4 microarchitectures. Keys and values are stored in compact signed 8-bit integers with per-token scalar multipliers, and dynamically dequantized in-register via `_mm512_cvtepi8_epi32` and `_mm512_cvtepi32_ps` during vector dot-product scoring and value accumulation. We formally verify symmetric range bounds, scalar associativity, and non-negative scaling in Lean 4 without non-standard axioms or `sorry`, and empirically demonstrate a $2\times$ memory reduction with exact single-precision numerical parity against baseline implementations.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Deep residual transformer networks exhibit semantic drift when intermediate token representations traverse dozens of non-linear layers, leading to hallucination and loss of fine-grained contextual constraints. We introduce **Relative Anabelian Semantic Preservation (RASP)**, formalizing cross-layer attention propagation through **relative anabelian geometry** and Grothendieck's **Section Conjecture**. For a smooth hyperbolic curve $X$ over a number field $k$, the fundamental exact sequence of arithmetic fundamental groups is:

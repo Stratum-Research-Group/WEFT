@@ -99,6 +99,11 @@ python3 scripts/verify_all_leans.py
 lake build FormalSuite
 ```
 
+- **External Complexity & Tensor-Cost Grounding (`0.LeanMathlibs_proofed @ f17225e`):**
+  - `openai-math/378_The_Exponential_Time_Hypothesis_is_False` (`SubexponentialSAT.exact_count_and_sat`): verified subexponential-time, polynomial-space exact $k$-SAT counting backing WEFT's singlet/uncrossing complexity framing; disambiguates WEFT's **Eigenstate Thermalization Hypothesis (`Weft.ETH`)** from the falsified complexity-theoretic Exponential Time Hypothesis.
+  - `openai-math/379_Euclidean_tensor_geometry_and_its_applications_to_`: tensor-price machinery, Valiant hierarchy separations ($\mathrm{VF} \subsetneq \mathrm{VBP} \subsetneq \mathrm{VP} \subsetneq \mathrm{VNP}$), matrix-multiplication exponent $\omega = 9/4$ (`MatrixExponent.square_exponent`), and integer-multiplication/FFT bounds backing WEFT's factorization and kernel-cost claims.
+  - `formal-math/vp-vnp` (`Statement.Separation`): formalized $\mathrm{VP} \neq \mathrm{VNP}$ over every field *(AI-written, Lean-kernel-checked; authors note no human mathematician has checked it)*.
+
 ---
 
 ## 5. Stratum Monograph Volume IV: Collaborative Corpus

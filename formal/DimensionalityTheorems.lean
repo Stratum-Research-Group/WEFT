@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-!
   # Formal Verification of Dimensionality Scaling in Lean 4 (Core Syntax)
 
@@ -39,3 +41,8 @@ theorem subbit_below_one_bpw (r m n : Nat) (h_r : r = 1) (h_prod : m * n > m + n
   have h3 : 16 * 1 = 16 := Nat.mul_one 16
   rw [h1, h2, h3]
   exact h_prod
+
+/-- Continuous sub-bit storage fraction `r*(m + n) / (16 * m * n)` positivity over `ℝ`. -/
+theorem subbit_storage_fraction_pos (r m n : ℝ) (hr : 0 < r) (hm : 0 < m) (hn : 0 < n) :
+    0 < r * (m + n) / (16 * m * n) := by
+  positivity

@@ -4,43 +4,71 @@ import Mathlib
   # Formal Verification of GramSchmidtDraftOrthogonalityInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Gram-Schmidt draft orthogonalization:
+  inner-product symmetry, squared-norm non-negativity, exact residual
+  orthogonality `⟨u - proj_v(u), v⟩ = 0`, and Pythagorean norm contraction.
 -/
 
 namespace Stratum.Universal.GramSchmidtDraftOrthogonalityInvariants
 
-open Matrix
+/-- Euclidean inner product on `Fin n → ℝ`. -/
+def innerProd {n : ℕ} (u v : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, u i * v i
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Squared Euclidean norm `‖u‖² = ⟨u, u⟩`. -/
+def normSq {n : ℕ} (u : Fin n → ℝ) : ℝ :=
+  innerProd u u
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Orthogonalized residual `u - (⟨u, v⟩ / ‖v‖²) * v`. -/
+noncomputable def gsProject {n : ℕ} (u v : Fin n → ℝ) (i : Fin n) : ℝ :=
+  u i - (innerProd u v / normSq v) * v i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Euclidean inner product is symmetric. -/
+theorem innerProd_comm {n : ℕ} (u v : Fin n → ℝ) :
+    innerProd u v = innerProd v u := by
+  unfold innerProd
+  refine Finset.sum_congr rfl fun i _ => mul_comm (u i) (v i)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Squared Euclidean norm is always non-negative. -/
+theorem normSq_nonneg {n : ℕ} (u : Fin n → ℝ) :
+    0 ≤ normSq u := by
+  unfold normSq innerProd
+  exact Finset.sum_nonneg fun i _ => mul_self_nonneg (u i)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
+/-- Gram-Schmidt projection produces a residual strictly orthogonal to `v` whenever `‖v‖² ≠ 0`. -/
+theorem gsProject_orthogonal {n : ℕ} (u v : Fin n → ℝ) (hv : normSq v ≠ 0) :
+    innerProd (gsProject u v) v = 0 := by
+  unfold gsProject
+  have h_expand : innerProd (fun i => u i - (innerProd u v / normSq v) * v i) v =
+      innerProd u v - (innerProd u v / normSq v) * normSq v := by
+    simp only [innerProd, normSq]
+    simp_rw [sub_mul, Finset.sum_sub_distrib, mul_assoc, ← Finset.mul_sum]
+  rw [h_expand, div_mul_cancel₀ _ hv, sub_self]
+
+/-- Pythagorean contraction: `‖gsProject u v‖² ≤ ‖u‖²` whenever `‖v‖² ≠ 0`. -/
+theorem gsProject_norm_contraction {n : ℕ} (u v : Fin n → ℝ) (hv : normSq v ≠ 0) :
+    normSq (gsProject u v) ≤ normSq u := by
+  have h_pyth : normSq (gsProject u v) =
+      normSq u - (innerProd u v) ^ 2 / normSq v := by
+    unfold normSq innerProd gsProject
+    have h1 : ∑ i : Fin n, (u i - (innerProd u v / normSq v) * v i) *
+          (u i - (innerProd u v / normSq v) * v i) =
+        (∑ i : Fin n, u i * u i) -
+          2 * (innerProd u v / normSq v) * (∑ i : Fin n, u i * v i) +
+          (innerProd u v / normSq v) ^ 2 * (∑ i : Fin n, v i * v i) := by
+      simp_rw [Finset.mul_sum]
+      rw [← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      ring
+    rw [h1]
+    change normSq u - 2 * (innerProd u v / normSq v) * innerProd u v +
+        (innerProd u v / normSq v) ^ 2 * normSq v =
+      normSq u - (innerProd u v) ^ 2 / normSq v
+    field_simp [hv]
+    ring
+  rw [h_pyth]
+  have h_nonneg : 0 ≤ (innerProd u v) ^ 2 / normSq v :=
+    div_nonneg (sq_nonneg _) (normSq_nonneg v)
   linarith
 
 end Stratum.Universal.GramSchmidtDraftOrthogonalityInvariants

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding relies on ultra-low-latency proposal generation by a lightweight draft model. However, scaling vocabulary heads to match modern foundation models (e.g., Gemma 4's $V = 262,144$ tokens) introduces catastrophic memory-bandwidth and GEMM latency overheads, causing draft projection time to surge from $35\,µs$ to over $2,025\,µs$ ($57×$ slowdown) and triggering Speculative Reversal ($S < 1.0$).

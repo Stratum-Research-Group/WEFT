@@ -27,7 +27,7 @@ class GPUCircuitBreaker:
     def query_vram_state(self) -> Dict[str, float]:
         """Queries current physical VRAM allocated and free on the target device."""
         if not torch.cuda.is_available():
-            return {"allocated_mb": 0.0, "reserved_mb": 0.0, "free_mb": 8192.0, "total_mb": 8192.0}
+            return {"allocated_mb": 0.0, "reserved_mb": 0.0, "free_mb": 8192.0, "total_mb": 8192.0, "usage_ratio": 0.0}
 
         allocated = torch.cuda.memory_allocated(self.device_index) / (1024 * 1024)
         reserved = torch.cuda.memory_reserved(self.device_index) / (1024 * 1024)

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern deep transformer models exhibit continuous internal gauge symmetries: arbitrary invertible rotations or linear transformations can be applied to hidden representations between consecutive linear layers without altering the input-output mapping. In sub-bit quantized regimes, however, unconstrained gauge rotations destroy coordinate sparsity and introduce uncalibrated activation outliers. We introduce **Tannakian Activation Geometry (TAG)**, formalizing neural activation spaces through Saavedra-Rivano-Deligne **neutral Tannakian categories** $\mathcal{T}$ over $\mathbb{Q}$. By equipping the category of layer representations with a fiber functor:

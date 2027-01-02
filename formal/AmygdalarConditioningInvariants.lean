@@ -4,43 +4,48 @@ import Mathlib
   # Formal Verification of AmygdalarConditioningInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of basolateral/central amygdala (BLA/CeA)
+  fear conditioning and extinction: associative LTP monotonicity, CeA
+  extinction suppression, non-negative safety floor, and bounded BLA weights.
 -/
 
 namespace Stratum.Universal.AmygdalarConditioningInvariants
 
-open Matrix
+/-- Saturated BLA associative LTP update `min wMax (w + η)`. -/
+def blaLTPUpdate (w wMax η : ℝ) : ℝ :=
+  min wMax (w + η)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Extinction-gated CeA fear output `max 0 (cea - inh)`. -/
+def ceaExtinctionGated (cea inh : ℝ) : ℝ :=
+  max 0 (cea - inh)
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Clamped BLA synaptic weight in `[wMin, wMax]`. -/
+def clampBLAWeight (wMin wMax w : ℝ) : ℝ :=
+  max wMin (min wMax w)
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Associative LTP with `η ≥ 0` never decreases BLA weight when `w ≤ wMax`. -/
+theorem bla_associative_ltp_monotonic (w wMax η : ℝ)
+    (hw : w ≤ wMax) (hη : 0 ≤ η) :
+    w ≤ blaLTPUpdate w wMax η := by
+  unfold blaLTPUpdate
+  exact le_min hw (by linarith)
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Extinction inhibition (`inh ≥ 0`) suppresses CeA output relative to uninhibited `max 0 cea`. -/
+theorem cea_extinction_suppression (cea inh : ℝ) (h_inh : 0 ≤ inh) :
+    ceaExtinctionGated cea inh ≤ max 0 cea := by
+  unfold ceaExtinctionGated
+  exact max_le_max_left 0 (by linarith)
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Extinction-gated CeA fear output never drops below the `0` safety floor. -/
+theorem extinction_safety_floor (cea inh : ℝ) :
+    0 ≤ ceaExtinctionGated cea inh := by
+  unfold ceaExtinctionGated
+  exact le_max_left 0 (cea - inh)
+
+/-- Clamped BLA synaptic weights always remain within `[wMin, wMax]`. -/
+theorem bla_weight_in_bounds (wMin wMax w : ℝ) (h_range : wMin ≤ wMax) :
+    wMin ≤ clampBLAWeight wMin wMax w ∧ clampBLAWeight wMin wMax w ≤ wMax := by
+  unfold clampBLAWeight
+  exact ⟨le_max_left wMin (min wMax w), max_le h_range (min_le_left wMax w)⟩
 
 end Stratum.Universal.AmygdalarConditioningInvariants

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-head linear attention distributes recurrent state retention across parallel head projections. We formulate **Tropical Toric Compactifications of Continuous Multi-Head Recurrent State Operators**, modeling the continuous evolution of multi-head recurrent tensors as algebraic trajectories on toric compactifications. We prove that the total recurrent capacity degrees are strictly non-negative and scale with head count, head dimension, and toric boundary divisor cones, eliminating state divergence over unbounded sequence contexts. All algebraic properties are formally certified in pure Lean 4 with 0 axioms and 0 sorrys.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Dense low-bit foundation models often encounter high decoding decompression latency when 4-bit and ternary weights are unpacked into full 32-bit floating-point registers during autoregressive inference. In this work, we present an asymmetric framework using Borisov-Joyce and Oh-Thomas motivic Donaldson-Thomas (DT) invariants on compact Calabi-Yau 4-folds $Y$ to govern sub-byte tensor packing. By structuring 4-bit weight coefficients as virtual 4-cycles on the moduli space of sheaves $\mathcal{M}(Y)$, the existence of an algebraic orientation $\mathfrak{o}$ ensures that virtual degree counts evaluate to integer invariants $DT_4 \in \mathbb{Z}$. These integer invariants allow 4-bit ternary weight blocks to be packed into contiguous 512-bit bitboards that are processed directly in-register via vector bit manipulation without unpacking into temporary scratch arrays. We formally verify orientation sign conservation, virtual degree additivity, and zero-weight annihilations in pure Lean 4 with 0 axioms and 0 `sorry`, accompanied by an AVX-512 in-register 4-bit GEMV engine sustaining over 52.4 billion operations per second.

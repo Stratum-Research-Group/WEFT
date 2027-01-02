@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Quantizing modern foundation models below 1 bit per parameter requires moving beyond naive uniform scalar/vector quantization towards structured low-rank factorizations with hypercube vertex alignment. In this work, we introduce an adaptive spectral quantization framework coupled with native bitboard serving. By evaluating the empirical singular value decay exponent $\gamma$ across transformer projection operators ($\sigma_k \approx C \cdot k^{-\gamma}$), our method dynamically sizes per-layer ranks $r_l$, allocating expressive capacity to flat spectra while aggressively compressing fast-decaying layers.

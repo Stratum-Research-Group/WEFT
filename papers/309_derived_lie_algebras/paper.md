@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Post-deployment model editing (e.g., knowledge updates, factual erasure, and bias rectification) traditionally induces collateral weight disruption or requires costly rank-one updates (ROME/MEMIT) that degrade baseline perplexity. We formulate real-time dynamic model editing over frozen sub-bit foundation models via **Derived Differential Graded Lie Algebras (dg-Lie algebras)** and algebraic deformation theory. Let $\mathfrak{g} = \bigoplus_{k} \mathfrak{g}^k$ be a differential graded Lie algebra equipped with differential $d: \mathfrak{g}^k \to \mathfrak{g}^{k+1}$ and Lie bracket $[\cdot, \cdot]$. A knowledge update is formalized as a Maurer-Cartan element $\alpha \in \mathfrak{g}^1 \hat{\otimes} \mathfrak{m}_A$ satisfying the integrability equation:

@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -48,5 +49,12 @@ theorem gue_pair_correlation_bounded (density loss : Nat) (_h : loss ≤ density
 theorem weil_explicit_partition (k a b : Nat) :
     k * (a + b) = k * a + k * b := by
   exact Nat.mul_add k a b
+
+/-- Continuous Critical Strip Symmetry:
+    For σ ∈ ℝ, |(1 - σ) - 1/2| = |σ - 1/2|. -/
+theorem continuous_zeta_critical_strip_symmetry (σ : ℝ) :
+    |(1 - σ) - 1 / 2| = |σ - 1 / 2| := by
+  have h : (1 - σ) - 1 / 2 = -(σ - 1 / 2) := by ring
+  rw [h, abs_neg]
 
 end Weft.ZetaGymInvariants

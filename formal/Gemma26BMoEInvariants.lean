@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Stratum Research Group. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -47,5 +49,14 @@ theorem storage_purge_decreases_usage (S B : Nat) (_h : B ≤ S) :
 theorem routed_expert_distributive (k e1 e2 : Nat) :
     k * (e1 + e2) = k * e1 + k * e2 := by
   exact Nat.mul_add k e1 e2
+
+/-- Convex expert gating combination bound over `Fin K → ℝ` for normalized router weights. -/
+theorem sparse_moe_convex_output_bound {K : ℕ} (w expert_norm : Fin K → ℝ) (M : ℝ)
+    (hw : ∀ i, 0 ≤ w i) (hsum : ∑ i : Fin K, w i = 1) (hM : ∀ i, expert_norm i ≤ M) :
+    ∑ i : Fin K, w i * expert_norm i ≤ M := by
+  calc ∑ i : Fin K, w i * expert_norm i
+      ≤ ∑ i : Fin K, w i * M := Finset.sum_le_sum (fun i _ => mul_le_mul_of_nonneg_left (hM i) (hw i))
+    _ = (∑ i : Fin K, w i) * M := (Finset.sum_mul Finset.univ w M).symm
+    _ = M := by rw [hsum, one_mul]
 
 end Weft.Gemma26BMoEInvariants

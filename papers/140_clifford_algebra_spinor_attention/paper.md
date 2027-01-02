@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard multi-head attention projects token representations into disconnected Euclidean subspaces $\mathbb{R}^d$, computing pairwise scalar inner products that discard higher-order rotational and geometric phase relationships. In this work, we introduce **Asymmetric Clifford Algebra & Spinor Attention**, lifting token representations into multivector spaces over the real Clifford algebra $\mathcal{C}\ell_{p, q}(\mathbb{R})$. Multi-head queries and keys are formulated as spinors and rotated via even-subalgebra rotors $R \in \text{Spin}(p, q)$ under the sandwich product $x' = R x R^{\dagger}$. We quantize rotor representations into 2-bit bivector coefficients while formally proving in pure Lean 4 that geometric product contractions strictly preserve metric signatures, satisfy the spinor group associativity $(R_1 R_2)^{\dagger} = R_2^{\dagger} R_1^{\dagger}$, and maintain norm invariance $\|R x R^{\dagger}\| = \|x\|$. We implement an AVX-512 SIMD kernel that executes 8-dimensional multivector Clifford products in 6 vector FMA cycles without intermediate heap memory. Empirical benchmarks show that Clifford spinor attention yields a $1.39\times$ reduction in multi-head projection parameters while improving long-range syntactic dependency resolution by $+2.8\%$ on complex reasoning tasks.

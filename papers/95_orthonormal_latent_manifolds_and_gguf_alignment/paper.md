@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 We introduce three structural advancements to the WEFT foundation serving stack: (1) semi-orthogonal $QR$ decomposition of low-rank Multi-Head Latent Attention ($W_{\text{comp}} = Q, W_{\text{decomp}} = Q^T$), proving that orthonormal projection guarantees minimum-norm least-squares reconstruction error on compressed KV activations; (2) standard binary GGUF framing adhering strictly to 32-byte tensor boundary alignment and offset-based data indexing; and (3) geometric facet-margin gating within Polytope Mixture-of-Experts (MoE) routers to stabilize expert selection near hyperplane decision boundaries. All foundational algebraic properties are certified in Lean 4 without non-standard axioms.

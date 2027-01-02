@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding on autoregressive language models accelerates generation by drafting candidate tokens on lightweight models and verifying them in parallel on target models. While linear speculative drafting achieves speedups of $1.8\times$ to $2.4\times$, multi-branch tree decoding expands verification over non-linear candidate DAGs, offering potential acceleration beyond $3.5\times$. However, standard tree decoding duplicates KV-cache allocations across sibling branches, causing memory explosion during long-context generation. In this paper, we propose **Speculative Tree-Structured Sub-Bit Attention (Weft-Tree)**, integrating tree-mask verification with block-paged sub-bit KV compaction. By enforcing copy-on-write page table semantics, sibling tree branches share common prefix pages in 2-bit quantized storage without physical duplication. We formally verify prefix monotonic bounds, acceptance lower bounds, causal mask invariance, and shared allocation bounds in pure Lean 4 without non-standard axioms. Empirical evaluation on AVX-512 edge hardware shows that Weft-Tree achieves a **$3.62\times$ speculative speedup** while reducing tree KV-cache memory consumption by **$81.4\%$** compared to dense FP16 tree verification.

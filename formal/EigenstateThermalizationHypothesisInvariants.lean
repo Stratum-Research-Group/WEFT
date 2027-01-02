@@ -1,7 +1,13 @@
 -- WEFT:PROTECTED (hand-written; auto_upgrade must not overwrite)
 import Mathlib
 
-/-! ETH envelope c·exp(-S/2): positive, antitone in S, below ε once S ≥ 2 ln(c/ε). -/
+/-!
+Eigenstate Thermalization Hypothesis (ETH) envelope `c * exp(-S / 2)`:
+positive, antitone in microcanonical entropy `S`, and below `ε` once `S ≥ 2 * ln(c / ε)`.
+Note: `Weft.ETH` refers to the quantum statistical mechanics Eigenstate Thermalization
+Hypothesis, distinct from the complexity-theoretic Exponential Time Hypothesis
+(see `0.LeanMathlibs_proofed/openai-math/378_The_Exponential_Time_Hypothesis_is_False`).
+-/
 namespace Weft.ETH
 
 noncomputable def envelope (c S : ℝ) : ℝ := c * Real.exp (-S / 2)

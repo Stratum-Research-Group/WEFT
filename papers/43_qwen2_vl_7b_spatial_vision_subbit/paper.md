@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Vision-language foundation models operating on arbitrary image resolutions, multi-page PDFs, and high-frame-rate video rely on dynamic 2D patch grids and Multi-Axis Rotary Position Embeddings (M-RoPE) to bind spatial coordinates $(t, h, w)$ to discrete visual tokens. Compressing high-resolution VLMs to the sub-bit frontier requires preserving both language generation fidelity and fine-grained visual coordinate geometry. In this work, we present the streaming polar sub-bit deconstruction of Alibaba's **Qwen2-VL-7B-Instruct** across all 5 safetensors shards using the Weft Polar Joint-ITQ pipeline. We compress 7.61 Billion parameters across its vision transformer (ViT) and language decoder into packed 64-bit binary bitboards and low-rank polar matrices ($k=64$). The raw 14.5 GB FP16 representation is reduced into an edge-resident GGUF artifact under **72.0 MB** (>200x compression factor) achieving an effective bitrate of **0.0814 BPW**. We formally verify dynamic patch token conservation, M-RoPE spatial coordinate monotonicity, and padded token annihilation in Lean 4 (`formal/SpatialVisionInvariants.lean`), proving that arbitrary image aspect ratios maintain strictly bounded spatial coordinate bounds.

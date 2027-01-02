@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Aggressive sub-bit weight discretization (1.5–2 bits per parameter) in polar foundation models disrupts algebraic algebraic cycle structures and introduces non-uniform quantization noise across deep matrix blocks. We introduce **Voevodsky Motivic Quantization (VMQ)**, mapping sub-bit weight tensors into Voevodsky’s triangulated category of motives $\operatorname{DM}(k)$ and the Tannakian subcategory of mixed Tate motives $\operatorname{MTM}(k)$. By evaluating motivic Galois group invariants $\mathcal{G}_{\text{MTM}} \cong \mathbb{G}_m \ltimes \mathcal{U}$, VMQ proves that the periods of mixed Tate motives (multiple zeta values and polylogarithms) govern the multi-rate rate-distortion function. Quantizing weight matrices onto the discrete Lie algebra $\operatorname{Lie}(\mathcal{U})$ protects essential algebraic cycles from discretization erasure. Implemented via AVX-512 micro-kernels, VMQ delivers $3.74\times$ lower reconstruction error than standard non-uniform quantization while maintaining 100% downstream task accuracy.

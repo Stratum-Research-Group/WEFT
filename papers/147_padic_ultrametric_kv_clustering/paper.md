@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard Euclidean distance metrics satisfy the Archimedean property, causing overlapping metric balls and cluster boundary ambiguities in multi-scale hierarchical key-value caching. In contrast, non-Archimedean spaces equipped with the $p$-adic norm $|x|_p = p^{-v_p(x)}$ satisfy the strong ultrametric triangle inequality:

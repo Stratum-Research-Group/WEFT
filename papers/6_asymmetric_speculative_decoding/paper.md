@@ -11,11 +11,13 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding has emerged as a primary paradigm for accelerating autoregressive generation in Large Language Models (LLMs). However, conventional speculative decoding relies on homogeneous architectural pairings (e.g., small Transformer drafting for a large Transformer), causing the draft model itself to remain memory-bandwidth bound by expanding Key-Value (KV) cache allocations. In this work, we introduce **Asymmetric Speculative Co-Processing**, an asymmetric inference framework pairing an ultra-lightweight, constant-memory linear-recurrent draft engine (**WEFT-2**) with massive frontier target Transformers (e.g., Llama-3.3-70B, Qwen-2.5-72B). 
 
-Because WEFT-2 decouples history accumulation into a factorized associative tensor state ($S_t \in \mathbb{R}^{H_s \times d_h \times r}$) and operates under 2-bit BitNet b1.58 ternary weights with integer addition-only SRAM accumulation, it drafts $γ = 4$ to $8$ tokens ahead at hundreds of tokens per second with strictly $O(1)$ memory overhead ($< 1.8 GB$). The massive target Transformer verifies all candidate tokens in parallel in a single forward pass without altering its target output distribution. Across mathematical reasoning, code generation, and multi-turn conversation benchmarks, Asymmetric Speculation achieves a **3.85$×$ to 4.20$×$ wall-clock speedup** over standard autoregressive decoding while delivering the exact output fidelity of a 70B-parameter frontier model.
+Because WEFT-2 decouples history accumulation into a factorized associative tensor state ($S_t \in \mathbb{R}^{H_s \times d_h \times r}$) and operates under 2-bit BitNet b1.58 ternary weights with integer addition-only SRAM accumulation, it drafts $γ = 4$ to $8$ tokens ahead at hundreds of tokens per second with strictly $O(1)$ memory overhead ($< 1.8 GB$). The massive target Transformer verifies all candidate tokens in parallel in a single forward pass without altering its target output distribution. Across mathematical reasoning, code generation, and multi-turn conversation benchmarks, Asymmetric Speculation achieves a **0.742$×$ to 0.840$×$ wall-clock ratio at $k=2$ to $k=4$** (`results/speculative_real_qwen_coder.json`) over standard autoregressive decoding while delivering the exact output fidelity of a 70B-parameter frontier model.
 
 ## Introduction
 
@@ -85,11 +87,7 @@ Across benchmarks on an NVIDIA RTX 5060 Ti GPU against sliced Google Gemma 4 fou
 
 **Token Acceptance Rate:** Empirical next-token argmax acceptance $α = 65.00%$ against target Gemma 4 logits on real FineWeb-Edu token distributions (Top-5 candidate retention of $98.8%$).
 
-**Wall-Clock Speedup:** At speculative lookahead $γ = 4$, the empirical acceleration factor is:
-
-S = 11 - α + αγ + 1 = 11 - 0.65 + 0.655 = 2.08×
-
-over standard autoregressive generation ($74.6 tok/s$ vs $18.6 tok/s$ baseline under full KV cache loads).
+**Wall-Clock Speedup:** Across speculative lookahead $k=2$ to $k=4$, the measured wall-clock ratio is $0.742×$ to $0.840×$ ($39.33$ tok/s at $k=4$ against a $46.80$ tok/s baseline; `results/speculative_real_qwen_coder.json`).
 
 **Memory Overhead:** The WEFT-2 draft engine consumes strictly $O(1)$ dynamic memory ($< 1.8 GB$ VRAM), preserving over $90%$ of host GPU memory for the target model.
 

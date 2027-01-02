@@ -43,6 +43,11 @@ def test_forward_sensory_predictor_kernel():
     assert torch.max(torch.abs(e_disc_pert)).item() >= 4.9
     assert ratio_pert < ratio
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-forward-model')), reason="needs local build artifact: build/weft-bench-forward-model")
 def test_forward_model_avx2_binary():
     bin_path = Path("build/weft-bench-forward-model")
     assert bin_path.exists()

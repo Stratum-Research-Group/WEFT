@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative execution accelerates autoregressive language model inference by generating draft token prefixes via small draft models, followed by full target model verification. However, draft verification fails unpredictably when speculative candidate trajectories diverge near boundary singularities (e.g. out-of-distribution prompts, specialized tokens, or rare grammatical transitions). We formulate speculative candidate validation via **Logarithmic Algebraic Geometry** (Kato-Fontaine-Illusie) and **Tropical Moduli Spaces**. By equipping the target scheme $X$ with a fine saturated log structure $\mathcal{M}_X \to \mathcal{O}_X$, boundary degenerations are resolved into compact normal crossings divisors:

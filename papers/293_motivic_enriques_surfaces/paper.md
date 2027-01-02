@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Decentralized edge deployment of foundation models allows multiple untrusted clients to submit inference workloads to edge nodes simultaneously. However, verifying that an untrusted edge server executed the genuine model without tampering—while ensuring zero information leakage regarding the tenant's private activation states—remains an open cryptographic challenge. In this paper, we formulate a non-interactive zero-knowledge hardware attestation protocol using motivic cohomological operations on algebraic Enriques surfaces $Y = X / \tau$. An Enriques surface is the quotient of a K3 surface $X$ by a fixed-point-free involution $\tau \in \operatorname{Aut}(X)$, possessing trivial geometric genus $p_g = 0$ and canonical line bundle of exact 2-torsion $\omega_Y^{\otimes 2} \cong \mathcal{O}_Y$. We prove that the 2-torsion Brauer group $\operatorname{Br}(Y) \cong \mathbb{Z}/2\mathbb{Z}$ induces an asymmetric attestation certificate computable in SIMD registers: an edge worker can prove execution fidelity by contracting activations against the 2-torsion involution cycle without revealing intermediate feature vectors. We implement an AVX-512 SIMD attestation verifier in native C++ and formally prove Enriques surface 2-torsion exactness, involution invariance, and zero-leakage attestation soundness in pure Lean 4.

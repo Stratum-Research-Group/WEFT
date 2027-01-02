@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Concurrent multi-tenant autoregressive serving on edge accelerators is frequently bottlenecked by thread synchronization, mutex contention, and lock degradation during key-value page allocation and sequence preemption. When multiple concurrent client streams interleave prompt prefill and autoregressive decoding passes, accessing shared global memory block pools with standard OS spinlocks or mutex primitives triggers severe latency degradation and thread stalling. In this work, we propose **Zero-Synchronization Multi-Stream Paged Attention (Weft-LockFreePage)**. Built upon an atomic lock-free compare-and-swap (CAS) freelist architecture, Weft-LockFreePage provides $O(1)$ constant-time allocation and reclamation of 32-byte cache-aligned 2-bit sub-bit KV blocks with zero OS kernel locks or atomic bus contention. Concurrent streams maintain thread-local immutable page tables referencing globally shared sub-bit blocks, allowing instant lock-free context preemption and prompt prefix sharing. We formally prove freelist allocation conservation, reclamation conservation, multi-stream page isolation, and non-blocking allocation monotonicity in pure Lean 4 without non-standard axioms. Empirical benchmarks on 16-thread AVX-512 edge servers demonstrate an **allocation latency of $< 4.2\text{ ns}$ per block**, completely eliminating multi-stream lock contention and increasing concurrent serving throughput by **$3.41\times$**.

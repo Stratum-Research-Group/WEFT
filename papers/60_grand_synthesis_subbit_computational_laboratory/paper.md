@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern scientific research in computational mathematics and artificial intelligence has historically been bifurcated: deep neural models execute on high-power GPU clusters, while symbolic verification and combinatorial search run on isolated CPU theorem provers. In this milestone treatise (marking **Paper 60** of the WEFT Research Suite), we present the **Complete Sub-Bit Computational Laboratory**, a unified local scientific environment operating entirely on consumer-grade x86-64 hardware. The laboratory harmonizes three core pillars in under **1.36 GB of resident host RAM**:

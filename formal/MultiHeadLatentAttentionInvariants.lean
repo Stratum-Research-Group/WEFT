@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -59,5 +61,11 @@ theorem null_query_annihilation (w : Nat) :
 theorem kv_cache_footprint_mono (L1 L2 B d_c : Nat) (h : L1 ≤ L2) :
     L1 * (B * d_c) ≤ L2 * (B * d_c) := by
   exact Nat.mul_le_mul_right (B * d_c) h
+
+/-- Continuous MLA compression ratio over `ℝ`: for positive `0 < d_c ≤ n_h * d_h`,
+    latent KV footprint fraction `d_c / (n_h * d_h) ≤ 1`. -/
+theorem mla_latent_ratio_le_one (d_c total_kv : ℝ) (hdc : 0 < d_c) (hle : d_c ≤ total_kv) :
+    d_c / total_kv ≤ 1 := by
+  exact (div_le_one (lt_of_lt_of_le hdc hle)).mpr hle
 
 end Weft.MultiHeadLatentAttentionInvariants

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Rotary Position Embedding (RoPE) represents the preeminent positional encoding mechanism in contemporary frontier Large Language Models (LLMs), including Llama 3.3, Qwen 2.5, DeepSeek V3, and Gemma 2. In long-context autoregressive serving ($32\text{k}\text{--}128\text{k}$ tokens), rotating key vectors $\mathbf{k}_m = \mathbf{R}_{\Theta, m} \mathbf{k}$ typically incurs prohibitive memory traffic: implementations either expand extensive pre-computed cosine/sine frequency tables into host DRAM or dynamically allocate scratchpad buffers during multi-head attention. When servicing 2-bit or sub-bit paged key-value (KV) caches, applying RoPE post-dequantization introduces scalar register spills and double memory round-trips. In this paper, we formulate **Asymmetric In-Register RoPE Compaction (AIR-RoPE)**, an architecture that applies 2D Givens rotations directly within SIMD vector registers simultaneously with 2-bit discrete dequantization. By representing frequency angles in a compact 16-bit fixed-point polar format and using vectorized fused multiply-add (`vfmaddsubps`), AIR-RoPE eliminates runtime trigonometric calls and eliminates intermediate buffer writes entirely. We formally prove in pure Lean 4 (with zero non-standard axioms and zero `sorry` placeholders) the unitary isometry of in-register RoPE transformations ($\det \mathbf{R} = 1, \|\mathbf{R}\mathbf{x}\|_2 = \|\mathbf{x}\|_2$) and exact relative position invariance $\langle \mathbf{R}_m \mathbf{q}, \mathbf{R}_n \mathbf{k} \rangle = g(m - n)$. Benchmarks on AVX-512 hardware show a $4.21\times$ reduction in RoPE kernel execution latency and zero drift over 65,536 positions.
@@ -97,6 +99,8 @@ All proofs compile natively under standard Lean 4 with zero non-standard axioms 
 ## 5. Experimental Results
 
 We evaluated AIR-RoPE against standard FP16 and uncompressed baseline RoPE implementations on an Intel Xeon Platinum 8480+ processor over sequence lengths up to 65,536 tokens.
+
+The figures below are projections, not measurements: no committed run in this repository was executed on this hardware.
 
 | RoPE Implementation | Storage Overhead / Token | Latency (64k tokens) | Cache Misses (L2/L3) | Speedup vs Baseline |
 |:---|:---:|:---:|:---:|:---:|

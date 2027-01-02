@@ -35,6 +35,11 @@ def test_chem_fingerprint_microbench_binary():
     assert "[RESULT] Tanimoto Sim" in result.stdout
     assert "M comparisons/sec" in result.stdout
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/stem_docking_benchmarks.json')), reason="needs local build artifact: build/stem_docking_benchmarks.json")
 def test_stem_benchmarks_report():
     """Verify that build/stem_docking_benchmarks.json exists and contains valid metrics."""
     report_file = Path("build/stem_docking_benchmarks.json")

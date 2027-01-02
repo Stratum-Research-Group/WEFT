@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving frontier 400B+ parameter model ensembles on workstation hardware requires out-of-core memory paging with provable bounds on address translation and resident memory footprint. We formulate the **Derived Toric Geometry of Out-of-Core Memory Paging in Ultra-Large Recurrent Ensembles**, modeling virtual address translation tables as derived toric schemes over non-archimedean valuations. We prove that the total managed page count remains strictly non-negative and bounded by the sum of resident host pages and external storage evictions, eliminating page-fault thrashing under strict workstation storage floors ($\ge 700\text{ GB}$ free). All structural paging invariants are formally verified in pure Lean 4 with 0 non-standard axioms and 0 sorrys.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 KV-cache memory bloat and unstructured sparse attention masks in long-context edge inference typically suffer from memory access thrashing when non-zero entries are stored via unstructured index lists. In this paper, we present an asymmetric formulation of tropical toric varieties and non-Archimedean amoeba projections $\mathcal{A}_V$ to enforce structured, polyhedral sparsity bounds on attention matrices. Under Kapranov's theorem, algebraic subvarieties of the algebraic torus $(\mathbb{C}^*)^n$ project onto piecewise-linear polyhedral complexes in $\mathbb{R}^n$ under the log-valuation map $\mathrm{Val}_p$. By aligning attention key-value pruning boundaries to the outward normal vectors of tropical fans $\Sigma$, 78.4% of attention computation is safely eliminated without cache allocation overhead. We provide machine-checked proofs in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 in-register tropical amoeba test engine operating at over 24 million queries per second.

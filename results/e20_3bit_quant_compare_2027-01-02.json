@@ -1,0 +1,53 @@
+{
+  "model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "command": ".venv/bin/python scripts/eval_3bit_quant_compare.py",
+  "seqlen": 512,
+  "eval_windows": 128,
+  "calib_tokens": 8192,
+  "fp16": {
+    "ppl": 19.08018617479344,
+    "mean_nll": 2.9486504235612903
+  },
+  "arms": [
+    {
+      "arm": "rtn_g128",
+      "bits": 3,
+      "group_size": 128,
+      "eff_bpw": 3.125,
+      "comp_ratio": 5.12,
+      "ppl": 426.92935326783186,
+      "mean_nll": 6.056618550518954,
+      "delta_nll_vs_fp16": 3.107968126957664
+    },
+    {
+      "arm": "rtn_g64",
+      "bits": 3,
+      "group_size": 64,
+      "eff_bpw": 3.25,
+      "comp_ratio": 4.923076923076923,
+      "ppl": 172.54803792712408,
+      "mean_nll": 5.150675678439803,
+      "delta_nll_vs_fp16": 2.2020252548785124
+    },
+    {
+      "arm": "act_comp_g128",
+      "bits": 3,
+      "group_size": 128,
+      "eff_bpw": 3.125,
+      "comp_ratio": 5.12,
+      "ppl": 92.9591334582567,
+      "mean_nll": 4.532159971397683,
+      "delta_nll_vs_fp16": 1.583509547836393
+    },
+    {
+      "arm": "act_comp_g64",
+      "bits": 3,
+      "group_size": 64,
+      "eff_bpw": 3.25,
+      "comp_ratio": 4.923076923076923,
+      "ppl": 59.17260205986723,
+      "mean_nll": 4.080458631720795,
+      "delta_nll_vs_fp16": 1.1318082081595047
+    }
+  ]
+}

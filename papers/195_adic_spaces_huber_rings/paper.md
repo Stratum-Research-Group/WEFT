@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Standard quantization schemes assume Archimedean topology where error is measured under the real $\ell_2$-norm $\|x - \hat{x}\|_2$, causing catastrophic error magnification when deep networks accumulate rounded residuals across hundreds of layers. We introduce **Adic Residual Quantization (ARQ)**, embedding deep residual connections into Roland Huber's theory of **adic spaces** $\operatorname{Spa}(A, A^+)$. By treating parameter manifolds as complete topological rings containing an open subring of integers $A^+ \subset A$ (**Huber rings** / f-adic rings), ARQ equips residual streams with continuous non-Archimedean valuations $v: A \to \Gamma \cup \{0\}$. We prove that for Tate rings with pseudo-uniformizer $\varpi$, the ultrametric strong triangle inequality:

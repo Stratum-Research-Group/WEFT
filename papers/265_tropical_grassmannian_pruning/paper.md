@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern multi-head self-attention mechanisms deploy redundant subspace projections across attention heads, inflating KV cache storage and computational latency during sequence decoding. Existing pruning heuristics rely on magnitude thresholds or activation norms, which frequently prune structurally complementary heads and induce perplexity degradation. In this paper, we formulate multi-head attention pruning within the geometry of tropical Grassmannians $\operatorname{Gr}_{\text{trop}}(k, n)$ and max-plus Plücker coordinates. By mapping head projection matrices to points in tropical projective space $\mathbb{TP}^{\binom{n}{k}-1}$, we evaluate the tropical Plücker relations:

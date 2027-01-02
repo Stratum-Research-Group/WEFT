@@ -212,9 +212,9 @@ WEFT is engineered for full drop-in compatibility with modern production inferen
 ## 7. Conclusion & Future Work
 
 WEFT establishes that the computational and memory walls of modern LLMs are not insurmountable physical requirements of neural language modeling. By decomposing attention into local sliding windows and continuous on-chip low-rank recurrence, and factorizing feed-forward layers via Associative Memory Weights (AMW), WEFT achieves:
-* Linear $O(N)$ training compute scaling with extreme throughput speedups (up to 430x).
+* Training compute scaling that is linear in sequence length $N$ (for fixed hidden dimension $D$), achieving a **16.7x** speedup over causal PyTorch FlashAttention (`SDPBackend.FLASH_ATTENTION`, `is_causal=True`) at $N = 524{,}288$.
 * Constant $O(1)$ autoregressive decode memory, eliminating KV-cache growth.
-* High-speed, parameter-efficient associative weight lookups.
+* Parameter-efficient associative weight lookups with disclosed dense-readout per-token cost $O(DR + MR + MD + D^2)$ in hidden dimension $D$.
 
 Future work will expand WEFT pretraining to multi-billion parameter foundation checkpoints across multi-node clusters, exploring hybrid hierarchical memory structures for universal context scaling.
 

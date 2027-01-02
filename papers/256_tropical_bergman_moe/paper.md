@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Sparse Mixture-of-Experts (MoE) architectures achieve superior compute-scaling efficiency by activating only a subset of expert feedforward networks per token. However, standard top-$k$ gating routers suffer from routing collapse, representation jitter across fine-tuning epochs, and severe communication bottlenecks caused by load imbalance. In this paper, we formulate sparse MoE routing as tropical hyperplane evaluations on the Bergman fan $\mathcal{B}(M)$ of a representational matroid $M$. By mapping token latent vectors to valuated tropical projective space $\mathbb{TP}^{E-1}$, we define routing chambers via tropical linear spaces. We prove that polyhedral cone decompositions of the Bergman fan guarantee balanced partition coverage and non-empty expert assignment without requiring ad-hoc auxiliary load-balancing loss functions. We realize this framework with a native AVX-512 SIMD kernel computing tropical hyperplane valuations in-register with zero dynamic heap allocation, and verify the polyhedral cell non-emptiness and matroid rank preservation invariants in pure Lean 4.

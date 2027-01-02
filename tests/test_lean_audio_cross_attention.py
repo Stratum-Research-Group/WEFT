@@ -20,7 +20,7 @@ def test_lean_audio_cross_attention_compiles():
     assert "axiom" not in content, "Found uncertified 'axiom' in AudioCrossAttentionInvariants.lean"
 
     res = subprocess.run(
-        ["lean", str(lean_file)],
+        ["lake", "env", "lean", str(lean_file)], cwd=str(Path(__file__).parent.parent),
         capture_output=True,
         text=True
     )

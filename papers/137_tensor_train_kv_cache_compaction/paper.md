@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Ultra-deep long-context autoregressive foundation models exhibit memory footprint bottlenecks dominated by the key-value (KV) attention cache. For multi-head, multi-layer architectures, KV caches represent multi-way tensor manifolds $\mathcal{W} \in \mathbb{R}^{B \times L \times H \times D_k}$. Conventional flat matrix quantization methods fail to exploit inter-head and inter-layer algebraic redundancies, incurring severe quantization noise at sub-2-bit precisions. In this work, we introduce **Asymmetric Low-Rank Tensor Train (TT) KV-Cache Compaction**, a hierarchical matrix-product-state factorization that compresses multi-head key-value tensors into a sequence of low-rank 3-way TT-cores $G_k \in \mathbb{R}^{r_{k-1} \times n_k \times r_k}$ with bounded TT-ranks $r \ll D_k$. We formally prove in pure Lean 4 that sequential SVD truncation preserves left-orthogonal gauge conditions and enforces bounded Frobenius reconstruction error $\|\mathcal{W} - \widetilde{\mathcal{W}}\|_F \le \sum_{k=1}^{d-1} \epsilon_k$ without global tensor unrolling. Furthermore, we develop an AVX-512 SIMD kernel that executes contracted mode-2 tensor dot products directly within vector registers without dense tensor reconstruction. Benchmark evaluations show that TT-KV compaction delivers a $5.18\times$ reduction in multi-head cache memory footprint over 2-bit uniform quantization and accelerates attention decoding by $1.44\times$ on AVX-512 vector silicon with machine-epsilon accuracy.

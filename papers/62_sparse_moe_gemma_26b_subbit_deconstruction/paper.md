@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Open frontier architectures are increasingly transitioning toward sparse Mixture-of-Experts (MoE) topologies to balance high parametric capacity with bounded active compute per token. Google DeepMind's **Gemma-4 26B-A4B-it** instantiates this paradigm with 128 fine-grained experts routing to 8 active experts per token. However, hosting 48.6 GB of raw FP16 weights on consumer edge devices remains prohibitive. In this work, we present the **Sparse MoE Streaming Sub-Bit Deconstruction** of Gemma-4 26B-A4B, applying Polar Joint Iterative Quantization (Polar Joint-ITQ) across all 128 expert projection manifolds. The complete 26-Billion parameter architecture is compressed from **48.07 GB into 114.0 MB (435.6× compression at 0.0382 BPW)**, enabling single-host RAM residence on consumer x86-64 hardware. By immediately purging raw `.safetensors` post-factorization, we expand available disk storage on the AI volume to **747 GB free** (surpassing the $\ge 700\text{ GB}$ safe storage floor). We formally prove Top-$K$ routing bounded computation, expert storage commutativity, and free space recovery in Lean 4 (`formal/Gemma26BMoEInvariants.lean`) with zero unproven `sorry` axioms.

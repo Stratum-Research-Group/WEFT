@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In a 1.04-Trillion parameter Sparse MoE model with 128 routed experts, keeping inactive expert weights cached in VRAM is impossible on single-GPU workstations. We formulate **Non-Archimedean Berkovich Analytic Spaces for Ultra-Sparse Expert Eviction**, establishing that expert usage distributions define continuous multiplicative seminorms on affinoid algebras over non-archimedean fields. We prove that Berkovich eviction capacity degrees remain strictly positive, bounding expert swap overhead and guaranteeing eviction safety. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

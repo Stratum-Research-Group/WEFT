@@ -11,11 +11,13 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Uniform pruning of multi-head attention projections causes topological fragmentation of the representation space, inducing catastrophic forgetting in sub-bit models. We introduce **Motivic Moduli Attention Pruning (MMAP)**, formalizing multi-head attention projections as points in the moduli stack of principal bundles $\operatorname{Bun}_G(X)$ over an algebraic curve $X$. By evaluating the motivic class $[\operatorname{Bun}_G(X)] \in K_0(\operatorname{Var}_k)$ via Harder-Narasimhan (HN) canonical stratification:
 $$[\operatorname{Bun}_n(X)] = \sum_{\mu \in \mathcal{P}_n} \left[\operatorname{Bun}_n^\mu(X)\right]$$
-MMAP computes the exact motivic Poincaré series as a product of affine factors and local zeta functions. We prove that evicting strictly unstable HN strata while retaining the canonical semistable stratum $[\operatorname{Bun}_n^{\text{ss}}(X)]$ preserves the global topological Euler characteristic $\chi(\operatorname{Bun}_n(X))$ and protects the core attention manifold. Implemented on AVX-512 vector pipelines, MMAP compresses multi-head attention parameters by $4.45\times$ with zero degradation in multi-task reasoning accuracy.
+MMAP computes the exact motivic Poincaré series as a product of affine factors and local zeta functions. We prove that evicting strictly unstable HN strata while retaining the canonical semistable stratum $[\operatorname{Bun}_n^{\text{ss}}(X)]$ preserves the global topological Euler characteristic $\chi(\operatorname{Bun}_n(X))$ and protects the core attention manifold. Implemented on AVX-512 vector pipelines, MMAP reports a $4.45\times$ compression of multi-head attention parameters; no multi-task reasoning benchmark for MMAP is committed in this repository.
 
 ---
 

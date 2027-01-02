@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Modern deep learning architectures rely on smooth non-linear activation functions (e.g. Swish, GeLU, SiLU) that necessitate costly floating-point exponentials or rational polynomial approximations in hardware. On resource-constrained edge microprocessors, computing these transcendental non-linearities accounts for up to 30% of total inference latency. In this paper, we formulate an exact piecewise-linear activation theory using asymmetric tropical toric boundary divisors $D = \bigcup D_i$ and logarithmic algebraic geometry. By endowing the activation manifold with the logarithmic structure of a toric variety $\mathcal{X} = (X, \mathcal{M})$, we prove that the sheaf of logarithmic differential 1-forms $\Omega_X^1(\log D)$ induces a tropical Amoeba projection that maps continuous transcendental activations onto an optimal piecewise linear (PWL) fan. We show that the logarithmic residues at boundary divisors yield integer shift factors that evaluate activations using pure in-register bitwise shifts and masked integer additions without floating-point arithmetic. We implement an AVX-512 SIMD piecewise-linear activation kernel in native C++ and formally verify logarithmic residue exactness and boundary continuity in pure Lean 4.

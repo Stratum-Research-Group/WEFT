@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Extreme quantization of deep neural network weights projects continuous parameter spaces onto singular algebraic varieties stratified by rank and bit-plane occupancy. We establish **Derived Motivic Intersection Homology for Stratified Quantization Manifolds**. By equipping the stratified parameter variety $X = \bigcup_i S_i$ with middle perversity intersection complexes $\mathbf{IC}_{\bar{p}}^\bullet(X)$, Poincaré duality is restored across singular locus boundaries. We prove that the derived intersection homology groups $IH_k^{\bar{p}}(X, \mathbb{Q})$ govern the invariant topological features of sub-bit neural representations, bounding information divergence under arbitrary dimensional truncations. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

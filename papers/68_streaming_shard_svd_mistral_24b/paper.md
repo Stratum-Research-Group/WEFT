@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Compressing multi-tens-of-gigabyte frontier foundation models on storage-constrained consumer edge systems poses a severe physical dilemma: loading full model checkpoints simultaneously exceeds local disk quotas, while naive blockwise compression leads to catastrophic error compounding. In this paper, we formulate and validate **Streaming Shard Singular Value Decomposition (S-SVD)** with polar bitboard factorization. We demonstrate the complete deconstruction of **`mistralai/Mistral-Small-24B-Instruct-2501`** ($43.91\text{ GB}$ raw FP16 weights across 363 projection tensors) into an ultra-compact **$112.4\text{ MB}$ Sub-Bit GGUF** container ($0.0374\text{ BPW}$, $390.6\times$ compression) while strictly enforcing a constant storage floor invariant ($\ge 700\text{ GB}$ free space) via immediate post-factorization shard purging. We prove the mathematical preservation of vector norms and inner products under higher-dimensional planar rotations in the Lie group $\mathrm{SO}(n)$, along with strict peak transient disk storage bounds, formally machine-checked in Lean 4 with zero non-standard axioms and zero `sorry` placeholders. Onboarding Mistral-Small-24B expands the active WEFT edge fleet to **14 foundation specialists** ($454.58+\text{ Billion parameters}$) co-residing within **$< 2.04\text{ GB}$ total RAM**.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding accelerates autoregressive generation by drafting candidate token sequences with a lightweight model and verifying them in parallel with a target foundation model. However, when evaluating multi-branch tree drafts on constrained edge hardware, managing branch divergence, backtracking overhead, and speculative token rejection stalls SIMD throughput. In this paper, we formulate a topological verification framework for speculative token trees using derived Khovanov-Rozansky $\mathfrak{sl}_N$-link homology and triply graded knot complexes. We map speculative token candidate branches to braided links in $\mathbb{R}^3$, representing verification state transitions as chain complexes over the derived category of Soergel bimodules. We prove that the differential nilpotency $d_{\text{KR}}^2 = 0$ provides an in-register pruning invariant: invalid branch prefixes correspond to acyclic subcomplexes with vanishing homology, allowing all non-viable speculative paths to be pruned simultaneously in SIMD registers without pointer chasing. We implement an AVX-512 SIMD speculative tree verification engine in native C++ and formally prove triply graded link complex acyclicity, differential nilpotency, and branch pruning conservation in pure Lean 4.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multi-head attention routing and token shuffling in sub-bit transformer decoders frequently suffer from permutation entropy degradation, where floating-point attention weight rounding introduces phase noise and topological routing collapse. In this work, we introduce an asymmetric realization of Alexander Grothendieck's *dessins d'enfants* (children's drawings) and Belyi's theorem to construct canonical, discrete attention permutation networks. By establishing a faithful action of the absolute Galois group $G_{\mathbb{Q}} = \mathrm{Gal}(\bar{\mathbb{Q}}/\mathbb{Q})$ on bipartite graph coverings of the Riemann sphere $\mathbb{P}^1(\mathbb{C}) \setminus \{0, 1, \infty\}$, multi-head attention routing is governed strictly by combinatorial rotation pairs $(\sigma_0, \sigma_1) \in S_d \times S_d$. This guarantees exact topological invariant conservation—including Euler characteristic $\chi = V - E + F$ and ramification indices—with zero floating-point routing drift. We formally verify these invariants in pure Lean 4 with 0 axioms and 0 `sorry` placeholders, and deliver an AVX-512 in-register bipartite permutation engine operating at sub-nanosecond per-token latency.

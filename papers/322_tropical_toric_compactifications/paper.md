@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Extending transformer context horizons to millions of tokens causes memory allocation unboundedness and fragmented memory churn. We develop **Tropical Toric Compactifications for Infinite-Horizon KV Caching**. Let $T \cong (\mathbb{C}^*)^d$ be the algebraic torus describing continuous activation channels. By compactifying $T$ into a smooth complete toric variety $X_\Sigma$ associated with a strongly convex rational polyhedral fan $\Sigma$, the boundary divisors $D_\rho$ represent asymptotic saturation states of the KV memory. We prove that projected tropical coordinates remain bounded in a finite lattice polytope $\Delta_\Sigma$, providing strictly constant $O(1)$ page management across infinite sequences. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 `sorry`s.

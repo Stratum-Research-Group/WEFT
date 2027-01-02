@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Extreme quantization of foundation models factorizes dense floating-point parameter matrices into discrete bit-planes and low-rank tensor manifolds. We develop the theory of **Derived Motivic Galois Groups for Algebraic Weight Tensors**. Treating quantized weight matrices as realizations in a symmetric monoidal Tannakian category $\mathcal{T}$ of mixed motives over $\mathbb{Q}$, the derived affine group scheme $\mathbf{G}_{\operatorname{mot}} = \underline{\operatorname{Aut}}^\otimes(\omega)$ acts on the tensor representations. We establish that when weight operators undergo LittleBit-2 ternary decomposition with rank $r \le 64$, their motivic Galois Lie algebra $\mathfrak{g}_{\operatorname{mot}}$ decomposes into a semisimple core and a pro-unipotent radical whose algebraic invariants determine the minimal bit-plane reconstruction error. All algebraic invariants are verified in pure Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders.

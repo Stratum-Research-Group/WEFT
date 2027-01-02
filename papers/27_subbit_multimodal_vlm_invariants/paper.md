@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Multimodal foundation models fuse high-dimensional continuous vision patch tokens with discrete text representations, introducing high compute and high-bandwidth memory (HBM) footprints during sensory ingestion. In this work, we extend polar Joint Iterative Quantization (Joint-ITQ) to vision-language architectures, demonstrating that both the vision encoder, cross-modal linear projection, and language backbone can be executed directly in packed bipolar bitboard representation. Evaluating on LiquidAI LFM3-VL-2B (239 linear projection matrices), we demonstrate a $156.9\times$ parameter compression factor down to $24.4$ MB total storage at $0.0892$ bits per weight (BPW). We introduce a custom fused Triton kernel that performs in-register unpacking and sensory projection, eliminating HBM staging of dense FP16 vision embeddings. All cross-modal projection bounds and sensory capacity monotonicity theorems are formally verified in Lean 4.

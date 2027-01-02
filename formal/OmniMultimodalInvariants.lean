@@ -4,43 +4,69 @@ import Mathlib
   # Formal Verification of OmniMultimodalInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of omni-modal stream fusion:
+  concatenated projection dimension bounds, convex tri-modal score fusion
+  magnitude preservation, zero-input annihilation, and unimodal reduction.
 -/
 
 namespace Stratum.Universal.OmniMultimodalInvariants
 
-open Matrix
+/-- Stream dimensions for fused text/vision/audio omni-modal tokens. -/
+structure OmniStreamPacket where
+  textDim : ℕ
+  visionDim : ℕ
+  audioDim : ℕ
+  fusionRank : ℕ
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Total concatenated feature dimension across text, vision, and audio streams. -/
+def concatProjectionDim (p : OmniStreamPacket) : ℕ :=
+  p.textDim + p.visionDim + p.audioDim
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Tri-modal weighted fusion score. -/
+def omniFusedScore (wText wVis wAud sText sVis sAud : ℝ) : ℝ :=
+  wText * sText + wVis * sVis + wAud * sAud
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Convex tri-modal fusion preserves uniform magnitude bound `M`. -/
+theorem omniFusedScore_simplex_bound (wText wVis wAud sText sVis sAud M : ℝ)
+    (hw1 : 0 ≤ wText) (hw2 : 0 ≤ wVis) (hw3 : 0 ≤ wAud)
+    (hw_sum : wText + wVis + wAud = 1)
+    (hs1 : |sText| ≤ M) (hs2 : |sVis| ≤ M) (hs3 : |sAud| ≤ M) :
+    |omniFusedScore wText wVis wAud sText sVis sAud| ≤ M := by
+  unfold omniFusedScore
+  calc
+    |wText * sText + wVis * sVis + wAud * sAud|
+        ≤ |wText * sText + wVis * sVis| + |wAud * sAud| := abs_add_le _ _
+    _ ≤ |wText * sText| + |wVis * sVis| + |wAud * sAud| :=
+        add_le_add (abs_add_le _ _) le_rfl
+    _ = wText * |sText| + wVis * |sVis| + wAud * |sAud| := by
+        rw [abs_mul, abs_mul, abs_mul, abs_of_nonneg hw1, abs_of_nonneg hw2, abs_of_nonneg hw3]
+    _ ≤ wText * M + wVis * M + wAud * M := by
+        refine add_le_add (add_le_add
+          (mul_le_mul_of_nonneg_left hs1 hw1)
+          (mul_le_mul_of_nonneg_left hs2 hw2))
+          (mul_le_mul_of_nonneg_left hs3 hw3)
+    _ = M := by
+        have h : wText * M + wVis * M + wAud * M = (wText + wVis + wAud) * M := by ring
+        rw [h, hw_sum, one_mul]
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Zero modality scores yield zero fused output. -/
+theorem omniFusedScore_zero_inputs (wText wVis wAud : ℝ) :
+    omniFusedScore wText wVis wAud 0 0 0 = 0 := by
+  unfold omniFusedScore
+  ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Setting vision and audio weights to `0` and text weight to `1` recovers `sText`. -/
+theorem omniFusedScore_text_only (sText sVis sAud : ℝ) :
+    omniFusedScore 1 0 0 sText sVis sAud = sText := by
+  unfold omniFusedScore
+  ring
+
+/-- Each modality dimension is bounded above by the concatenated projection dimension. -/
+theorem concatProjectionDim_ge_each (p : OmniStreamPacket) :
+    p.textDim ≤ concatProjectionDim p ∧
+    p.visionDim ≤ concatProjectionDim p ∧
+    p.audioDim ≤ concatProjectionDim p := by
+  unfold concatProjectionDim
+  omega
 
 end Stratum.Universal.OmniMultimodalInvariants

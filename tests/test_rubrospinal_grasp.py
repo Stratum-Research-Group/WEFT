@@ -42,6 +42,11 @@ def test_fused_rubrospinal_kernel():
     assert torch.allclose(rnm_0, torch.full_like(rnm_0, 35.0), atol=1e-3)
     assert torch.allclose(flex_0, torch.full_like(flex_0, 20.0), atol=1e-3)
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-rubrospinal')), reason="needs local build artifact: build/weft-bench-rubrospinal")
 def test_rubrospinal_avx2_binary():
     bin_path = Path("build/weft-bench-rubrospinal")
     assert bin_path.exists()

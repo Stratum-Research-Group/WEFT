@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Maintaining long-context memory caches on edge hardware requires dynamic cache pruning, yet conventional sliding-window and attention-decay eviction strategies routinely prune early prompt anchors, leading to reasoning degradation. We introduce **Asymmetric Tropical Toric Degenerations & Berkovich Skeleta for Dynamic Sub-Bit KV Eviction**, interpreting continuous token trajectory states as analytic curves over non-Archimedean fields. Through tropical toric degenerations, the continuous attention history retracts onto a finite Berkovich skeleton $\Sigma \subset X^{\text{an}}$, represented as a metric tree of critical semantic junctions. In pure Lean 4 (zero non-standard axioms, zero `sorry` placeholders), we formally prove that the Berkovich skeletal retraction is distance non-expanding, anchor tokens in the skeletal core are preserved under eviction, and cumulative memory pruning satisfies strict monotonic capacity bounds. We implement an AVX-512 SIMD kernel that computes skeletal distance projections and in-register pruning flags, achieving zero-copy cache compaction at memory-bus line rate.

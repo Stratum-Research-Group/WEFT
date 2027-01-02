@@ -1,4 +1,6 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
+
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -73,5 +75,18 @@ theorem lowrank_storage_bounded (d_model r : Nat) (h : 2 * r ≤ d_model) :
       _ = (2 * r) * d_model := by rw [← Nat.mul_assoc 2 r d_model]
   rw [h2]
   exact h1
+
+/-- Continuous convex cross-attention pooling bound over `T_audio` frames. -/
+theorem audio_cross_attn_pool_bound {T : ℕ} (α v : Fin T → ℝ) (M : ℝ)
+    (hα : ∀ t, 0 ≤ α t) (hsum : ∑ t : Fin T, α t = 1) (hv : ∀ t, |v t| ≤ M) :
+    |∑ t : Fin T, α t * v t| ≤ M := by
+  calc |∑ t : Fin T, α t * v t|
+      ≤ ∑ t : Fin T, |α t * v t| := Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ t : Fin T, α t * |v t| := by
+        refine Finset.sum_congr rfl (fun t _ => ?_)
+        rw [abs_mul, abs_of_nonneg (hα t)]
+    _ ≤ ∑ t : Fin T, α t * M :=
+        Finset.sum_le_sum (fun t _ => mul_le_mul_of_nonneg_left (hv t) (hα t))
+    _ = M := by rw [← Finset.sum_mul, hsum, one_mul]
 
 end Weft.AudioCrossAttentionInvariants

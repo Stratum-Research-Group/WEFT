@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Serving the 1.04-Trillion parameter Sparse MoE model on edge and workstation hardware requires streaming layer weights out-of-core without page fault penalties. We formulate **Derived Toric Degenerations for Hyperscale MoE Layer Paging**, modeling memory-mapped layer transfers as degenerations of projective toric varieties over a non-archimedean valuation ring. We prove that degenerated toric boundary divisors guarantee non-negative page capacity and bounded paging delays. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

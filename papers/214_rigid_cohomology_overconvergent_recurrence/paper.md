@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Long-context linear-recurrent state space models (SSMs) and associative scan architectures frequently exhibit numerical gradient explosion or state dissipation across context windows exceeding $512\text{k}$ tokens. In this paper, we present an asymmetric realization of Pierre Berthelot's rigid cohomology $H_{\mathrm{rig}}^*(X/K)$ and overconvergent $F$-isocrystals to construct numerically unyielding linear recurrence kernels. By realizing the hidden recurrence state $\mathbf{h}_t = \mathbf{A}_t \mathbf{h}_{t-1} + \mathbf{B}_t \mathbf{x}_t$ as an overconvergent connection $\nabla$ equipped with a horizontal Frobenius morphism $\Phi^* \mathcal{E} \cong \mathcal{E}$, the recurrence matrix spectral radius is constrained to the closed unit disk $|A_t| \le 1$. We prove Frobenius equivariance, overconvergent radius stability, and contractive recurrence in pure Lean 4 with 0 axioms and 0 `sorry`, alongside an AVX-512 associative scan engine sustaining over 26.4 million tokens/sec on edge nodes.

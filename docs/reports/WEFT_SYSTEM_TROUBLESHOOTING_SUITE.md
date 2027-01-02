@@ -1,5 +1,10 @@
 # WEFT Comprehensive System Troubleshooting & Diagnostics Suite
 
+> **Provenance note (added 2026-12-22).** Quantitative claims in this document (including `< 1.2 GB`
+> DRAM overhead, `69` active models, `493` aligned shards, and `0` missing certificates) reflect
+> unverified design targets or the 2026-11-28 expansion run (synthetic shards, null-padded alignment,
+> and script-written literal `CLEAN` certificates). See `FLEET_SHARD_INVENTORY.md`.
+
 **Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0**
 
 ---

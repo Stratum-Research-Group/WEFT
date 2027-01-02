@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Autoregressive transformer inference requires causal masking to prohibit token positions from attending to future context. Conventional CPU implementations materialize triangular float masks ($-\infty$ in the upper triangular portion) or execute dynamic branch checks per element, introducing substantial cache traffic and branch misprediction overhead. In this paper, we introduce a fused causal Flash-Attention kernel tailored for AVX-512 F/DQ registers on AMD Zen 4 architectures. By truncating the inner key-value evaluation loop to $\min(q_i + 1, K)$ and fusing dot-product scoring, numerically stable online softmax rescaling, and value projection directly into 512-bit ZMM vector registers, the algorithm completely eliminates causal mask buffer allocation and branch mispredictions. We formally verify causal visibility bounds in Lean 4 without non-standard axioms or `sorry`, and demonstrate exact single-precision parity against masked PyTorch references.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In tree-structured speculative decoding, branches must be evaluated against target acceptance probability thresholds. Exhaustively evaluating dense softmax verifications across deeply nested candidate trees incurs excessive memory bandwidth consumption. In this paper, we propose **Asymmetric Tropical Polytope Convex Hulls for Ultra-Fast Speculative Branch Bounding**, modeling candidate speculative clusters as tropical polytopes in the Min-Plus semiring $\mathbb{T} = (\mathbb{R} \cup \{\infty\}, \oplus, \otimes)$. A set of draft candidate logit vectors $V = \{v_1, \dots, v_m\}$ generates a tropical convex hull:

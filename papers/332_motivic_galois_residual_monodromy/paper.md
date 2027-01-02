@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Speculative decoding proposals must be accepted or rejected by target models according to strict probability ratios. We formalize the rejection sampling process using **Motivic Galois Residual Monodromy and Exact Speculative Verification Bounds**. We prove that the divergence between draft and target predictive distributions is bounded by the residual monodromy operator  = \log(T)$ of the underlying Tannakian Galois group $\mathcal{G}_{	ext{mot}}$. Under this Galois correspondence, token acceptance probabilities are monotonically non-increasing with respect to the nilpotency degree of the monodromy filtration, establishing a tight upper bound on speculative verification latency. All invariants are formally verified in pure Lean 4 with 0 axioms and 0 s.

@@ -40,6 +40,11 @@ def test_fused_vestibulospinal_kernel():
     assert torch.allclose(f_oto_0, torch.full_like(f_oto_0, 60.0), atol=1e-3)
     assert torch.allclose(lvst_0, torch.full_like(lvst_0, 45.0), atol=1e-3)
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-vestibulospinal')), reason="needs local build artifact: build/weft-bench-vestibulospinal")
 def test_vestibulospinal_avx2_binary():
     bin_path = Path("build/weft-bench-vestibulospinal")
     assert bin_path.exists()

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 As generative foundation models expand past the 70-billion and trillion parameter thresholds, standard deployment frameworks suffer catastrophic memory bandwidth saturation, forcing massive GPU clusters for inference workloads that are fundamentally memory-capacity bound. In this landmark twentieth report of the WEFT technical series, we introduce the **Unified Sub-Bit Foundation Operating System**.

@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Continuous Euclidean distance metrics in vector token embeddings distort tree-structured syntactic and ontology hierarchies, causing context retrieval errors and severe false-positive evictions in sub-bit long contexts. We introduce **Berkovich Space Token Hierarchies (BSTH)**, embedding token representation spaces into Berkovich non-Archimedean analytic spaces $X^{\text{an}}$ over a complete non-Archimedean valued field $(K, |\cdot|)$. Points in $X^{\text{an}}$ correspond to multiplicative semi-norms on $K[T_1, \dots, T_d]$. We prove that the retraction map $\tau: X^{\text{an}} \to \Gamma$ onto the non-Archimedean skeleton $\Gamma$ (a real $\mathbb{R}$-tree) strictly preserves all ultrametric distances $d(x, y) \le \max(d(x, z), d(y, z))$. Implemented via AVX-512 micro-kernels using branchless p-adic ultrametric valuations, BSTH accelerates hierarchical context lookups by $3.65\times$ while completely eliminating false-positive token evictions.

@@ -1,4 +1,5 @@
 -- WEFT:PROTECTED (referenced by test or release gate; do not overwrite)
+import Mathlib
 /-
 Copyright (c) 2026 Antigravity Authors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
@@ -59,5 +60,12 @@ theorem null_lemma_annihilation (w : Nat) :
 theorem proof_volume_mono (L1 L2 V : Nat) (h : L1 ≤ L2) :
     L1 * V ≤ L2 * V := by
   exact Nat.mul_le_mul_right V h
+
+/-- Continuous Proof Tree Value Decay:
+    Discounted branch value γ * v ≤ v for γ ∈ [0, 1] and v ≥ 0. -/
+theorem continuous_proof_tree_value_decay (γ v : ℝ)
+    (hγ1 : γ ≤ 1) (hv : 0 ≤ v) :
+    γ * v ≤ v := by
+  nlinarith
 
 end Weft.MathProofTreeInvariants

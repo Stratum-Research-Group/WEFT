@@ -4,43 +4,59 @@ import Mathlib
   # Formal Verification of TropicalConvexityKVInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of tropically convex KV-cache polytopes:
+  tropical convex combinations `max (α + u) (β + v)`, idempotence, commutativity,
+  upper-bound preservation, and closure of coordinate hyperboxes under
+  normalized (`max α β = 0`) tropical convex combinations.
 -/
 
 namespace Stratum.Universal.TropicalConvexityKVInvariants
 
-open Matrix
+/-- Tropical convex combination `(α ⊗ u) ⊕ (β ⊗ v)` at coordinate `i`. -/
+def tropConv {n : ℕ} (α β : ℝ) (u v : Fin n → ℝ) (i : Fin n) : ℝ :=
+  max (α + u i) (β + v i)
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Coordinate hyperbox `[lo, hi]` in `ℝ^n`. -/
+def inTropicalBox {n : ℕ} (lo hi x : Fin n → ℝ) : Prop :=
+  ∀ i : Fin n, lo i ≤ x i ∧ x i ≤ hi i
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Tropical convex combination with weights `(0, 0)` on identical vectors is idempotent. -/
+theorem tropConv_idem {n : ℕ} (u : Fin n → ℝ) (i : Fin n) :
+    tropConv 0 0 u u i = u i := by
+  unfold tropConv
+  simp
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Tropical convex combination is symmetric under swapping `(α, u)` and `(β, v)`. -/
+theorem tropConv_comm {n : ℕ} (α β : ℝ) (u v : Fin n → ℝ) (i : Fin n) :
+    tropConv α β u v i = tropConv β α v u i := by
+  unfold tropConv
+  exact max_comm _ _
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Normalized tropical weights (`α ≤ 0, β ≤ 0`) preserve coordinate upper bounds. -/
+theorem tropConv_preserves_upper {n : ℕ} (α β : ℝ) (u v hi : Fin n → ℝ)
+    (hα : α ≤ 0) (hβ : β ≤ 0)
+    (hu : ∀ i, u i ≤ hi i) (hv : ∀ i, v i ≤ hi i) (i : Fin n) :
+    tropConv α β u v i ≤ hi i := by
+  unfold tropConv
+  exact max_le (by linarith [hu i]) (by linarith [hv i])
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Every coordinate hyperbox is closed under normalized (`max α β = 0`) tropical
+    convex combinations. -/
+theorem tropConv_preserves_box {n : ℕ} (α β : ℝ) (lo hi u v : Fin n → ℝ)
+    (h_norm : max α β = 0)
+    (hu : inTropicalBox lo hi u) (hv : inTropicalBox lo hi v) :
+    inTropicalBox lo hi (tropConv α β u v) := by
+  have hα : α ≤ 0 := by linarith [le_max_left α β]
+  have hβ : β ≤ 0 := by linarith [le_max_right α β]
+  intro i
+  refine ⟨?_, tropConv_preserves_upper α β u v hi hα hβ (fun j => (hu j).2) (fun j => (hv j).2) i⟩
+  unfold tropConv
+  rcases max_choice α β with h_left | h_right
+  · have hα0 : α = 0 := h_left.symm.trans h_norm
+    have h_lo : lo i ≤ α + u i := by linarith [(hu i).1]
+    exact le_trans h_lo (le_max_left _ _)
+  · have hβ0 : β = 0 := h_right.symm.trans h_norm
+    have h_lo : lo i ≤ β + v i := by linarith [(hv i).1]
+    exact le_trans h_lo (le_max_right _ _)
 
 end Stratum.Universal.TropicalConvexityKVInvariants

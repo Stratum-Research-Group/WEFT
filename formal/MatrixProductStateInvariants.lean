@@ -4,43 +4,59 @@ import Mathlib
   # Formal Verification of MatrixProductStateInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of Matrix Product State (MPS) tensor networks:
+  linear parameter scaling in site count, monotonicity in bond dimension `χ`,
+  unit amplitude normalization, and contraction stability under `|siteVal i| ≤ 1`.
 -/
 
 namespace Stratum.Universal.MatrixProductStateInvariants
 
-open Matrix
+/-- Dimensions of a uniform Matrix Product State (MPS) chain. -/
+structure MPSChainConfig where
+  numSites : ℕ
+  physDim : ℕ
+  bondDim : ℕ
+  h_bond : 0 < bondDim
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Parameter count `numSites * physDim * bondDim²` of a uniform MPS chain. -/
+def mpsParamCount (cfg : MPSChainConfig) : ℕ :=
+  cfg.numSites * cfg.physDim * cfg.bondDim * cfg.bondDim
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Product contraction amplitude `∏ i, siteVal[i]` of a rank-1 MPS state. -/
+def mpsContractRank1 {n : ℕ} (siteVal : Fin n → ℝ) : ℝ :=
+  ∏ i : Fin n, siteVal i
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Adding one site increases MPS parameter count linearly by `physDim * bondDim²`. -/
+theorem mpsParamCount_linear_in_sites (n d χ : ℕ) (h : 0 < χ) :
+    mpsParamCount ⟨n + 1, d, χ, h⟩ = mpsParamCount ⟨n, d, χ, h⟩ + d * χ * χ := by
+  unfold mpsParamCount
+  dsimp only
+  ring
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- MPS parameter count is monotonically non-decreasing in bond dimension `χ`. -/
+theorem mpsParamCount_mono_bond (n d χ₁ χ₂ : ℕ) (h₁ : 0 < χ₁) (h₂ : 0 < χ₂)
+    (h_le : χ₁ ≤ χ₂) :
+    mpsParamCount ⟨n, d, χ₁, h₁⟩ ≤ mpsParamCount ⟨n, d, χ₂, h₂⟩ := by
+  unfold mpsParamCount
+  dsimp only
+  have h_sq : χ₁ * χ₁ ≤ χ₂ * χ₂ := Nat.mul_le_mul h_le h_le
+  calc
+    n * d * χ₁ * χ₁ = n * d * (χ₁ * χ₁) := by ring
+    _ ≤ n * d * (χ₂ * χ₂) := Nat.mul_le_mul_left (n * d) h_sq
+    _ = n * d * χ₂ * χ₂ := by ring
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Rank-1 MPS contraction with all-one site tensors evaluates to `1`. -/
+theorem mpsContractRank1_ones (n : ℕ) :
+    mpsContractRank1 (fun _ : Fin n => (1 : ℝ)) = 1 := by
+  unfold mpsContractRank1
+  simp
+
+/-- Contraction stability: if `∀ i, |siteVal i| ≤ 1`, then `|∏ i, siteVal i| ≤ 1`. -/
+theorem mpsContractRank1_bounded {n : ℕ} (siteVal : Fin n → ℝ)
+    (h_bound : ∀ i, |siteVal i| ≤ 1) :
+    |mpsContractRank1 siteVal| ≤ 1 := by
+  unfold mpsContractRank1
+  rw [Finset.abs_prod]
+  exact Finset.prod_le_one (fun i _ => abs_nonneg (siteVal i)) (fun i _ => h_bound i)
 
 end Stratum.Universal.MatrixProductStateInvariants

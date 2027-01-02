@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In long-context quantized transformer inference, multi-head attention routing across heterogeneous heads often exhibits severe head redundancy and memory bandwidth saturation. Traditional attention mechanisms evaluate dense queries and keys across all $H$ heads uniformly, regardless of whether individual heads contribute novel contextual signal. In this paper, we establish the theory of **Asymmetric Tropical Moduli Spaces of Stable Curves** $\mathcal{M}_{g,n}^{\text{trop}}$ for dynamic multi-head attention pruning and routing. By modeling the graph of attention queries, keys, and values as a metric dual graph of a nodal curve of genus $g$ with $n$ marked points, we map attention routing into a continuous cone decomposition in tropical moduli space. The combinatorial type of the metric graph corresponds to a minimal spanning tree of non-redundant attention heads. We prove that the tropical valuation map projects degenerate attention weights directly onto lower-dimensional boundary cells of $\mathcal{M}_{g,n}^{\text{trop}}$, allowing real-time head deactivation with strictly bounded information loss. We implement this formulation as an AVX-512 SIMD routing kernel that computes tropical metric lengths via in-register min-plus linear algebra in $O(H)$ cycles. Formally verified in pure Lean 4 with 0 non-standard axioms and 0 `sorry` placeholders, our kernel achieves a $1.42\times$ attention throughput boost while preserving baseline perplexity across 32k context windows.

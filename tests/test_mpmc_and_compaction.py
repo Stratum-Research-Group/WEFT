@@ -9,6 +9,19 @@ import time
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/weft-shm-stat",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_sliding_attention_logic():
     # Model sliding window: 4 sink tokens, 4096 window size, 16 tokens per page
     sink_tokens = 4

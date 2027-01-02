@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 In deep foundation models, activation manifolds decompose into singular stratified spaces with varying local algebraic dimensions, creating gradient signal dilution and representation collapse across stratum boundaries. We introduce **Perverse Sheaf Activation Flow (PSAF)**, formalizing neural activation flows as complexes of perverse sheaves $\mathcal{F} \in \operatorname{Perv}(X)$ on Whitney stratified spaces $X = \bigsqcup_{S \in \mathcal{S}} S$. By invoking the Beilinson-Bernstein-Deligne-Gabber (BBDG) Decomposition Theorem, PSAF proves that the derived pushforward $\mathbb{R}f_*(\mathcal{IC}_X)$ along proper sub-bit projection morphisms $f: X \to Y$ decomposes into a direct sum of shifted intersection cohomology complexes:

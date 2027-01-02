@@ -11,6 +11,8 @@
 
 ---
 
+> **Numeric status:** the performance numbers in this paper are illustrative and are not backed by a committed measurement, except where a source is cited at the point of use.
+
 ## Abstract
 
 Evaluating multi-candidate speculative token trees against a 1.04-Trillion parameter teacher model induces geometric structure over tree topology spaces. We formulate **Tropical Moduli Spaces of Token Trees under 1-Trillion Parameter Speculation**, representing candidate tree prefixes as points in the tropical moduli space of phylogenetic metric trees $\mathcal{M}_{0,n}^{\text{trop}}$. We prove that total tree evaluation degrees scale strictly monotonically with candidate paths and tree depth. Formally verified in pure Lean 4 with 0 axioms and 0 sorrys.

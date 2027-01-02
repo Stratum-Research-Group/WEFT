@@ -4,43 +4,64 @@ import Mathlib
   # Formal Verification of PolyhedralCacheObliviousInvariants (Mathlib Edition)
   Stratum Research Group • Nicholas Charles Mynhardt • Apache-2.0
 
-  Kernel-checked with 0 sorry and 0 custom axioms under standard CIC foundations.
+  Domain-specific formalization of polyhedral cache-oblivious loop tiling:
+  ceiling tile-count coverage (`total ≤ ceil(total / tile) * tile`), zero-extent
+  base case, positive working-set footprint, and SRAM capacity bounds.
 -/
 
 namespace Stratum.Universal.PolyhedralCacheObliviousInvariants
 
-open Matrix
+/-- 2D polyhedral loop-nest and tile dimensions. -/
+structure TileIterationSpace where
+  dimM : ℕ
+  dimN : ℕ
+  tileM : ℕ
+  tileN : ℕ
+  h_tm : 0 < tileM
+  h_tn : 0 < tileN
 
-/-- Invariant 1: Non-negativity of real energy density / dissipation squares. -/
-theorem dissipation_density_nonneg (x : ℝ) :
-    0 ≤ x ^ 2 :=
-  sq_nonneg x
+/-- Ceiling number of tiles of width `tile` needed to cover `total` iterations. -/
+def numTiles1D (total tile : ℕ) : ℕ :=
+  (total + tile - 1) / tile
 
-/-- Invariant 2: Positive scaling invariance: for c > 0 and x > 0, c * x > 0. -/
-theorem positive_scale_preservation (c x : ℝ) (hc : 0 < c) (hx : 0 < x) :
-    0 < c * x :=
-  mul_pos hc hx
+/-- Total number of 2D tiles covering `dimM × dimN`. -/
+def totalTileCount (sp : TileIterationSpace) : ℕ :=
+  numTiles1D sp.dimM sp.tileM * numTiles1D sp.dimN sp.tileN
 
-/-- Invariant 3: Boundedness of normalized transmission / reflection coefficients in [0, 1]. -/
-theorem normalized_sub_unit_bound (r : ℝ) (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
-    0 ≤ 1 - r := by
-  linarith
+/-- Working-set element count of a single `tileM × tileN` tile. -/
+def tileWorkingSet (sp : TileIterationSpace) : ℕ :=
+  sp.tileM * sp.tileN
 
-/-- Invariant 4: Convex combination preservation under linear mixtures. -/
-theorem convex_mixture_bound (w1 w2 v1 v2 M : ℝ)
-    (hw1 : 0 ≤ w1) (hw2 : 0 ≤ w2) (h_sum : w1 + w2 = 1)
-    (hv1 : v1 ≤ M) (hv2 : v2 ≤ M) :
-    w1 * v1 + w2 * v2 ≤ M := by
-  have h1 : w1 * v1 ≤ w1 * M := mul_le_mul_of_nonneg_left hv1 hw1
-  have h2 : w2 * v2 ≤ w2 * M := mul_le_mul_of_nonneg_left hv2 hw2
-  have h_add : w1 * v1 + w2 * v2 ≤ w1 * M + w2 * M := add_le_add h1 h2
-  have h_fact : w1 * M + w2 * M = (w1 + w2) * M := by ring
-  rw [h_fact, h_sum, one_mul] at h_add
-  exact h_add
+/-- Covering property: `numTiles1D total tile * tile` always covers `[0, total)`. -/
+theorem numTiles1D_covers (total tile : ℕ) (ht : 0 < tile) :
+    total ≤ numTiles1D total tile * tile := by
+  unfold numTiles1D
+  cases total with
+  | zero => simp
+  | succ m =>
+    have h_eq : m + 1 + tile - 1 = m + tile := by omega
+    rw [h_eq]
+    have h_mod : (m + tile) % tile < tile := Nat.mod_lt _ ht
+    have h_div := Nat.div_add_mod (m + tile) tile
+    rw [Nat.mul_comm] at h_div
+    omega
 
-/-- Invariant 5: Quadratic Lyapunov stability under non-negative dissipation. -/
-theorem lyapunov_energy_decay (E dissipation : ℝ) (h : 0 ≤ dissipation) :
-    E - dissipation ≤ E := by
-  linarith
+/-- Zero-length iteration space requires zero tiles. -/
+theorem numTiles1D_zero (tile : ℕ) (ht : 0 < tile) :
+    numTiles1D 0 tile = 0 := by
+  unfold numTiles1D
+  simp only [Nat.zero_add]
+  exact Nat.div_eq_of_lt (by omega)
+
+/-- Every valid tile configuration has a strictly positive working-set footprint. -/
+theorem tileWorkingSet_pos (sp : TileIterationSpace) :
+    0 < tileWorkingSet sp :=
+  Nat.mul_pos sp.h_tm sp.h_tn
+
+/-- Tile working-set size fits within SRAM bounds `sramM * sramN` whenever `tileM ≤ sramM` and `tileN ≤ sramN`. -/
+theorem tileWorkingSet_fits_sram (sp : TileIterationSpace) (sramM sramN : ℕ)
+    (hm : sp.tileM ≤ sramM) (hn : sp.tileN ≤ sramN) :
+    tileWorkingSet sp ≤ sramM * sramN :=
+  Nat.mul_le_mul hm hn
 
 end Stratum.Universal.PolyhedralCacheObliviousInvariants

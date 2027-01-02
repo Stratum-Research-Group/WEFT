@@ -34,6 +34,11 @@ jobs:
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
+      - name: Fetch Mathlib cache
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake exe cache get
+
       - name: Run Lean 4 Property Test Suite
         run: |
           export PATH="$HOME/.elan/bin:$PATH"

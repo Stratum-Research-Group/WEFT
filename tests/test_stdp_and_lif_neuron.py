@@ -9,6 +9,20 @@ import os
 import subprocess
 from weft.kernels.fused_stdp_event_triton import compute_stdp_delta, apply_stdp_event_driven
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/stdp_associative_memory_report.json",
+    "build/weft-bench-lif-neuron",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_stdp_delta_causal_and_anticausal():
     # Causal pairing: pre before post (dt > 0)
     dw_causal = compute_stdp_delta(dt=5.0, a_plus=0.1, tau_plus=20.0)

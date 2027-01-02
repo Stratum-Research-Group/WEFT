@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_ttype_calcium_triton import compute_ttype_calcium_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/thalamocortical_spindle_report.json",
+    "build/weft-bench-thalamic-relay",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_ttype_calcium_step_deinactivation():
     # Hyperpolarized state (-85 mV): h should increase toward h_inf(0.73) (de-inactivation)
     h_init = 0.2

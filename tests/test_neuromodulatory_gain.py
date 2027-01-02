@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_neuromodulatory_gain_triton import compute_neuromodulatory_gain_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/weft-bench-neuromodulation",
+    "build/yerkes_dodson_report.json",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_neuromodulatory_gain_ne_boost():
     # Elevating NE increases feedforward gain
     i_low_ne = compute_neuromodulatory_gain_step(i_ff=10.0, i_rec=0.0, ne=0.1, ach=0.5)

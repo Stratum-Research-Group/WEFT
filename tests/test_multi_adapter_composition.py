@@ -3,6 +3,20 @@ import subprocess
 import time
 import os
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/weft-server",
+    "/run/media/akarta/AI/models/gemma-4-E2B-it-subbit.weft",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_multi_adapter_composition():
     port = 8092
     model_path = "/run/media/akarta/AI/models/gemma-4-E2B-it-subbit.weft"

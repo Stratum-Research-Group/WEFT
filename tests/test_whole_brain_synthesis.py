@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_macro_connectome_triton import compute_macro_connectome_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/weft-bench-whole-brain",
+    "build/whole_brain_synthesis_report.json",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_macro_connectome_step_integration():
     # Co-active drives should integrate and remain bounded within v_max
     out = compute_macro_connectome_step(

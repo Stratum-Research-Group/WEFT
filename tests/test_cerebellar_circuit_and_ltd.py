@@ -9,6 +9,20 @@ import subprocess
 import json
 from weft.kernels.fused_cerebellar_ltd_triton import compute_cerebellar_ltd_step
 
+import os as _os
+import pytest as _pytest
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+_ARTIFACTS = (
+    "build/cerebellar_adaptation_report.json",
+    "build/weft-bench-cerebellar-circuit",
+)
+_MISSING = [a for a in _ARTIFACTS if not _os.path.exists(_os.path.join(_REPO_ROOT, a))]
+pytestmark = [
+    _pytest.mark.needs_local_artifacts,
+    _pytest.mark.skipif(bool(_MISSING), reason="needs local build artifacts: " + ", ".join(_MISSING)),
+]
+
 def test_cerebellar_ltd_step_depression():
     # CF error present: PF synapse should undergo LTD (decrease)
     w_curr = 0.8

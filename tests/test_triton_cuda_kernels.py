@@ -396,7 +396,7 @@ def test_distill_weft_scales_kl_reduces_kl():
 
     sample_ids = [torch.randint(1, 63, (1, 8)) for _ in range(3)]
     t_probs = precompute_teacher_probs(teacher, sample_ids)
-    stats = distill_weft_scales_kl(student, sample_ids, t_probs, steps=20, lr=1e-2)
+    stats = distill_weft_scales_kl(student, sample_ids, t_probs, steps=20, lr=1e-3)
     assert stats["num_scale_params"] > 0
     assert stats["best_kl"] < stats["initial_kl"]
 

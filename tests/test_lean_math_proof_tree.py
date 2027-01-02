@@ -20,7 +20,7 @@ def test_lean_math_proof_tree_invariants_compiles():
     assert "axiom" not in content, "Found uncertified 'axiom' in MathProofTreeInvariants.lean"
 
     res = subprocess.run(
-        ["lean", str(lean_file)],
+        ["lake", "env", "lean", str(lean_file)],
         capture_output=True,
         text=True
     )

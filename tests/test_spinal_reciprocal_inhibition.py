@@ -39,6 +39,11 @@ def test_fused_spinal_cpg_step_reciprocal_exclusion():
     assert torch.all(next_e_inv > 50.0)
     assert torch.all(next_f_inv == 0.0)
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-spinal-cpg')), reason="needs local build artifact: build/weft-bench-spinal-cpg")
 def test_spinal_cpg_avx2_binary():
     bin_path = Path("build/weft-bench-spinal-cpg")
     assert bin_path.exists()

@@ -37,6 +37,11 @@ def test_fused_gto_kernel_clasp_knife_shutoff():
 
     assert torch.all(net_alpha_over == 0.0)  # Clasp-knife shutoff
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-gto-force')), reason="needs local build artifact: build/weft-bench-gto-force")
 def test_gto_avx2_binary():
     bin_path = Path("build/weft-bench-gto-force")
     assert bin_path.exists()

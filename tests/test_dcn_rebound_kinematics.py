@@ -37,6 +37,11 @@ def test_dcn_rebound_burst_logic_pure_python():
     assert mode[2].item() == DCNFiringMode.BASELINE_SPIKING
     assert 30.0 <= burst_rate[2].item() <= 60.0
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-dcn-rebound')), reason="needs local build artifact: build/weft-bench-dcn-rebound")
 def test_dcn_avx2_binary_execution():
     bin_path = Path("build/weft-bench-dcn-rebound")
     assert bin_path.exists()

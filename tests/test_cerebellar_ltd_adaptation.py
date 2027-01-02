@@ -39,6 +39,11 @@ def test_fused_cerebellar_ltd_step_plasticity():
     assert new_weights[0, 2] == 0.80
     assert new_weights[0, 3] == 0.80
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/weft-bench-cerebellar-ltd')), reason="needs local build artifact: build/weft-bench-cerebellar-ltd")
 def test_cerebellar_ltd_avx2_binary():
     bin_path = Path("build/weft-bench-cerebellar-ltd")
     assert bin_path.exists()

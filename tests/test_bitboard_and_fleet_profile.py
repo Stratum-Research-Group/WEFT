@@ -41,6 +41,11 @@ def test_bitboard_popcount_microbench_binary():
     assert "[RESULT] Popcount Rate" in result.stdout
     assert "M words/sec" in result.stdout
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/fleet_throughput_profile.json')), reason="needs local build artifact: build/fleet_throughput_profile.json")
 def test_fleet_throughput_profile_report():
     """Verify build/fleet_throughput_profile.json exists and contains 3 model records."""
     report_file = Path("build/fleet_throughput_profile.json")

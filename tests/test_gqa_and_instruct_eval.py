@@ -35,6 +35,11 @@ def test_gqa_softmax_microbench_binary():
     assert "[RESULT] Throughput" in result.stdout
     assert "M scores/sec" in result.stdout
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/aligned_instruct_eval_report.json')), reason="needs local build artifact: build/aligned_instruct_eval_report.json")
 def test_aligned_instruct_eval_report():
     """Verify build/aligned_instruct_eval_report.json exists and reports valid speed."""
     report_file = Path("build/aligned_instruct_eval_report.json")

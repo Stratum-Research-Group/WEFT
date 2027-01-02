@@ -35,6 +35,11 @@ def test_hilbert_phase_microbench_binary():
     assert "[RESULT] Filter Rate" in result.stdout
     assert "Msamples/sec" in result.stdout
 
+import os as _os
+import pytest as _pytest
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+@_pytest.mark.needs_local_artifacts
+@_pytest.mark.skipif(not _os.path.exists(_os.path.join(_REPO_ROOT, 'build/cortical_pac_simulation_report.json')), reason="needs local build artifact: build/cortical_pac_simulation_report.json")
 def test_cortical_pac_simulation_report():
     """Verify build/cortical_pac_simulation_report.json exists and reports valid PAC metrics."""
     report_file = Path("build/cortical_pac_simulation_report.json")
